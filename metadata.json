@@ -1,0 +1,10 @@
+{
+  "name": "sipram-dkr-selaawi",
+  "description": "Imported from GitHub: admindkrselaawi-netizen",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
