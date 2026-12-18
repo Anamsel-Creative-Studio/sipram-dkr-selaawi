@@ -3,13 +3,13 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { Firestore, getFirestore, initializeFirestore } from 'firebase/firestore';
 
 export const firebaseConfig = {
-  apiKey: 'AIzaSyBucvwkch5yR3chT9Guj1DwwBgEIZq80Ts',
-  authDomain: 'sipram.firebaseapp.com',
-  projectId: 'sipram',
-  storageBucket: 'sipram.firebasestorage.app',
-  messagingSenderId: '535507508012',
-  appId: '1:535507508012:web:888209f0ce1f99af83ea89',
-  measurementId: 'G-QKKWGX2KD4',
+  apiKey: 'AIzaSyA7yI5mmFaYEYrbBD2IOpwSy7iKGQ4vWiw',
+  authDomain: 'gen-lang-client-0372098692.firebaseapp.com',
+  projectId: 'gen-lang-client-0372098692',
+  storageBucket: 'gen-lang-client-0372098692.firebasestorage.app',
+  messagingSenderId: '767206763876',
+  appId: '1:767206763876:web:550816f8900a315b865e71',
+  measurementId: '',
 };
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -75,4 +75,3 @@ export const DATA_COLLECTION_KEYS = [
 ] as const;
 
 export type DataCollectionKey = (typeof DATA_COLLECTION_KEYS)[number];
-

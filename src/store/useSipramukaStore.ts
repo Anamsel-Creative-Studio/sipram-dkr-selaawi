@@ -243,6 +243,12 @@ export function useSipramukaStore() {
 
     const startFirestoreSync = async () => {
       try {
+        if (typeof window !== 'undefined' && localStorage.getItem('sipramuka_firestore_disabled') === 'true') {
+          const offline = readOfflineCache() || INITIAL_SEED_DATA;
+          setData(offline);
+          setIsInitialLoading(false);
+          return;
+        }
         // Seed template data ONLY if Firestore is completely empty (never overwrite existing Firestore docs)
         const seeded = await seedFirestoreIfEmpty(INITIAL_SEED_DATA);
         if (seeded && !cancelled) {
@@ -254,6 +260,9 @@ export function useSipramukaStore() {
           const isPermissionError =
             msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
           if (isPermissionError) {
+            try {
+              localStorage.setItem('sipramuka_firestore_disabled', 'true');
+            } catch {}
             const offline = readOfflineCache() || INITIAL_SEED_DATA;
             setData(offline);
             setIsInitialLoading(false);
@@ -317,9 +326,13 @@ export function useSipramukaStore() {
             const isPermissionError =
               msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
             if (isPermissionError) {
+              try {
+                localStorage.setItem('sipramuka_firestore_disabled', 'true');
+              } catch {}
               const offline = readOfflineCache() || INITIAL_SEED_DATA;
               setData(offline);
-              markSliceLoaded(colKey);
+              unsubscribers.forEach((u) => u());
+              setIsInitialLoading(false);
               return;
             }
             setFirestoreError(err.message);
