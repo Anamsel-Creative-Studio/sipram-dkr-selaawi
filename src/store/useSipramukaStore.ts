@@ -248,15 +248,21 @@ export function useSipramukaStore() {
         if (seeded && !cancelled) {
           addToast('Koleksi Firestore kosong terdeteksi. Data template awal dimuat ke cloud.', 'info');
         }
-      } catch (err) {
+      } catch (err: any) {
         if (!cancelled) {
-          const msg = err instanceof Error ? err.message : 'Gagal memeriksa koneksi Firestore';
+          const msg = err instanceof Error ? err.message : String(err);
+          const isPermissionError =
+            msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
+          if (isPermissionError) {
+            const offline = readOfflineCache() || INITIAL_SEED_DATA;
+            setData(offline);
+            setIsInitialLoading(false);
+            return;
+          }
           setFirestoreError(msg);
           addToast(`Koneksi Cloud Firestore bermasalah: ${msg}`, 'error');
-          const offline = readOfflineCache();
-          if (offline) {
-            setData(offline);
-          }
+          const offline = readOfflineCache() || INITIAL_SEED_DATA;
+          setData(offline);
           setIsInitialLoading(false);
         }
         return;
@@ -305,8 +311,17 @@ export function useSipramukaStore() {
             setFirestoreError(null);
             markSliceLoaded(colKey);
           },
-          (err) => {
+          (err: any) => {
             if (cancelled) return;
+            const msg = err?.message || String(err);
+            const isPermissionError =
+              msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
+            if (isPermissionError) {
+              const offline = readOfflineCache() || INITIAL_SEED_DATA;
+              setData(offline);
+              markSliceLoaded(colKey);
+              return;
+            }
             setFirestoreError(err.message);
             addToast(`Gagal menyinkronkan ${colKey}: ${err.message}`, 'error');
             markSliceLoaded(colKey);
@@ -334,8 +349,15 @@ export function useSipramukaStore() {
           setFirestoreError(null);
           markSliceLoaded('pengaturan');
         },
-        (err) => {
+        (err: any) => {
           if (cancelled) return;
+          const msg = err?.message || String(err);
+          const isPermissionError =
+            msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
+          if (isPermissionError) {
+            markSliceLoaded('pengaturan');
+            return;
+          }
           setFirestoreError(err.message);
           markSliceLoaded('pengaturan');
         }
