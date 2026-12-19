@@ -56,6 +56,12 @@ import {
   resolveAllowedMenus,
 } from '../../utils/accessControl';
 import { copyJSONToClipboard, downloadJSON } from '../../utils/exportUtils';
+import {
+  buildPublicMemberFormUrl,
+  isDevOrPreviewOrigin,
+  normalizeBaseOrigin,
+  VERCEL_PRODUCTION_URL,
+} from '../../utils/publicRouteUtils';
 import { Modal } from '../Modal';
 import { SipramyaDownloadCard } from '../SipramyaAppDownloadModal';
 import { CheckInQrPanel } from './CheckInQrPanel';
@@ -494,6 +500,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [pesertaModalOpen, setPesertaModalOpen] = useState(false);
   const [confirmResetSeed, setConfirmResetSeed] = useState(false);
   const [copiedPublicFormUrl, setCopiedPublicFormUrl] = useState(false);
+  const [isEditingPublicFormDomain, setIsEditingPublicFormDomain] = useState(false);
+  const [publicFormDomainDraft, setPublicFormDomainDraft] = useState('');
   const [settingsTab, setSettingsTab] = useState<
     'profil' | 'akses' | 'ekspor-impor' | 'reset-backup'
   >('profil');
@@ -631,65 +639,91 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const publicFormQrRef = useRef<HTMLDivElement | null>(null);
 
-  const handleDownloadPublicFormQr = useCallback(() => {
-    const svgEl = publicFormQrRef.current?.querySelector('svg');
-    if (!svgEl) {
-      onNotify('QR Code belum siap untuk diunduh.', 'error');
-      return;
-    }
-
-    const cloned = svgEl.cloneNode(true) as SVGSVGElement;
-    cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    cloned.setAttribute('width', '500');
-    cloned.setAttribute('height', '500');
-    const svgMarkup = new XMLSerializer().serializeToString(cloned);
-    const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-    const blobUrl = URL.createObjectURL(svgBlob);
-
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 600;
-        canvas.height = 670;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          URL.revokeObjectURL(blobUrl);
-          onNotify('Browser tidak mendukung pembuatan gambar QR.', 'error');
-          return;
-        }
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 50, 40, 500, 500);
-
-        ctx.fillStyle = '#0f172a';
-        ctx.font = '700 24px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Menjadi Anggota DKR Selaawi', canvas.width / 2, 588);
-
-        ctx.fillStyle = '#475569';
-        ctx.font = '500 15px sans-serif';
-        ctx.fillText(data.pengaturanAgenda.namaGugusDepan || 'SIPRAM', canvas.width / 2, 622);
-
-        const pngUrl = canvas.toDataURL('image/png');
-        const link = document.createElement('a');
-        link.href = pngUrl;
-        link.download = 'qr-menjadi-anggota-dkr-selaawi.png';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        onNotify('Gambar QR Code berhasil diunduh.', 'success');
-      } finally {
-        URL.revokeObjectURL(blobUrl);
+  const handleDownloadPublicFormQr = useCallback(
+    (encodedUrl: string) => {
+      const svgEl = publicFormQrRef.current?.querySelector('svg');
+      if (!svgEl) {
+        onNotify('QR Code belum siap untuk diunduh.', 'error');
+        return;
       }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(blobUrl);
-      onNotify('Gagal memproses gambar QR Code.', 'error');
-    };
-    img.src = blobUrl;
-  }, [data.pengaturanAgenda.namaGugusDepan, onNotify]);
+
+      const cloned = svgEl.cloneNode(true) as SVGSVGElement;
+      const rawWidth = cloned.getAttribute('width') || String(svgEl.clientWidth || 140);
+      const rawHeight = cloned.getAttribute('height') || String(svgEl.clientHeight || 140);
+      const vbW = Number.parseFloat(rawWidth) || 140;
+      const vbH = Number.parseFloat(rawHeight) || 140;
+      if (!cloned.getAttribute('viewBox')) {
+        cloned.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+      }
+      cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      cloned.setAttribute('width', '720');
+      cloned.setAttribute('height', '720');
+      cloned.setAttribute('shape-rendering', 'crispEdges');
+
+      const svgMarkup = new XMLSerializer().serializeToString(cloned);
+      const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(svgBlob);
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 840;
+          canvas.height = 980;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(blobUrl);
+            onNotify('Browser tidak mendukung pembuatan gambar QR.', 'error');
+            return;
+          }
+
+          // Pure white background with generous quiet zone for reliable phone scanning
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 60, 50, 720, 720);
+
+          ctx.fillStyle = '#0F172A';
+          ctx.font = '700 32px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Formulir Pendaftaran Anggota', canvas.width / 2, 825);
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '500 20px sans-serif';
+          ctx.fillText(
+            `${data.pengaturanAgenda.namaGugusDepan || 'SIPRAM'} · Scan tanpa login`,
+            canvas.width / 2,
+            862
+          );
+
+          // Show the encoded URL cleanly underneath for verification
+          const displayUrl =
+            encodedUrl.length > 56 ? `${encodedUrl.slice(0, 53)}...` : encodedUrl;
+          ctx.fillStyle = '#64748B';
+          ctx.font = '500 16px monospace';
+          ctx.fillText(displayUrl, canvas.width / 2, 912);
+
+          const pngUrl = canvas.toDataURL('image/png');
+          const link = document.createElement('a');
+          link.href = pngUrl;
+          link.download = 'qr-formulir-anggota-dkr-selaawi.png';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          onNotify('Gambar QR Code formulir berhasil diunduh.', 'success');
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        onNotify('Gagal memproses gambar QR Code.', 'error');
+      };
+      img.src = blobUrl;
+    },
+    [data.pengaturanAgenda.namaGugusDepan, onNotify]
+  );
 
   // Hanya tampilkan data Anggota dan Pembina (tanpa data Pengurus)
   const allRecipients = useMemo<UndanganRecipient[]>(() => {
@@ -2189,10 +2223,34 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         {/* TAB 1: PROFIL — Link Publik Formulir Anggota: Menjadi Anggota DKR Selaawi */}
         {settingsTab === 'profil' && (() => {
           const isFormulirAktif = settings.formulirAnggotaAktif !== false;
-          const publicMemberFormUrl =
-            typeof window !== 'undefined'
-              ? `${window.location.origin}/?formulir=dkr-selaawi`
-              : '/?formulir=dkr-selaawi';
+          const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+          const usingDevPreviewFallback =
+            !normalizeBaseOrigin(settings.publicFormBaseUrl) &&
+            Boolean(currentOrigin) &&
+            isDevOrPreviewOrigin(currentOrigin);
+          const publicMemberFormUrl = buildPublicMemberFormUrl(settings.publicFormBaseUrl);
+
+          const handleSavePublicFormDomain = () => {
+            const raw = publicFormDomainDraft.trim();
+            if (!raw) {
+              onUpdatePengaturan({ publicFormBaseUrl: '' });
+              setIsEditingPublicFormDomain(false);
+              onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
+              return;
+            }
+            const normalized = normalizeBaseOrigin(raw);
+            if (!normalized) {
+              onNotify(
+                'Masukkan URL domain yang valid, contoh: https://siap-garut-psi.vercel.app',
+                'error'
+              );
+              return;
+            }
+            onUpdatePengaturan({ publicFormBaseUrl: normalized });
+            setPublicFormDomainDraft(normalized);
+            setIsEditingPublicFormDomain(false);
+            onNotify('Domain QR formulir anggota berhasil diperbarui.', 'success');
+          };
 
           return (
             <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
@@ -2206,8 +2264,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       Link Publik Formulir Anggota — Menjadi Anggota DKR Selaawi
                     </h2>
                     <p className="text-xs text-[#B894A1] mt-0.5">
-                      Bagikan tautan atau kode QR berikut agar calon anggota dapat mengisi formulir
-                      pendaftaran secara mandiri tanpa perlu masuk ke dashboard.
+                      Bagikan tautan atau kode QR berikut agar calon anggota dapat langsung membuka
+                      dan mengisi formulir pendaftaran tanpa perlu login.
                     </p>
                   </div>
                 </div>
@@ -2227,12 +2285,31 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 </label>
               </div>
 
-              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 pt-1">
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-5 pt-1">
                 <div className="flex-1 space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      URL Publik Formulir
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-medium text-[#E5CDD5]">
+                        URL Publik Formulir (Tertanam di QR)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isEditingPublicFormDomain) {
+                            setPublicFormDomainDraft(
+                              normalizeBaseOrigin(settings.publicFormBaseUrl) ||
+                                (!isDevOrPreviewOrigin(currentOrigin)
+                                  ? currentOrigin
+                                  : VERCEL_PRODUCTION_URL)
+                            );
+                          }
+                          setIsEditingPublicFormDomain((prev) => !prev);
+                        }}
+                        className="text-[11px] font-medium text-rose-300 hover:text-rose-200 transition-colors"
+                      >
+                        {isEditingPublicFormDomain ? 'Batal' : 'Ubah Domain QR'}
+                      </button>
+                    </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
@@ -2267,6 +2344,59 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         <span>{copiedPublicFormUrl ? 'Link Disalin' : 'Salin Link'}</span>
                       </button>
                     </div>
+
+                    {isEditingPublicFormDomain && (
+                      <div className="mt-2.5 p-3 rounded-lg border border-[#4E2231] bg-[#16070C] space-y-2">
+                        <label className="block text-[11px] font-medium text-[#E5CDD5]">
+                          Domain Publik Aplikasi (contoh: https://nama-app.vercel.app)
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="url"
+                            value={publicFormDomainDraft}
+                            onChange={(e) => setPublicFormDomainDraft(e.target.value)}
+                            placeholder="https://siap-garut-psi.vercel.app"
+                            className={`${inputClass} font-mono text-xs flex-1`}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSavePublicFormDomain}
+                            className="px-3.5 py-2 rounded-lg bg-[#800020] hover:bg-[#9B1234] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            Simpan Domain
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#9C7683]">
+                          <span>
+                            Parameter <code className="text-rose-200">/?formulir=dkr-selaawi</code>{' '}
+                            ditambahkan otomatis.
+                          </span>
+                          {settings.publicFormBaseUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUpdatePengaturan({ publicFormBaseUrl: '' });
+                                setIsEditingPublicFormDomain(false);
+                                onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
+                              }}
+                              className="text-rose-300 hover:underline"
+                            >
+                              Reset otomatis
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {usingDevPreviewFallback && (
+                      <p className="mt-1.5 text-[11px] text-amber-300/90">
+                        Anda sedang membuka mode pratinjau/lokal. QR otomatis diarahkan ke URL
+                        publik <span className="font-mono">{VERCEL_PRODUCTION_URL}</span> agar
+                        bisa langsung dipindai ponsel tanpa login. Klik{' '}
+                        <span className="font-semibold">Ubah Domain QR</span> jika alamat Vercel
+                        Anda berbeda.
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -2302,16 +2432,23 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   </p>
                 </div>
 
-                <div className="shrink-0 flex flex-col items-center justify-center rounded-xl border border-[#3D1A26] bg-[#16070C] p-3.5 gap-2.5">
-                  <div ref={publicFormQrRef} className="rounded-lg bg-white p-2">
-                    <QRCodeSVG value={publicMemberFormUrl} size={96} level="M" />
+                <div className="shrink-0 flex flex-col items-center justify-center rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 gap-2.5">
+                  <div ref={publicFormQrRef} className="rounded-xl bg-white p-1.5 shadow-sm">
+                    <QRCodeSVG
+                      value={publicMemberFormUrl}
+                      size={140}
+                      level="M"
+                      marginSize={4}
+                      bgColor="#FFFFFF"
+                      fgColor="#000000"
+                    />
                   </div>
-                  <span className="text-[11px] text-[#B894A1] text-center max-w-[130px]">
-                    Scan QR Formulir DKR Selaawi
+                  <span className="text-[11px] text-[#B894A1] text-center max-w-[160px] leading-snug">
+                    Scan QR Formulir DKR Selaawi (tanpa login)
                   </span>
                   <button
                     type="button"
-                    onClick={handleDownloadPublicFormQr}
+                    onClick={() => handleDownloadPublicFormQr(publicMemberFormUrl)}
                     className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-[11px] font-semibold text-[#FAF2F5] whitespace-nowrap transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />

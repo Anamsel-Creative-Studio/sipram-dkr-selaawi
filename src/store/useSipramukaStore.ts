@@ -49,6 +49,7 @@ import {
   writeFullDatasetToFirestore,
 } from '../utils/firestoreSync';
 import { parseQrCodePayload } from '../utils/ktaQrUtils';
+import { isPublicRegistrationRoute } from '../utils/publicRouteUtils';
 
 const LOCAL_CACHE_KEY = 'sipramuka_firestore_cache_v1';
 const THEME_CACHE_KEY = 'sipramuka_theme_mode_v1';
@@ -243,14 +244,7 @@ export function useSipramukaStore() {
 
     const startFirestoreSync = async () => {
       try {
-        const isPublicRoute =
-          typeof window !== 'undefined' &&
-          (() => {
-            const params = new URLSearchParams(window.location.search);
-            const formulir = (params.get('formulir') || '').trim().toLowerCase();
-            const daftar = (params.get('daftar') || '').trim().toLowerCase();
-            return formulir === 'dkr-selaawi' || formulir === 'anggota' || daftar === 'anggota';
-          })();
+        const isPublicRoute = isPublicRegistrationRoute();
 
         // Jika pendaftaran anggota adalah alur publik tanpa login, jangan memanggil getDoc ke koleksi privat sebelum user terautentikasi
         if (isPublicRoute) {

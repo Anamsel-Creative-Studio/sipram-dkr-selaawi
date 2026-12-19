@@ -1,0 +1,166 @@
+/**
+ * Helper utility for public member registration routing and URL construction.
+ * Ensures scanning the QR code or visiting any public link opens the form directly
+ * without requiring authentication or being blocked by login guards.
+ */
+
+export const VERCEL_PRODUCTION_URL = 'https://siap-garut-psi.vercel.app';
+export const PUBLIC_FORMULIR_PARAM = 'formulir';
+export const PUBLIC_FORMULIR_VALUE = 'dkr-selaawi';
+
+/**
+ * Checks whether an origin string belongs to a local dev or private preview host
+ * where phone QR scanning would fail or require platform login.
+ */
+export function isDevOrPreviewOrigin(origin: string): boolean {
+  const lower = (origin || '').trim().toLowerCase();
+  if (!lower) return true;
+  return (
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('0.0.0.0') ||
+    lower.includes('ais-dev-') ||
+    lower.includes('ais-pre-')
+  );
+}
+
+/**
+ * Normalizes a user-supplied base URL or full form URL down to its clean origin (protocol + host).
+ * Returns an empty string if invalid.
+ */
+export function normalizeBaseOrigin(raw: string | undefined | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Checks whether the current browser URL is targeting the public member registration form.
+ * Supports:
+ * - Query params: ?formulir=dkr-selaawi, ?formulir=anggota, ?formulir=1, ?formulir=true, ?formulir (empty value)
+ * - Query params: ?daftar=anggota, ?daftar=1, ?daftar=true, ?daftar, ?pendaftaran
+ * - Query params: ?mode=formulir, ?view=formulir, ?page=formulir
+ * - Pathnames: /formulir, /formulir/..., /daftar, /pendaftaran, /register, /join
+ * - Hashes: #/formulir, #/daftar, #/pendaftaran, #formulir, #daftar
+ */
+export function isPublicRegistrationRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+
+  try {
+    const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+    if (
+      pathname === '/formulir' ||
+      pathname === '/daftar' ||
+      pathname === '/pendaftaran' ||
+      pathname === '/register' ||
+      pathname === '/join' ||
+      pathname.startsWith('/formulir/') ||
+      pathname.startsWith('/daftar/') ||
+      pathname.startsWith('/pendaftaran/')
+    ) {
+      return true;
+    }
+
+    const hash = (window.location.hash || '').toLowerCase();
+    if (
+      hash === '#/formulir' ||
+      hash === '#/daftar' ||
+      hash === '#/pendaftaran' ||
+      hash === '#formulir' ||
+      hash === '#daftar' ||
+      hash.includes('formulir') ||
+      hash.includes('pendaftaran')
+    ) {
+      return true;
+    }
+
+    const search = window.location.search;
+    if (search) {
+      const params = new URLSearchParams(search);
+
+      // Check ?formulir
+      if (params.has('formulir')) {
+        const val = (params.get('formulir') || '').trim().toLowerCase();
+        // Return true if present, unless explicitly disabled with val === 'false' or '0'
+        if (val !== 'false' && val !== '0' && val !== 'no') {
+          return true;
+        }
+      }
+
+      // Check ?daftar
+      if (params.has('daftar')) {
+        const val = (params.get('daftar') || '').trim().toLowerCase();
+        if (val !== 'false' && val !== '0' && val !== 'no') {
+          return true;
+        }
+      }
+
+      // Check ?pendaftaran
+      if (params.has('pendaftaran')) {
+        return true;
+      }
+
+      // Check ?mode, ?view, or ?page
+      const mode = (
+        params.get('mode') ||
+        params.get('view') ||
+        params.get('page') ||
+        ''
+      )
+        .trim()
+        .toLowerCase();
+      if (
+        mode === 'formulir' ||
+        mode === 'daftar' ||
+        mode === 'pendaftaran' ||
+        mode === 'register' ||
+        mode === 'public-form'
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    // Fallback if URL parsing fails
+  }
+
+  return false;
+}
+
+/**
+ * Builds the canonical public member form URL for QR codes and sharing.
+ * Priority:
+ * 1. Explicit customOrigin (e.g. saved in settings.publicFormBaseUrl)
+ * 2. VITE_PUBLIC_APP_URL env variable if configured
+ * 3. Current window.location.origin if it is a public domain (e.g. *.vercel.app or custom domain)
+ * 4. VERCEL_PRODUCTION_URL fallback when running on localhost or private preview hosts
+ */
+export function buildPublicMemberFormUrl(customOrigin?: string): string {
+  let origin = normalizeBaseOrigin(customOrigin);
+
+  if (!origin) {
+    const envOrigin = normalizeBaseOrigin(import.meta.env?.VITE_PUBLIC_APP_URL as string | undefined);
+    if (envOrigin) {
+      origin = envOrigin;
+    }
+  }
+
+  if (!origin && typeof window !== 'undefined' && window.location.origin) {
+    const currentOrigin = normalizeBaseOrigin(window.location.origin);
+    if (currentOrigin && !isDevOrPreviewOrigin(currentOrigin)) {
+      origin = currentOrigin;
+    }
+  }
+
+  if (!origin) {
+    origin = VERCEL_PRODUCTION_URL;
+  }
+
+  return `${origin}/?${PUBLIC_FORMULIR_PARAM}=${PUBLIC_FORMULIR_VALUE}`;
+}

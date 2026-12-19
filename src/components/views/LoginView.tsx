@@ -14,6 +14,7 @@ import {
   Smartphone,
   Sun,
   User,
+  UserPlus,
 } from 'lucide-react';
 import { auth, ALLOWED_UIDS } from '../../firebase';
 import { AccountType, ManagedMenuId, MemberAccountProfile, UserPermissions } from '../../types/sipramuka';
@@ -43,6 +44,7 @@ interface LoginViewProps {
     memberProfile: MemberAccountProfile;
   }) => void;
   onOpenMemberApp?: () => void;
+  onOpenPublicForm?: () => void;
 }
 
 type AuthMode = 'login' | 'forgot';
@@ -56,6 +58,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onToggleTheme,
   onAuthenticated,
   onOpenMemberApp,
+  onOpenPublicForm,
 }) => {
   const [statusLoading, setStatusLoading] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
@@ -336,16 +339,29 @@ export const LoginView: React.FC<LoginViewProps> = ({
             )}
           </div>
 
-          {onOpenMemberApp && (
-            <div className="border-t border-[#331520] pt-4">
-              <button
-                type="button"
-                onClick={onOpenMemberApp}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-[#5E283B] text-xs font-semibold text-[#FAF2F5] transition-colors"
-              >
-                <Smartphone className="w-4 h-4 text-rose-300" />
-                <span>Buka Aplikasi Anggota (Masuk / Daftar)</span>
-              </button>
+          {(onOpenMemberApp || onOpenPublicForm) && (
+            <div className="border-t border-[#331520] pt-4 space-y-2.5">
+              {onOpenPublicForm && (
+                <button
+                  type="button"
+                  onClick={onOpenPublicForm}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/50 border border-[#B91C4A]/40 hover:border-rose-400 text-xs font-semibold text-white transition-all shadow-sm"
+                >
+                  <UserPlus className="w-4 h-4 text-rose-300" />
+                  <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>
+                </button>
+              )}
+
+              {onOpenMemberApp && (
+                <button
+                  type="button"
+                  onClick={onOpenMemberApp}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-[#5E283B] text-xs font-semibold text-[#FAF2F5] transition-colors"
+                >
+                  <Smartphone className="w-4 h-4 text-rose-300" />
+                  <span>Buka Aplikasi Anggota (Masuk / Profil)</span>
+                </button>
+              )}
             </div>
           )}
         </div>

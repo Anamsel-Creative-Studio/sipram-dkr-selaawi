@@ -16,13 +16,34 @@ import nodemailer from 'nodemailer';
 import { buildMemberWelcomeEmail } from './emailCore.js';
 
 const firebaseServerConfig = {
-  apiKey: 'AIzaSyBucvwkch5yR3chT9Guj1DwwBgEIZq80Ts',
-  authDomain: 'sipram.firebaseapp.com',
-  projectId: 'sipram',
-  storageBucket: 'sipram.firebasestorage.app',
-  messagingSenderId: '535507508012',
-  appId: '1:535507508012:web:888209f0ce1f99af83ea89',
-  measurementId: 'G-QKKWGX2KD4',
+  apiKey:
+    process.env.FIREBASE_API_KEY ||
+    process.env.VITE_FIREBASE_API_KEY ||
+    'AIzaSyBucvwkch5yR3chT9Guj1DwwBgEIZq80Ts',
+  authDomain:
+    process.env.FIREBASE_AUTH_DOMAIN ||
+    process.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    'sipram.firebaseapp.com',
+  projectId:
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    'sipram',
+  storageBucket:
+    process.env.FIREBASE_STORAGE_BUCKET ||
+    process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    'sipram.firebasestorage.app',
+  messagingSenderId:
+    process.env.FIREBASE_MESSAGING_SENDER_ID ||
+    process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    '535507508012',
+  appId:
+    process.env.FIREBASE_APP_ID ||
+    process.env.VITE_FIREBASE_APP_ID ||
+    '1:535507508012:web:888209f0ce1f99af83ea89',
+  measurementId:
+    process.env.FIREBASE_MEASUREMENT_ID ||
+    process.env.VITE_FIREBASE_MEASUREMENT_ID ||
+    'G-QKKWGX2KD4',
 };
 
 const firebaseApp =

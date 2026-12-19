@@ -447,6 +447,7 @@ export interface PengaturanAgenda {
   emailAdmin?: string;
   themeMode?: 'dark' | 'light';
   formulirAnggotaAktif?: boolean;
+  publicFormBaseUrl?: string;
   memberAppAktif?: boolean;
   memberAgendaSelfRegister?: boolean;
   memberAppPengumuman?: string;

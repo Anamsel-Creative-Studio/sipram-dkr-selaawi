@@ -47,6 +47,7 @@ import {
   resolveAllowedMenus,
 } from './utils/accessControl';
 import { findKtaProfileByCode, parseQrCodePayload } from './utils/ktaQrUtils';
+import { isPublicRegistrationRoute } from './utils/publicRouteUtils';
 
 export default function App() {
   const {
@@ -142,13 +143,7 @@ export default function App() {
   const [isNotificationsPageOpen, setIsNotificationsPageOpen] = useState(false);
   const [focusedAgendaId, setFocusedAgendaId] = useState<number | null>(null);
   const [initialCheckInResult, setInitialCheckInResult] = useState<CheckInResult | null>(null);
-  const [isPublicFormRoute, setIsPublicFormRoute] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    const formulir = (params.get('formulir') || '').trim().toLowerCase();
-    const daftar = (params.get('daftar') || '').trim().toLowerCase();
-    return formulir === 'dkr-selaawi' || formulir === 'anggota' || daftar === 'anggota';
-  });
+  const [isPublicFormRoute, setIsPublicFormRoute] = useState<boolean>(() => isPublicRegistrationRoute());
   const [isPreviewingPublicForm, setIsPreviewingPublicForm] = useState(false);
   const [isPreviewingMemberApp, setIsPreviewingMemberApp] = useState(false);
   const [previewInitialTab, setPreviewInitialTab] = useState<
@@ -176,6 +171,8 @@ export default function App() {
   );
   const [isMemberAppMode, setIsMemberAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    // CRITICAL: Jika rute formulir publik diakses, jangan masuk ke mode aplikasi anggota atau portal login
+    if (isPublicRegistrationRoute()) return false;
     const params = new URLSearchParams(window.location.search);
     const appParam = (params.get('app') || params.get('mode') || '').trim().toLowerCase();
     const unduhParam = (params.get('unduh') || '').trim().toLowerCase();
@@ -201,6 +198,24 @@ export default function App() {
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
     return isStandalone;
   });
+
+  // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau back/forward langsung menampilkan formulir tanpa login
+  useEffect(() => {
+    const handleUrlChange = () => {
+      const isPublic = isPublicRegistrationRoute();
+      setIsPublicFormRoute(isPublic);
+      if (isPublic) {
+        setIsMemberAppMode(false);
+      }
+    };
+
+    window.addEventListener('popstate', handleUrlChange);
+    window.addEventListener('hashchange', handleUrlChange);
+    return () => {
+      window.removeEventListener('popstate', handleUrlChange);
+      window.removeEventListener('hashchange', handleUrlChange);
+    };
+  }, []);
   const handledDeepLinkRef = useRef(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<MenuId, boolean>>({
     dashboard: false,
@@ -327,6 +342,12 @@ export default function App() {
           };
         });
       } else {
+        if (isPublicRegistrationRoute()) {
+          // Biarkan pengunjung formulir publik tetap mengisi form tanpa terganggu pesan penolakan admin
+          setMemberProfile(null);
+          setMemberProfileLoading(false);
+          return;
+        }
         console.warn('AuthGuard: signOut triggered - technical reason: uid_not_allowed', {
           uid: user.uid,
           emailDomain: user.email?.split('@')[1],
@@ -399,7 +420,7 @@ export default function App() {
 
   // Automatically open Member App Google onboarding on first launch of installed/downloaded PWA
   useEffect(() => {
-    if (!pwaInstall.isInstalled || authSession) return;
+    if (!pwaInstall.isInstalled || authSession || isPublicRegistrationRoute()) return;
     try {
       const savedPortal = localStorage.getItem('sipramuka_portal_mode');
       if (savedPortal === 'admin') return;
@@ -1276,7 +1297,11 @@ export default function App() {
             }
             if (isPublicFormRoute) {
               setIsPublicFormRoute(false);
-              window.history.replaceState({}, '', window.location.pathname);
+              try {
+                window.history.replaceState({}, '', '/');
+              } catch {
+                // Ignore history restrictions
+              }
             }
           }}
           onNotify={addToast}
@@ -1416,6 +1441,15 @@ export default function App() {
           namaGugusDepan={data.pengaturanAgenda.namaGugusDepan}
           themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
           onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
+          onOpenPublicForm={() => {
+            try {
+              window.history.pushState({}, '', `${window.location.pathname}?formulir=dkr-selaawi`);
+            } catch {
+              // Ignore history restrictions
+            }
+            setIsPublicFormRoute(true);
+            setIsMemberAppMode(false);
+          }}
           onOpenMemberApp={() => {
             try {
               localStorage.setItem('sipramuka_portal_mode', 'member');
