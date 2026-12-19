@@ -257,7 +257,7 @@ export function computeMemberLeaderboardEntry(
   const totalPoints = Math.max(0, appPoints + checkInPoints + karierPoints);
 
   return {
-    uid: account.uid,
+    uid: account.uid || '',
     account,
     anggotaRecord,
     totalPoints,
@@ -285,13 +285,15 @@ export function buildMemberLeaderboard(
   accounts: MemberAccountProfile[],
   data: SipramukaData
 ): MemberLeaderboardEntry[] {
-  const computed = accounts.map((acc) => computeMemberLeaderboardEntry(acc, data));
+  const computed = accounts
+    .filter((acc) => Boolean(acc && acc.uid))
+    .map((acc) => computeMemberLeaderboardEntry(acc, data));
   computed.sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (b.appPoints !== a.appPoints) return b.appPoints - a.appPoints;
     if (b.streak !== a.streak) return b.streak - a.streak;
     if (b.checkInCount !== a.checkInCount) return b.checkInCount - a.checkInCount;
-    return a.account.nama.localeCompare(b.account.nama, 'id');
+    return (a.account.nama || '').localeCompare(b.account.nama || '', 'id');
   });
   return computed.map((entry, idx) => ({
     ...entry,

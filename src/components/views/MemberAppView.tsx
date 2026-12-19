@@ -6,6 +6,7 @@ import {
   Activity,
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Award,
   Bell,
   CalendarDays,
@@ -20,11 +21,9 @@ import {
   EyeOff,
   Flame,
   History,
-  Home,
   IdCard,
   KeyRound,
   Lock,
-  LogIn,
   LogOut,
   MapPin,
   Medal,
@@ -828,6 +827,21 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     [openAgendaItems, seenAgendaIds]
   );
 
+  const leaderboardEntries = useMemo(
+    () => buildMemberLeaderboard(memberAccounts, data),
+    [memberAccounts, data]
+  );
+
+  const activeActivityEntryMemo = useMemo(() => {
+    if (!effectiveProfile) return null;
+    const matched = leaderboardEntries.find((entry) => entry.uid === effectiveProfile.uid);
+    if (matched) return matched;
+    return {
+      ...computeMemberLeaderboardEntry(effectiveProfile, data),
+      rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
+    };
+  }, [leaderboardEntries, effectiveProfile, data]);
+
   const hasUnreadAnnouncement = Boolean(
     memberAppPengumuman && memberAppPengumuman !== seenAnnouncement
   );
@@ -867,6 +881,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     setAuthError('');
     setGoogleAuthLoading(true);
     try {
+      try {
+        localStorage.setItem('sipramuka_portal_mode', 'member');
+      } catch {
+        // Ignore storage errors
+      }
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user) {
         onNotify(
@@ -1318,92 +1337,56 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   if (!isPreviewMode && !memberProfile && (!firebaseUser || Boolean(authUser))) {
     return (
       <div className="relative min-h-screen w-full overflow-y-auto app-glass-canvas text-[#F8EEF1] flex flex-col justify-between p-4 sm:p-6">
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
+          aria-hidden="true"
+        >
           <div className="glass-orb glass-orb-1" />
           <div className="glass-orb glass-orb-2" />
           <div className="glass-orb glass-orb-3" />
         </div>
 
-        <div className="relative z-10 flex items-center justify-between max-w-5xl w-full mx-auto">
+        <div className="relative z-10 flex items-center justify-between max-w-6xl w-full mx-auto">
           <button
             type="button"
             onClick={onExitToAdminLogin}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
           >
             <Shield className="w-3.5 h-3.5 text-rose-300" />
             <span>{isPreviewMode || authUser ? 'Kembali ke Dashboard' : 'Portal Pengurus'}</span>
           </button>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsDownloadModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
-            >
-              <Download className="w-3.5 h-3.5 text-rose-300" />
-              <span className="hidden sm:inline">Unduh SIPRAM</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleTheme(isLight ? 'dark' : 'light')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
-            >
-              {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              <span>{isLight ? 'Mode Gelap' : 'Mode Terang'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onToggleTheme(isLight ? 'dark' : 'light')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
+          >
+            {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            <span>{isLight ? 'Mode Gelap' : 'Mode Terang'}</span>
+          </button>
         </div>
 
         <div className="relative z-10 w-full max-w-md mx-auto my-8">
-          <div className="bg-[#1F0B12] rounded-2xl border border-[#3D1A26] p-6 sm:p-8 space-y-5">
+          <div className="bg-[#1F0B12] rounded-2xl border border-[#3D1A26] p-6 sm:p-8 space-y-6">
             <div className="flex flex-col items-center text-center space-y-3">
               <div className="h-16 flex items-center justify-center">
                 <RamyaLogo
-                  alt="Logo SIPRAM"
+                  alt="Logo Ramya Ratgata Selaawi"
                   className="h-16 w-auto object-contain"
                 />
               </div>
-              <div className="space-y-1">
-                <h1 className="text-2xl font-extrabold tracking-tight text-white">
-                  SIPRAM Anggota
-                </h1>
-                <p className="text-xs text-[#B894A1]">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-white">SIPRAM</h1>
+                <p className="text-xs text-[#B894A1] mt-1">
+                  Aplikasi Anggota Gerakan Pramuka
+                </p>
+                <p className="text-[11px] font-medium text-rose-300 mt-0.5">
                   {data.pengaturanAgenda.namaGugusDepan}
                 </p>
               </div>
             </div>
 
             <div className="border-t border-[#331520] pt-5 space-y-4">
-              <div className="space-y-1 text-center">
-                <h2 className="text-base font-semibold text-white">
-                  Masuk Aplikasi Anggota
-                </h2>
-                <p className="text-xs text-[#B894A1] leading-relaxed">
-                  Masukkan <span className="text-[#FAF2F5] font-medium">Username</span> &amp;{' '}
-                  <span className="text-[#FAF2F5] font-medium">Password Default</span> yang dikirim
-                  otomatis ke email Anda setelah mengisi formulir pendaftaran anggota.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 py-2 border-y border-[#331520] text-center">
-                <div className="space-y-1">
-                  <Home className="w-4 h-4 mx-auto text-rose-300" />
-                  <div className="text-[11px] font-medium text-[#FAF2F5]">Beranda</div>
-                  <div className="text-[10px] text-[#9C7683]">Berita Terkini</div>
-                </div>
-                <div className="space-y-1">
-                  <CalendarDays className="w-4 h-4 mx-auto text-rose-300" />
-                  <div className="text-[11px] font-medium text-[#FAF2F5]">Agenda</div>
-                  <div className="text-[10px] text-[#9C7683]">Daftar & QR</div>
-                </div>
-                <div className="space-y-1">
-                  <UserIcon className="w-4 h-4 mx-auto text-rose-300" />
-                  <div className="text-[11px] font-medium text-[#FAF2F5]">Profil</div>
-                  <div className="text-[10px] text-[#9C7683]">KTA Digital</div>
-                </div>
-              </div>
-
               {authError && (
                 <div
                   role="alert"
@@ -1415,55 +1398,73 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               )}
 
               {initialIdentifier && !authError && (
-                <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200">
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-600/40 bg-emerald-950/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200"
+                >
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <span>
                     Username Anda sudah diisi otomatis. Masukkan{' '}
-                    <strong className="text-white">Password Default</strong> dari email konfirmasi
-                    atau kartu pendaftaran Anda.
+                    <strong className="text-white">Password Default</strong> dari kartu atau email
+                    pendaftaran Anda.
                   </span>
                 </div>
               )}
 
-              <form onSubmit={handleMemberCredentialSignIn} className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#DFC7CF] mb-1">
+              <form onSubmit={handleMemberCredentialSignIn} className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-white">Masuk Aplikasi Anggota</h2>
+                  <p className="text-xs text-[#B894A1]">
+                    Masukkan username/email dan kata sandi akun anggota Anda.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="member-login-identifier"
+                    className="block text-xs font-medium text-[#E5CDD5]"
+                  >
                     Username atau Email
                   </label>
                   <div className="relative">
-                    <UserIcon className="w-4 h-4 text-[#9C7683] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <UserIcon className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      id="member-login-identifier"
                       type="text"
+                      autoComplete="username"
                       value={credIdentifier}
                       onChange={(e) => setCredIdentifier(e.target.value)}
-                      placeholder="Contoh: ahmad.fauzi21 atau email"
-                      autoComplete="username"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+                      placeholder="username atau email@domain.com"
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#DFC7CF] mb-1">
-                    Password Default / Kata Sandi
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="member-login-password"
+                    className="block text-xs font-medium text-[#E5CDD5]"
+                  >
+                    Kata Sandi
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#9C7683] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      id="member-login-password"
                       type={showCredPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
                       value={credPassword}
                       onChange={(e) => setCredPassword(e.target.value)}
-                      placeholder="Masukkan password default dari email"
-                      autoComplete="current-password"
-                      className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+                      placeholder="Masukkan kata sandi"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCredPassword((v) => !v)}
                       aria-label={
-                        showCredPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+                        showCredPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'
                       }
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white transition-colors"
                     >
                       {showCredPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -1477,20 +1478,25 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 <button
                   type="submit"
                   disabled={credAuthLoading || googleAuthLoading}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white font-semibold text-sm transition-all cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
                 >
-                  <LogIn className="w-4 h-4 shrink-0" />
                   <span>
-                    {credAuthLoading ? 'Memverifikasi Akun...' : 'Masuk Aplikasi Anggota'}
+                    {credAuthLoading ? 'Memverifikasi...' : 'Masuk ke Aplikasi Anggota'}
                   </span>
+                  {!credAuthLoading && <ArrowRight className="w-4 h-4" />}
                 </button>
+
+                <div className="flex items-center justify-end gap-3 text-[11px] text-[#B894A1] pt-1">
+                  <span className="inline-flex items-center gap-1 text-[#9C7683] text-right">
+                    <Shield className="w-3 h-3 shrink-0 text-rose-300" />
+                    <span>Autentikasi Akun Anggota &amp; Google</span>
+                  </span>
+                </div>
               </form>
 
-              <div className="relative flex items-center py-1">
+              <div className="relative flex items-center py-0.5">
                 <div className="flex-1 border-t border-[#331520]" />
-                <span className="px-3 text-[11px] font-medium text-[#9C7683]">
-                  atau masuk dengan Google
-                </span>
+                <span className="px-3 text-[11px] font-medium text-[#9C7683]">atau</span>
                 <div className="flex-1 border-t border-[#331520]" />
               </div>
 
@@ -1498,47 +1504,41 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 type="button"
                 disabled={googleAuthLoading || credAuthLoading}
                 onClick={handleGoogleSignIn}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-semibold text-sm shadow-sm border border-slate-200 transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-3 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-semibold text-sm shadow-sm border border-slate-200 transition-colors cursor-pointer"
               >
-                <GoogleLogoIcon className="w-5 h-5 shrink-0" />
+                <GoogleLogoIcon className="w-4 h-4 shrink-0" />
                 <span>
-                  {googleAuthLoading ? 'Menghubungkan ke Google...' : 'Daftar / Masuk dengan Google'}
+                  {googleAuthLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}
                 </span>
               </button>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                {onOpenPublicRegistrationForm && (
-                  <button
-                    type="button"
-                    onClick={onOpenPublicRegistrationForm}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-rose-400/50 text-xs font-semibold text-[#FAF2F5] transition-colors"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-                    <span>Daftar Anggota Baru</span>
-                  </button>
-                )}
+            <div className="border-t border-[#331520] pt-4 space-y-2.5">
+              {onOpenPublicRegistrationForm && (
                 <button
                   type="button"
-                  onClick={() => setIsDownloadModalOpen(true)}
-                  className={`${
-                    onOpenPublicRegistrationForm ? '' : 'sm:col-span-2'
-                  } inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-rose-400/50 text-xs font-semibold text-[#FAF2F5] transition-colors`}
+                  onClick={onOpenPublicRegistrationForm}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/50 border border-[#800020]/40 hover:border-rose-400 text-xs font-semibold text-white transition-all shadow-sm cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-                  <span>Unduh Aplikasi SIPRAM</span>
+                  <UserPlus className="w-4 h-4 text-rose-300 shrink-0" />
+                  <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>
                 </button>
-              </div>
+              )}
 
-              <p className="text-[11px] text-center text-[#9C7683]">
-                Belum menerima email akun? Periksa folder spam pada email yang Anda daftarkan di
-                Formulir Anggota.
-              </p>
+              <button
+                type="button"
+                onClick={() => setIsDownloadModalOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-[#5E283B] text-xs font-semibold text-[#FAF2F5] transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-rose-300 shrink-0" />
+                <span>Unduh Aplikasi SIPRAM</span>
+              </button>
             </div>
           </div>
         </div>
 
         <footer className="relative z-10 text-center text-[11px] text-[#9C7683] pb-2">
-          © 2026 SIPRAM · Aplikasi Anggota Pramuka
+          © 2026 Anamsel Creative Studio. All rights reserved.
         </footer>
         {memberAppDownloadModal}
       </div>
@@ -1853,19 +1853,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const profileBannerSrc =
     newsItems[0]?.gambar || '/src/assets/images/berita_perkemahan_pramuka_1797616443205.jpg';
 
-  const leaderboardEntries = useMemo(
-    () => buildMemberLeaderboard(memberAccounts, data),
-    [memberAccounts, data]
-  );
-
-  const activeActivityEntry = useMemo(() => {
-    const matched = leaderboardEntries.find((entry) => entry.uid === activeProfile.uid);
-    if (matched) return matched;
-    return {
-      ...computeMemberLeaderboardEntry(activeProfile, data),
-      rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
-    };
-  }, [leaderboardEntries, activeProfile, data]);
+  const activeActivityEntry = activeActivityEntryMemo ?? {
+    ...computeMemberLeaderboardEntry(activeProfile, data),
+    rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
+  };
 
   const activeTierToneClass =
     activeActivityEntry.tier.tone === 'amber'
