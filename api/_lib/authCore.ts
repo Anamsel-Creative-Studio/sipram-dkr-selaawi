@@ -1159,7 +1159,12 @@ export async function handleAuthAction(
         });
 
       let formulirAktif = true;
-      let settingsData: { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string } = {};
+      let settingsData: {
+        formulirAnggotaAktif?: boolean;
+        namaGugusDepan?: string;
+        namaAdmin?: string;
+        emailAdmin?: string;
+      } = {};
       try {
         const settingsSnap = await withTimeout(
           getDoc(doc(firestore, PENGATURAN_COLLECTION, 'default')),
@@ -1167,7 +1172,12 @@ export async function handleAuthAction(
           'settings_getDoc'
         );
         if (settingsSnap.exists()) {
-          settingsData = settingsSnap.data() as { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string };
+          settingsData = settingsSnap.data() as {
+            formulirAnggotaAktif?: boolean;
+            namaGugusDepan?: string;
+            namaAdmin?: string;
+            emailAdmin?: string;
+          };
           if (settingsData.formulirAnggotaAktif === false) {
             formulirAktif = false;
           }
@@ -1400,8 +1410,9 @@ export async function handleAuthAction(
               textBody: emailPayload.textBody,
               htmlBody: emailPayload.htmlBody,
               fromName: `SIPRAM ${namaGugusDepan}`,
+              replyTo: settingsData.emailAdmin?.trim() || undefined,
             }),
-            5000,
+            9000,
             'send_welcome_email'
           );
           emailSent = true;

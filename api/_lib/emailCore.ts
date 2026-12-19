@@ -149,12 +149,14 @@ export function buildMemberWelcomeEmail(options: {
   const safeDownloadUrl = escapeHtml(options.downloadUrl);
   const safeSenderName = escapeHtml(options.senderName || `Pengurus ${gudepName}`);
 
-  const subject = `Selamat Bergabung di ${gudepName} — Akun & Aplikasi SIPRAM Anda`;
+  const subject = `Selamat! Anda Resmi Menjadi Anggota ${gudepName} — Informasi Akun Aplikasi Anggota SIPRAM`;
 
   const textBody = [
-    `Salam Pramuka, Kak ${options.nama}!`,
+    'Salam Pramuka!',
     '',
-    `Selamat! Pendaftaran keanggotaan Anda di ${gudepName} telah berhasil kami terima dan resmi tercatat aktif di sistem SIPRAM.`,
+    `Yth. Kak ${options.nama},`,
+    '',
+    `Dengan penuh kebanggaan dan rasa hormat, kami sampaikan bahwa pendaftaran keanggotaan Anda telah berhasil diproses dan Anda kini resmi terdaftar sebagai anggota ${gudepName} melalui sistem informasi SIPRAM.`,
     '',
     'RINGKASAN DATA ANGGOTA:',
     `- Nama Lengkap : ${options.nama}`,
@@ -163,34 +165,39 @@ export function buildMemberWelcomeEmail(options: {
     `- Ambalan / Satuan : ${options.ambalan}`,
     ...(options.pangkalan ? [`- Pangkalan : ${options.pangkalan}`] : []),
     '',
-    'AKUN MASUK APLIKASI SIPRAM:',
-    `- Username : ${options.username}`,
-    `- Kata Sandi : ${options.password}`,
-    '(Demi keamanan, segera ubah username atau kata sandi Anda di menu Profil -> Pengaturan setelah masuk.)',
+    'INFORMASI AKUN APLIKASI ANGGOTA (DEFAULT):',
+    'Gunakan username dan password default berikut untuk masuk ke Aplikasi Anggota SIPRAM:',
+    `- Username         : ${options.username}`,
+    `- Password Default : ${options.password}`,
+    'Catatan Keamanan: Demi menjaga keamanan akun Anda, mohon segera mengganti password default tersebut setelah login pertama melalui menu Profil -> Pengaturan.',
     '',
-    `Masuk ke Aplikasi SIPRAM: ${options.loginUrl}`,
-    `Unduh Aplikasi SIPRAM (Windows, macOS, Android, iOS): ${options.downloadUrl}`,
+    `Masuk ke Aplikasi Anggota : ${options.loginUrl}`,
+    `Unduh Aplikasi SIPRAM     : ${options.downloadUrl}`,
     '',
     'PANDUAN SINGKAT PEMASANGAN APLIKASI:',
     '- Android (Chrome): Buka tautan Unduh di Chrome -> Ketuk menu titik tiga -> Tambahkan ke Layar Utama / Instal Aplikasi.',
     '- iOS (Safari): Buka tautan Unduh di Safari -> Ketuk Bagikan (Share) -> Tambah ke Layar Utama.',
     '- Windows / macOS: Buka tautan Unduh di Chrome, Edge, atau Safari (File -> Add to Dock) untuk memasang aplikasi desktop.',
     '',
-    `Hormat kami,`,
+    `Selamat berkarya, bertumbuh, dan mengabdi bersama keluarga besar ${gudepName}.`,
+    'Satyaku Kudarmakan, Darmaku Kubaktikan.',
+    '',
+    'Hormat kami,',
     `${options.senderName || `Pengurus ${gudepName}`}`,
   ].join('\n');
 
   const htmlBody = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 18px; padding: 28px;">
       <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">
-        SIPRAM · ${safeGudep}
+        Gerakan Pramuka · ${safeGudep}
       </div>
       <h2 style="margin: 10px 0 8px; font-size: 22px; line-height: 1.3; color: #FFFFFF;">
-        Selamat Resmi Menjadi Anggota ${safeGudep}!
+        Selamat, Anda Sudah Resmi Menjadi Anggota ${safeGudep}
       </h2>
       <p style="font-size: 14px; line-height: 1.65; color: #DFC7CF; margin: 0 0 18px;">
-        Salam Pramuka, Kak <strong style="color: #FFFFFF;">${safeNama}</strong>.<br/>
-        Selamat bergabung bersama keluarga besar <strong style="color: #FFFFFF;">${safeGudep}</strong>. Pendaftaran keanggotaan Anda telah berhasil dicatat dan diaktifkan dalam sistem keanggotaan SIPRAM.
+        Salam Pramuka!<br/>
+        Yth. Kak <strong style="color: #FFFFFF;">${safeNama}</strong>,<br/><br/>
+        Dengan penuh kebanggaan, kami informasikan bahwa pendaftaran Anda telah berhasil diproses dan Anda kini <strong style="color: #FFFFFF;">resmi terdaftar sebagai anggota ${safeGudep}</strong> pada sistem keanggotaan SIPRAM.
       </p>
 
       <div style="background: #1C0810; border: 1px solid #3D1A26; border-radius: 14px; padding: 16px; margin-bottom: 18px;">
@@ -223,23 +230,23 @@ export function buildMemberWelcomeEmail(options: {
 
       <div style="background: #240A13; border: 1px solid #9F1239; border-radius: 14px; padding: 18px; margin-bottom: 20px;">
         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #FDA4AF; margin-bottom: 6px;">
-          Akun Masuk Aplikasi Anggota SIPRAM
+          Akun Aplikasi Anggota (Default)
         </div>
-        <p style="font-size: 12px; color: #DFC7CF; margin: 0 0 12px; line-height: 1.5;">
-          Gunakan kredensial berikut untuk mengakses berita anggota, pendaftaran agenda, dan Kartu Tanda Anggota (KTA) Digital Anda:
+        <p style="font-size: 12px; color: #DFC7CF; margin: 0 0 12px; line-height: 1.55;">
+          Berikut adalah username dan password default untuk masuk ke Aplikasi Anggota SIPRAM agar Anda dapat mengakses informasi kegiatan, pendaftaran agenda, dan Kartu Tanda Anggota (KTA) Digital Anda:
         </p>
         <table style="width: 100%; border-collapse: collapse; font-size: 13px; background: #14050A; border: 1px solid #4E2231; border-radius: 10px;">
           <tr>
-            <td style="padding: 10px 14px; color: #B894A1; width: 120px; border-bottom: 1px solid #2C101A;">Username</td>
+            <td style="padding: 10px 14px; color: #B894A1; width: 140px; border-bottom: 1px solid #2C101A;">Username</td>
             <td style="padding: 10px 14px; font-family: monospace; font-size: 15px; font-weight: 700; color: #FFFFFF; border-bottom: 1px solid #2C101A;">${safeUsername}</td>
           </tr>
           <tr>
-            <td style="padding: 10px 14px; color: #B894A1;">Kata Sandi</td>
+            <td style="padding: 10px 14px; color: #B894A1;">Password Default</td>
             <td style="padding: 10px 14px; font-family: monospace; font-size: 15px; font-weight: 700; color: #FDA4AF;">${safePassword}</td>
           </tr>
         </table>
-        <p style="font-size: 11px; color: #B894A1; margin: 10px 0 0; line-height: 1.45;">
-          Demi keamanan akun Anda, harap segera mengganti kata sandi melalui menu <strong>Profil → Pengaturan</strong> setelah berhasil masuk.
+        <p style="font-size: 11px; color: #B894A1; margin: 10px 0 0; line-height: 1.5;">
+          Demi keamanan akun, mohon segera mengganti password default Anda setelah login pertama melalui menu <strong>Profil → Pengaturan</strong>.
         </p>
       </div>
 
@@ -247,7 +254,7 @@ export function buildMemberWelcomeEmail(options: {
         <tr>
           <td style="padding: 0 6px 8px 0;">
             <a href="${safeLoginUrl}" style="display: block; text-align: center; background: #9F1239; color: #FFFFFF; text-decoration: none; font-size: 13px; font-weight: 700; padding: 12px 16px; border-radius: 10px;">
-              Masuk Aplikasi SIPRAM
+              Masuk Aplikasi Anggota
             </a>
           </td>
           <td style="padding: 0 0 8px 6px;">
@@ -265,7 +272,9 @@ export function buildMemberWelcomeEmail(options: {
         • <strong>Windows / macOS:</strong> Buka tautan di Chrome/Edge lalu klik ikon <em>Install</em> di bilah alamat, atau gunakan Safari <em>Add to Dock</em>.
       </div>
 
-      <div style="border-top: 1px solid #3D1A26; padding-top: 14px; font-size: 12px; color: #B894A1; line-height: 1.5;">
+      <div style="border-top: 1px solid #3D1A26; padding-top: 14px; font-size: 12px; color: #B894A1; line-height: 1.6;">
+        Selamat berkarya, bertumbuh, dan mengabdi bersama keluarga besar ${safeGudep}.<br/>
+        <em>Satyaku Kudarmakan, Darmaku Kubaktikan.</em><br/><br/>
         Hormat kami,<br/>
         <strong style="color: #FFFFFF;">${safeSenderName}</strong>
       </div>
