@@ -48,6 +48,7 @@ export type SubmenuId =
   | 'agenda-aplikasi'
   | 'tambah-berita'
   | 'notifikasi-aplikasi'
+  | 'leaderboard-aplikasi'
   | 'profil-aplikasi';
 
 export interface SubmenuItem {
@@ -524,6 +525,32 @@ export interface BeritaItem {
   unggulan?: boolean;
 }
 
+export type MemberActivityType =
+  | 'daily_login'
+  | 'read_berita'
+  | 'share_berita'
+  | 'register_agenda'
+  | 'checkin_agenda'
+  | 'complete_profile'
+  | 'admin_bonus';
+
+export interface MemberActivityLogEntry {
+  id: string;
+  type: MemberActivityType;
+  label: string;
+  points: number;
+  timestamp: string;
+  refId?: string;
+}
+
+export interface MemberActivityBreakdown {
+  dailyVisits?: number;
+  beritaReadCount?: number;
+  beritaShareCount?: number;
+  agendaJoinCount?: number;
+  bonusPoints?: number;
+}
+
 export interface MemberAccountProfile {
   uid: string;
   username?: string;
@@ -542,6 +569,15 @@ export interface MemberAccountProfile {
   registeredAt: string;
   updatedAt: string;
   authProvider: 'google' | 'credentials';
+  activityPoints?: number;
+  activityBreakdown?: MemberActivityBreakdown;
+  activityStreak?: number;
+  lastActiveDate?: string;
+  lastActiveAt?: string;
+  readBeritaIds?: number[];
+  sharedBeritaIds?: number[];
+  profileCompletedRewarded?: boolean;
+  recentActivities?: MemberActivityLogEntry[];
 }
 
 export interface SipramukaData {

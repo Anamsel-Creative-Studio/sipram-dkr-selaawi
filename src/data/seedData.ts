@@ -92,6 +92,7 @@ export const MENU_STRUCTURE: MenuSection[] = [
       { id: 'agenda-aplikasi', label: 'Agenda' },
       { id: 'tambah-berita', label: 'Tambah Berita' },
       { id: 'notifikasi-aplikasi', label: 'Notifikasi' },
+      { id: 'leaderboard-aplikasi', label: 'Leaderboard' },
       { id: 'profil-aplikasi', label: 'Profil' },
     ],
   },

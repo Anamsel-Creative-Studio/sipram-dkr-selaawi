@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { User as FirebaseUser, signInWithPopup, signOut } from 'firebase/auth';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, limit, onSnapshot, query } from 'firebase/firestore';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   Award,
@@ -17,6 +18,8 @@ import {
   Download,
   Eye,
   EyeOff,
+  Flame,
+  History,
   Home,
   IdCard,
   KeyRound,
@@ -24,6 +27,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Medal,
   Megaphone,
   Moon,
   Newspaper,
@@ -38,6 +42,7 @@ import {
   Sun,
   Ticket,
   Trash2,
+  Trophy,
   Upload,
   UserCheck,
   UserPlus,
@@ -56,9 +61,21 @@ import {
   BeritaKategori,
   GenderCode,
   MemberAccountProfile,
+  MemberActivityLogEntry,
   PesertaAgenda,
   SipramukaData,
 } from '../../types/sipramuka';
+import {
+  ACTIVITY_POINT_RULES,
+  buildMemberLeaderboard,
+  computeMemberLeaderboardEntry,
+  getActivityTier,
+  getLocalTodayDateStr,
+  isMemberProfileComplete,
+  MAX_RECENT_ACTIVITIES,
+  recordDailyMemberVisit,
+  recordMemberActivity,
+} from '../../utils/activityPoints';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { downloadKartuAnggotaPng } from '../../utils/ktaDownload';
 import { buildKtaQrUrl } from '../../utils/ktaQrUtils';
@@ -75,7 +92,7 @@ import { RamyaLogo } from '../RamyaLogo';
 import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
 
 export type MemberTabId = 'beranda' | 'agenda' | 'notifikasi' | 'profil';
-export type MemberProfileSubView = 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
+export type MemberProfileSubView = 'menu' | 'data-anggota' | 'aktivitas' | 'kta' | 'pengaturan';
 
 interface MemberAppViewProps {
   data: SipramukaData;
@@ -444,16 +461,18 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }
   }, [memberProfile?.nama]);
 
-  // Real-time subscription to registered Google member accounts during preview mode
+  const dailyVisitTriggeredRef = useRef<string>('');
+
+  // Real-time subscription to registered member accounts (for preview & live leaderboard)
   useEffect(() => {
-    if (!isPreviewMode) {
+    if (!isPreviewMode && !memberProfile) {
       setMemberAccounts([]);
       setAccountsLoading(false);
       return;
     }
     setAccountsLoading(true);
     const unsub = onSnapshot(
-      collection(db, FIRESTORE_COLLECTIONS.memberAccounts),
+      query(collection(db, FIRESTORE_COLLECTIONS.memberAccounts), limit(200)),
       (snap) => {
         const rows = snap.docs.map((d) => d.data() as MemberAccountProfile);
         rows.sort((a, b) => (b.registeredAt || '').localeCompare(a.registeredAt || ''));
@@ -465,7 +484,43 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       }
     );
     return () => unsub();
-  }, [isPreviewMode]);
+  }, [isPreviewMode, Boolean(memberProfile)]);
+
+  // Daily visit activity points (+10/day + streak bonus)
+  useEffect(() => {
+    if (isPreviewMode || !memberProfile || memberProfile.uid.startsWith('preview-')) {
+      return;
+    }
+    const todayStr = getLocalTodayDateStr();
+    if (memberProfile.lastActiveDate === todayStr) {
+      return;
+    }
+    const guardKey = `${memberProfile.uid}:${todayStr}`;
+    if (dailyVisitTriggeredRef.current === guardKey) {
+      return;
+    }
+    dailyVisitTriggeredRef.current = guardKey;
+
+    let cancelled = false;
+    void recordDailyMemberVisit(memberProfile)
+      .then(({ updated, awardedPoints, nextStreak }) => {
+        if (cancelled) return;
+        if (awardedPoints > 0) {
+          onProfileSaved(updated);
+          onNotify(
+            `+${awardedPoints} Poin Aktivitas harian${nextStreak >= 3 ? ` (Streak ${nextStreak} hari!)` : ''}!`,
+            'success'
+          );
+        }
+      })
+      .catch(() => {
+        // Silent retry on next session if offline
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreviewMode, memberProfile?.uid, memberProfile?.lastActiveDate]);
 
   const organisasiOptions = useMemo(() => {
     const names = data.organisasi
@@ -950,7 +1005,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         resolvedNta = created.anggota.nta;
       }
 
-      const nextProfile: MemberAccountProfile = {
+      const baseNextProfile: MemberAccountProfile = {
+        ...(memberProfile ?? {}),
         uid: firebaseUser?.uid || memberProfile!.uid,
         ...(memberProfile?.username ? { username: memberProfile.username } : {}),
         email: firebaseUser?.email || memberProfile?.email || '',
@@ -971,13 +1027,38 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           memberProfile?.authProvider || (firebaseUser ? 'google' : 'credentials'),
       };
 
+      let awardedCompleteBonus = 0;
+      let nextProfile = baseNextProfile;
+      if (isMemberProfileComplete(baseNextProfile) && !baseNextProfile.profileCompletedRewarded) {
+        awardedCompleteBonus = ACTIVITY_POINT_RULES.COMPLETE_PROFILE;
+        const completeEntry: MemberActivityLogEntry = {
+          id: `complete_profile-${Date.now()}`,
+          type: 'complete_profile',
+          label: 'Melengkapi seluruh data profil anggota',
+          points: awardedCompleteBonus,
+          timestamp: nowIso,
+        };
+        nextProfile = {
+          ...baseNextProfile,
+          activityPoints: Math.max(0, Number(baseNextProfile.activityPoints ?? 0)) + awardedCompleteBonus,
+          profileCompletedRewarded: true,
+          lastActiveAt: nowIso,
+          recentActivities: [completeEntry, ...(baseNextProfile.recentActivities || [])].slice(
+            0,
+            MAX_RECENT_ACTIVITIES
+          ),
+        };
+      }
+
       await saveMemberAccount(nextProfile);
       onProfileSaved(nextProfile);
       setIsEditingProfile(false);
       onNotify(
-        memberProfile
-          ? 'Profil anggota berhasil diperbarui.'
-          : 'Pendaftaran anggota dengan Google selesai! Selamat datang di SIPRAM.',
+        awardedCompleteBonus > 0
+          ? `Profil lengkap! Anda mendapat +${awardedCompleteBonus} Poin Aktivitas.`
+          : memberProfile
+            ? 'Profil anggota berhasil diperbarui.'
+            : 'Pendaftaran anggota dengan Google selesai! Selamat datang di SIPRAM.',
         'success'
       );
     } catch (err) {
@@ -1042,9 +1123,80 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       acara: ev.nama,
       sangga: effectiveProfile.ambalan || data.pengaturanAgenda.namaGugusDepan,
     });
+
+    if (!isGuestPreview && memberProfile && !memberProfile.uid.startsWith('preview-')) {
+      void recordMemberActivity(memberProfile, {
+        type: 'register_agenda',
+        label: `Daftar agenda: ${ev.nama}`,
+        points: ACTIVITY_POINT_RULES.REGISTER_AGENDA,
+        refId: String(ev.id),
+      })
+        .then(({ updated, awardedPoints }) => {
+          if (awardedPoints > 0) {
+            onProfileSaved(updated);
+            onNotify(`+${awardedPoints} Poin Aktivitas untuk pendaftaran agenda!`, 'success');
+          }
+        })
+        .catch(() => {
+          // Non-blocking point sync
+        });
+    }
+  };
+
+  const handleOpenArticle = (article: BeritaItem) => {
+    setSelectedArticle(article);
+    if (
+      !isGuestPreview &&
+      memberProfile &&
+      !memberProfile.uid.startsWith('preview-') &&
+      !(memberProfile.readBeritaIds || []).includes(article.id)
+    ) {
+      void recordMemberActivity(memberProfile, {
+        type: 'read_berita',
+        label: `Membaca berita: ${article.judul}`,
+        points: ACTIVITY_POINT_RULES.READ_BERITA,
+        beritaId: article.id,
+        refId: String(article.id),
+      })
+        .then(({ updated, awardedPoints }) => {
+          if (awardedPoints > 0) {
+            onProfileSaved(updated);
+            onNotify(`+${awardedPoints} Poin Aktivitas membaca berita!`, 'success');
+          }
+        })
+        .catch(() => {
+          // Non-blocking point sync
+        });
+    }
   };
 
   const handleShareArticle = async (article: BeritaItem) => {
+    const rewardSharePoints = () => {
+      if (
+        !isGuestPreview &&
+        memberProfile &&
+        !memberProfile.uid.startsWith('preview-') &&
+        !(memberProfile.sharedBeritaIds || []).includes(article.id)
+      ) {
+        void recordMemberActivity(memberProfile, {
+          type: 'share_berita',
+          label: `Membagikan berita: ${article.judul}`,
+          points: ACTIVITY_POINT_RULES.SHARE_BERITA,
+          beritaId: article.id,
+          refId: String(article.id),
+        })
+          .then(({ updated, awardedPoints }) => {
+            if (awardedPoints > 0) {
+              onProfileSaved(updated);
+              onNotify(`+${awardedPoints} Poin Aktivitas membagikan berita!`, 'success');
+            }
+          })
+          .catch(() => {
+            // Non-blocking point sync
+          });
+      }
+    };
+
     const shareText = `${article.judul}\n${article.ringkasan}`;
     if (navigator.share) {
       try {
@@ -1053,6 +1205,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           text: article.ringkasan,
           url: window.location.href,
         });
+        rewardSharePoints();
         return;
       } catch {
         // Fallback to clipboard
@@ -1061,6 +1214,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     try {
       await navigator.clipboard.writeText(`${shareText}\n${window.location.href}`);
       onNotify('Ringkasan berita disalin ke clipboard.', 'success');
+      rewardSharePoints();
     } catch {
       onNotify('Tidak dapat menyalin tautan berita.', 'error');
     }
@@ -1699,6 +1853,29 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const profileBannerSrc =
     newsItems[0]?.gambar || '/src/assets/images/berita_perkemahan_pramuka_1797616443205.jpg';
 
+  const leaderboardEntries = useMemo(
+    () => buildMemberLeaderboard(memberAccounts, data),
+    [memberAccounts, data]
+  );
+
+  const activeActivityEntry = useMemo(() => {
+    const matched = leaderboardEntries.find((entry) => entry.uid === activeProfile.uid);
+    if (matched) return matched;
+    return {
+      ...computeMemberLeaderboardEntry(activeProfile, data),
+      rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
+    };
+  }, [leaderboardEntries, activeProfile, data]);
+
+  const activeTierToneClass =
+    activeActivityEntry.tier.tone === 'amber'
+      ? 'text-amber-500'
+      : activeActivityEntry.tier.tone === 'emerald'
+        ? 'text-emerald-500'
+        : activeActivityEntry.tier.tone === 'burgundy'
+          ? 'news-accent'
+          : 'news-muted';
+
   const handleCopyProfileNta = async () => {
     if (!displayAnggota.nta || displayAnggota.nta === '-') return;
     try {
@@ -2031,7 +2208,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     <div className="space-y-5">
                       {/* HERO FEATURED STORY CARD */}
                       <article
-                        onClick={() => setSelectedArticle(heroBerita)}
+                        onClick={() => handleOpenArticle(heroBerita)}
                         className="group cursor-pointer news-card news-card-interactive rounded-3xl overflow-hidden flex flex-col"
                       >
                         <div className="relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/10] overflow-hidden bg-slate-900/10">
@@ -2101,7 +2278,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           {secondaryBerita.map((item) => (
                             <article
                               key={item.id}
-                              onClick={() => setSelectedArticle(item)}
+                              onClick={() => handleOpenArticle(item)}
                               className="group cursor-pointer news-card news-card-interactive rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4"
                             >
                               <div className="flex items-start justify-between gap-3.5">
@@ -2586,7 +2763,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             <button
                               key={item.id}
                               type="button"
-                              onClick={() => setSelectedArticle(item)}
+                              onClick={() => handleOpenArticle(item)}
                               className="w-full text-left ios27-notif-card ios27-notif-card-interactive px-3.5 py-3 flex items-start gap-3"
                             >
                               <div className="ios27-notif-icon-broadcast" aria-hidden="true">
@@ -2755,44 +2932,86 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4 pt-5 mt-5 border-t news-hairline text-center tabular-nums">
-                        <div>
-                          <div className="text-lg sm:text-xl font-extrabold news-ink">
-                            {newsItems.length}
+                      <div className="grid grid-cols-4 gap-2 sm:gap-4 pt-5 mt-5 border-t news-hairline text-center tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => setProfileSubView('aktivitas')}
+                          className="rounded-xl py-1 hover:bg-slate-500/5 transition-colors"
+                        >
+                          <div className="text-lg sm:text-xl font-extrabold news-accent">
+                            {activeActivityEntry.totalPoints}
                           </div>
-                          <div className="text-[11px] font-semibold news-muted">Berita</div>
-                        </div>
-                        <div>
+                          <div className="text-[11px] font-semibold news-muted">Poin</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProfileSubView('aktivitas')}
+                          className="rounded-xl py-1 hover:bg-slate-500/5 transition-colors"
+                        >
+                          <div className="text-lg sm:text-xl font-extrabold text-amber-500">
+                            {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
+                              ? `#${activeActivityEntry.rank}`
+                              : '-'}
+                          </div>
+                          <div className="text-[11px] font-semibold news-muted">Peringkat</div>
+                        </button>
+                        <div className="py-1">
                           <div className="text-lg sm:text-xl font-extrabold news-ink">
                             {data.agenda.length}
                           </div>
                           <div className="text-[11px] font-semibold news-muted">Agenda</div>
                         </div>
-                        <div>
+                        <div className="py-1">
                           <div className="text-lg sm:text-xl font-extrabold news-ink">
-                            {isGuestPreview ? memberAccounts.length : matchedKarier.length}
+                            {newsItems.length}
                           </div>
-                          <div className="text-[11px] font-semibold news-muted">
-                            {isGuestPreview ? 'Akun Google' : 'SKU / TKK'}
-                          </div>
+                          <div className="text-[11px] font-semibold news-muted">Berita</div>
                         </div>
                       </div>
                     </div>
                   </section>
 
-                  {/* 2. MENU PROFIL & HALAMAN TURUNAN (PROFIL SAYA / KTA / PENGATURAN) */}
+                  {/* 2. MENU PROFIL & HALAMAN TURUNAN (PROFIL SAYA / POIN & RANK / KTA / PENGATURAN) */}
                   {profileSubView === 'menu' ? (
                     <section className="news-card rounded-3xl overflow-hidden">
                       <div className="news-divide">
+                        <button
+                          type="button"
+                          onClick={() => setProfileSubView('aktivitas')}
+                          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm sm:text-base font-extrabold news-ink">
+                                  Poin Aktivitas &amp; Leaderboard
+                                </span>
+                                <span className={`text-xs font-extrabold tabular-nums ${activeTierToneClass}`}>
+                                  {activeActivityEntry.tier.label}
+                                </span>
+                              </div>
+                              <p className="text-xs news-muted truncate tabular-nums">
+                                {activeActivityEntry.totalPoints} poin
+                                {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
+                                  ? ` · Peringkat #${activeActivityEntry.rank} dari ${leaderboardEntries.length}`
+                                  : ''}
+                                {activeActivityEntry.streak > 0
+                                  ? ` · Streak ${activeActivityEntry.streak} hari`
+                                  : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 news-muted shrink-0" />
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => setProfileSubView('data-anggota')}
                           className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-10 h-10 rounded-2xl news-accent-soft flex items-center justify-center shrink-0">
-                              <UserIcon className="w-5 h-5 news-accent" />
-                            </div>
+                            <UserIcon className="w-5 h-5 news-accent shrink-0" />
                             <div className="min-w-0">
                               <div className="text-sm sm:text-base font-extrabold news-ink">
                                 Profil Saya
@@ -2811,9 +3030,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-10 h-10 rounded-2xl news-accent-soft flex items-center justify-center shrink-0">
-                              <IdCard className="w-5 h-5 news-accent" />
-                            </div>
+                            <IdCard className="w-5 h-5 news-accent shrink-0" />
                             <div className="min-w-0">
                               <div className="text-sm sm:text-base font-extrabold news-ink">
                                 KTA
@@ -2832,9 +3049,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-10 h-10 rounded-2xl news-accent-soft flex items-center justify-center shrink-0">
-                              <Settings className="w-5 h-5 news-accent" />
-                            </div>
+                            <Settings className="w-5 h-5 news-accent shrink-0" />
                             <div className="min-w-0">
                               <div className="text-sm sm:text-base font-extrabold news-ink">
                                 Pengaturan
@@ -2867,6 +3082,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
                           {(
                             [
+                              { id: 'aktivitas', label: 'Poin & Rank' },
                               { id: 'data-anggota', label: 'Profil Saya' },
                               { id: 'kta', label: 'KTA' },
                               { id: 'pengaturan', label: 'Pengaturan' },
@@ -3248,15 +3464,19 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                   </h4>
                                   <div className="rounded-2xl border news-hairline px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                      <div className="w-10 h-10 rounded-xl news-accent-soft flex items-center justify-center shrink-0">
-                                        <Award className="w-5 h-5 news-accent" />
-                                      </div>
+                                      <Award className="w-5 h-5 news-accent shrink-0" />
                                       <div className="min-w-0 space-y-0.5">
                                         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold news-ink">
                                           <span>
                                             {matchedPengurus
                                               ? `Pengurus · ${matchedPengurus.jabatan}`
                                               : 'Anggota Terdaftar'}
+                                          </span>
+                                          <span className="news-muted" aria-hidden="true">
+                                            ·
+                                          </span>
+                                          <span className={`tabular-nums ${activeTierToneClass}`}>
+                                            {activeActivityEntry.totalPoints} Poin ({activeActivityEntry.tier.label})
                                           </span>
                                           {displayAnggota.rujukanNta && (
                                             <>
@@ -3281,22 +3501,341 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                       </div>
                                     </div>
 
-                                    {!isGuestPreview && (
+                                    <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
                                       <button
                                         type="button"
-                                        onClick={() => setIsEditingProfile(true)}
-                                        className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0 no-print"
+                                        onClick={() => setProfileSubView('aktivitas')}
+                                        className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
                                       >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                        <span>Edit Anggota</span>
+                                        <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                                        <span>Lihat Poin</span>
                                       </button>
-                                    )}
+                                      {!isGuestPreview && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setIsEditingProfile(true)}
+                                          className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                          <span>Edit Anggota</span>
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                               </>
                             )}
                           </div>
                         </section>
+                      )}
+
+                      {/* SUB-HALAMAN 1B: POIN AKTIVITAS & LEADERBOARD ANGGOTA */}
+                      {profileSubView === 'aktivitas' && (
+                        <div className="space-y-4">
+                          {/* Ringkasan Poin & Tier */}
+                          <section className="news-card rounded-3xl p-5 sm:p-6 space-y-5">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                                  <h3 className="text-base sm:text-lg font-extrabold news-ink">
+                                    Poin Aktivitas Saya
+                                  </h3>
+                                </div>
+                                <p className="text-xs news-muted mt-0.5">
+                                  Keaktifan dihitung dari penggunaan aplikasi dan partisipasi kegiatan
+                                </p>
+                              </div>
+                              <div className="text-right tabular-nums">
+                                <div className="text-2xl sm:text-3xl font-extrabold news-accent leading-none">
+                                  {activeActivityEntry.totalPoints}
+                                </div>
+                                <div className="text-[11px] font-bold news-muted mt-1">
+                                  Tingkat{' '}
+                                  <span className={activeTierToneClass}>
+                                    {activeActivityEntry.tier.label}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {activeActivityEntry.tier.nextTierLabel &&
+                            activeActivityEntry.tier.nextTierPoints ? (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between text-xs tabular-nums">
+                                  <span className="news-muted font-medium">
+                                    Menuju tingkat{' '}
+                                    <span className="font-bold news-ink">
+                                      {activeActivityEntry.tier.nextTierLabel}
+                                    </span>
+                                  </span>
+                                  <span className="font-bold news-ink">
+                                    {activeActivityEntry.totalPoints} /{' '}
+                                    {activeActivityEntry.tier.nextTierPoints} poin
+                                  </span>
+                                </div>
+                                <div className="w-full h-2 rounded-full bg-slate-500/20 overflow-hidden">
+                                  <div
+                                    style={{
+                                      width: `${Math.min(
+                                        100,
+                                        Math.round(
+                                          ((activeActivityEntry.totalPoints -
+                                            activeActivityEntry.tier.minPoints) /
+                                            Math.max(
+                                              1,
+                                              activeActivityEntry.tier.nextTierPoints -
+                                                activeActivityEntry.tier.minPoints
+                                            )) *
+                                            100
+                                        )
+                                      )}%`,
+                                    }}
+                                    className="h-full rounded-full news-accent-bg transition-all duration-300"
+                                  />
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-xs font-bold text-amber-500 flex items-center gap-1.5">
+                                <Medal className="w-4 h-4 shrink-0" />
+                                <span>Anda berada di tingkat keaktifan tertinggi (Pelopor)!</span>
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+                              <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
+                                <div className="text-[11px] news-muted">Peringkat</div>
+                                <div className="text-base font-extrabold text-amber-500 mt-0.5">
+                                  {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
+                                    ? `#${activeActivityEntry.rank}`
+                                    : '-'}
+                                  <span className="text-[11px] font-medium news-muted">
+                                    {leaderboardEntries.length > 0
+                                      ? ` / ${leaderboardEntries.length}`
+                                      : ''}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
+                                <div className="text-[11px] news-muted">Streak Harian</div>
+                                <div className="text-base font-extrabold news-ink mt-0.5 inline-flex items-center gap-1">
+                                  <Flame className="w-4 h-4 text-amber-500 shrink-0" />
+                                  <span>{activeActivityEntry.streak} hari</span>
+                                </div>
+                              </div>
+                              <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
+                                <div className="text-[11px] news-muted">Poin Aplikasi</div>
+                                <div className="text-base font-extrabold news-accent mt-0.5">
+                                  {activeActivityEntry.appPoints}
+                                </div>
+                              </div>
+                              <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
+                                <div className="text-[11px] news-muted">Kegiatan &amp; SKU</div>
+                                <div className="text-base font-extrabold text-emerald-500 mt-0.5">
+                                  {activeActivityEntry.checkInPoints + activeActivityEntry.karierPoints}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Cara Mendapat Poin */}
+                            <div className="pt-4 border-t news-hairline space-y-2.5">
+                              <div className="text-xs font-extrabold news-muted tracking-wider">
+                                CARA MENDAPATKAN POIN
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Buka Harian</span>
+                                  <span className="font-extrabold text-emerald-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.DAILY_LOGIN}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Baca Berita</span>
+                                  <span className="font-extrabold text-emerald-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.READ_BERITA}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Bagikan Info</span>
+                                  <span className="font-extrabold text-emerald-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.SHARE_BERITA}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Daftar Agenda</span>
+                                  <span className="font-extrabold text-emerald-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.REGISTER_AGENDA}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Cek-In QR</span>
+                                  <span className="font-extrabold text-amber-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.CHECKIN_AGENDA}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Streak ≥3 Hari</span>
+                                  <span className="font-extrabold text-amber-500 shrink-0">
+                                    +{ACTIVITY_POINT_RULES.STREAK_BONUS}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">Profil Lengkap</span>
+                                  <span className="font-extrabold news-accent shrink-0">
+                                    +{ACTIVITY_POINT_RULES.COMPLETE_PROFILE}
+                                  </span>
+                                </div>
+                                <div className="rounded-xl border news-hairline px-3 py-2 flex items-center justify-between gap-2">
+                                  <span className="news-ink-secondary truncate">SKU / Diklat</span>
+                                  <span className="font-extrabold news-accent shrink-0">
+                                    +{ACTIVITY_POINT_RULES.KARIER_BASE}+
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </section>
+
+                          {/* Riwayat Aktivitas Terbaru */}
+                          <section className="news-card rounded-3xl overflow-hidden">
+                            <div className="px-5 sm:px-6 py-4 border-b news-hairline flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <History className="w-4 h-4 news-accent shrink-0" />
+                                <h3 className="text-sm sm:text-base font-extrabold news-ink">
+                                  Riwayat Aktivitas Terbaru
+                                </h3>
+                              </div>
+                              <span className="text-xs news-muted tabular-nums">
+                                {activeActivityEntry.recentActivities.length} catatan
+                              </span>
+                            </div>
+
+                            {activeActivityEntry.recentActivities.length === 0 ? (
+                              <div className="p-6 text-center space-y-1.5">
+                                <Activity className="w-6 h-6 mx-auto news-muted" />
+                                <div className="text-xs font-bold news-ink">
+                                  Belum ada catatan poin aplikasi
+                                </div>
+                                <p className="text-xs news-muted max-w-sm mx-auto">
+                                  Baca berita, bagikan informasi, atau daftar agenda untuk mulai mengumpulkan poin aktivitas.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="news-divide">
+                                {activeActivityEntry.recentActivities.slice(0, 8).map((log) => (
+                                  <div
+                                    key={log.id}
+                                    className="px-5 sm:px-6 py-3 flex items-center justify-between gap-3"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs sm:text-sm font-semibold news-ink truncate">
+                                        {log.label}
+                                      </div>
+                                      <div className="text-[11px] news-muted mt-0.5 tabular-nums">
+                                        {formatBeritaDate(log.timestamp)}
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`text-xs sm:text-sm font-extrabold tabular-nums shrink-0 ${
+                                        log.points >= 0 ? 'text-emerald-500' : 'news-accent'
+                                      }`}
+                                    >
+                                      {log.points >= 0 ? `+${log.points}` : log.points} poin
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </section>
+
+                          {/* Leaderboard Peringkat Anggota */}
+                          <section className="news-card rounded-3xl overflow-hidden">
+                            <div className="px-5 sm:px-6 py-4 border-b news-hairline flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Medal className="w-4 h-4 text-amber-500 shrink-0" />
+                                <h3 className="text-sm sm:text-base font-extrabold news-ink">
+                                  Leaderboard Keaktifan Anggota
+                                </h3>
+                              </div>
+                              <span className="text-xs news-muted tabular-nums">
+                                {leaderboardEntries.length} akun
+                              </span>
+                            </div>
+
+                            {accountsLoading ? (
+                              <div className="p-6 text-center text-xs news-muted">
+                                Memuat peringkat anggota...
+                              </div>
+                            ) : leaderboardEntries.length === 0 ? (
+                              <div className="p-6 text-center text-xs news-muted">
+                                Belum ada akun anggota yang tercatat di peringkat.
+                              </div>
+                            ) : (
+                              <div className="news-divide">
+                                {leaderboardEntries.slice(0, 15).map((entry) => {
+                                  const isMe = entry.uid === activeProfile.uid;
+                                  const rankColor =
+                                    entry.rank === 1
+                                      ? 'text-amber-500'
+                                      : entry.rank === 2
+                                        ? 'text-emerald-500'
+                                        : entry.rank === 3
+                                          ? 'news-accent'
+                                          : 'news-muted';
+                                  return (
+                                    <div
+                                      key={entry.uid}
+                                      className={`px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 ${
+                                        isMe ? 'news-accent-soft' : ''
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <span
+                                          className={`w-6 text-center text-sm font-extrabold tabular-nums shrink-0 ${rankColor}`}
+                                        >
+                                          #{entry.rank}
+                                        </span>
+                                        <MemberAvatar
+                                          photoURL={
+                                            entry.account.photoURL || entry.anggotaRecord?.foto
+                                          }
+                                          name={entry.account.nama}
+                                          sizeClass="w-9 h-9"
+                                          textClass="text-xs"
+                                        />
+                                        <div className="min-w-0">
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            <span className="text-xs sm:text-sm font-bold news-ink truncate">
+                                              {entry.account.nama}
+                                            </span>
+                                            {isMe && (
+                                              <span className="text-[11px] font-extrabold news-accent shrink-0">
+                                                (Anda)
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="text-[11px] news-muted truncate tabular-nums">
+                                            {entry.account.golongan || 'Penegak'} ·{' '}
+                                            {entry.account.ambalan || data.pengaturanAgenda.namaGugusDepan}
+                                            {entry.streak > 0 ? ` · Streak ${entry.streak}h` : ''}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      <div className="text-right shrink-0 tabular-nums">
+                                        <div className="text-sm font-extrabold news-ink">
+                                          {entry.totalPoints}
+                                        </div>
+                                        <div className="text-[10px] font-semibold news-muted">
+                                          poin
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </section>
+                        </div>
                       )}
 
                       {/* SUB-HALAMAN 2: KTA (KARTU TANDA ANGGOTA DIGITAL) */}

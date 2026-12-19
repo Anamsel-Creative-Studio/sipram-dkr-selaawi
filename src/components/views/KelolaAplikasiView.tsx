@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
+  Activity,
   ArrowLeft,
   Award,
   Bell,
@@ -17,9 +18,13 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Flame,
+  Gift,
+  History,
   IdCard,
   KeyRound,
   MapPin,
+  Medal,
   Megaphone,
   Move,
   Newspaper,
@@ -32,6 +37,7 @@ import {
   Smartphone,
   Star,
   Trash2,
+  Trophy,
   Upload,
   User,
   UserCheck,
@@ -55,6 +61,12 @@ import {
   SubmenuId,
   UserPermissions,
 } from '../../types/sipramuka';
+import {
+  ACTIVITY_POINT_RULES,
+  awardAdminMemberBonus,
+  buildMemberLeaderboard,
+  MemberLeaderboardEntry,
+} from '../../utils/activityPoints';
 import { todayISODate } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { downloadKartuAnggotaPng } from '../../utils/ktaDownload';
@@ -106,6 +118,7 @@ type AppSubmenuTab =
   | 'agenda-aplikasi'
   | 'tambah-berita'
   | 'notifikasi-aplikasi'
+  | 'leaderboard-aplikasi'
   | 'profil-aplikasi';
 
 const modalInputClass =
@@ -300,6 +313,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     activeSubmenu === 'agenda-aplikasi' ||
     activeSubmenu === 'tambah-berita' ||
     activeSubmenu === 'notifikasi-aplikasi' ||
+    activeSubmenu === 'leaderboard-aplikasi' ||
     activeSubmenu === 'profil-aplikasi'
       ? activeSubmenu
       : 'berita-aplikasi';
@@ -392,6 +406,20 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   );
   const [copiedUrl, setCopiedUrl] = useState(false);
   const qrContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // === Leaderboard & Poin Aktivitas State ===
+  const [leaderboardSearch, setLeaderboardSearch] = useState('');
+  const [leaderboardGolongan, setLeaderboardGolongan] = useState<
+    'Semua' | 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+  >('Semua');
+  const [leaderboardSort, setLeaderboardSort] = useState<
+    'total' | 'app' | 'streak' | 'checkin'
+  >('total');
+  const [detailLeaderboardUid, setDetailLeaderboardUid] = useState<string | null>(null);
+  const [bonusTargetEntry, setBonusTargetEntry] = useState<MemberLeaderboardEntry | null>(null);
+  const [bonusPointsInput, setBonusPointsInput] = useState('25');
+  const [bonusReasonInput, setBonusReasonInput] = useState('');
+  const [savingBonusPoints, setSavingBonusPoints] = useState(false);
 
   // === Editorial UI State (Collapsible Rail Sections) ===
   const [railFavoritesOpen, setRailFavoritesOpen] = useState(true);
@@ -527,6 +555,60 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
         (acc.pangkalan || '').toLowerCase().includes(q)
     );
   }, [memberAccounts, accountSearch]);
+
+  const leaderboardEntries = useMemo(
+    () => buildMemberLeaderboard(memberAccounts, data),
+    [memberAccounts, data]
+  );
+
+  const leaderboardByUid = useMemo(() => {
+    const map = new Map<string, MemberLeaderboardEntry>();
+    for (const entry of leaderboardEntries) {
+      map.set(entry.uid, entry);
+    }
+    return map;
+  }, [leaderboardEntries]);
+
+  const filteredLeaderboard = useMemo(() => {
+    const q = leaderboardSearch.trim().toLowerCase();
+    const list = leaderboardEntries.filter((entry) => {
+      const golOk =
+        leaderboardGolongan === 'Semua' || entry.account.golongan === leaderboardGolongan;
+      const textOk =
+        !q ||
+        entry.account.nama.toLowerCase().includes(q) ||
+        (entry.account.nta || '').toLowerCase().includes(q) ||
+        entry.account.ambalan.toLowerCase().includes(q) ||
+        (entry.account.pangkalan || '').toLowerCase().includes(q) ||
+        entry.account.email.toLowerCase().includes(q);
+      return golOk && textOk;
+    });
+
+    if (leaderboardSort === 'total') return list;
+
+    return [...list].sort((a, b) => {
+      if (leaderboardSort === 'app') {
+        return b.appPoints - a.appPoints || b.totalPoints - a.totalPoints;
+      }
+      if (leaderboardSort === 'streak') {
+        return b.streak - a.streak || b.totalPoints - a.totalPoints;
+      }
+      return b.checkInCount - a.checkInCount || b.totalPoints - a.totalPoints;
+    });
+  }, [leaderboardEntries, leaderboardSearch, leaderboardGolongan, leaderboardSort]);
+
+  const leaderboardSummary = useMemo(() => {
+    const count = leaderboardEntries.length;
+    const sumPoints = leaderboardEntries.reduce((acc, item) => acc + item.totalPoints, 0);
+    const avgPoints = count > 0 ? Math.round(sumPoints / count) : 0;
+    const topEntry = leaderboardEntries[0] ?? null;
+    return { count, sumPoints, avgPoints, topEntry };
+  }, [leaderboardEntries]);
+
+  const selectedDetailEntry = useMemo(
+    () => (detailLeaderboardUid ? leaderboardByUid.get(detailLeaderboardUid) ?? null : null),
+    [detailLeaderboardUid, leaderboardByUid]
+  );
 
   const organisasiOptions = useMemo(() => {
     const names = data.organisasi
@@ -976,6 +1058,51 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     onUpdatePengaturan({ memberAppAktif: nextValue });
   };
 
+  const openBonusModal = (entry: MemberLeaderboardEntry) => {
+    setBonusTargetEntry(entry);
+    setBonusPointsInput('25');
+    setBonusReasonInput('');
+  };
+
+  const handleSubmitBonusPoints = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bonusTargetEntry) return;
+    if (!permissions.canEdit) {
+      onNotify('Akun Anda tidak memiliki izin mengelola poin aktivitas anggota.', 'error');
+      return;
+    }
+    const parsed = Number(bonusPointsInput);
+    if (!Number.isFinite(parsed) || Math.round(parsed) === 0) {
+      onNotify('Masukkan jumlah poin selain 0 (misal 10, 25, atau -10).', 'error');
+      return;
+    }
+    const cleanDelta = Math.round(parsed);
+    setSavingBonusPoints(true);
+    try {
+      const updated = await awardAdminMemberBonus(
+        bonusTargetEntry.account,
+        cleanDelta,
+        bonusReasonInput || 'Apresiasi keaktifan anggota',
+        authUser?.username || data.pengaturanAgenda.namaAdmin
+      );
+      setMemberAccounts((prev) =>
+        prev.map((acc) => (acc.uid === updated.uid ? updated : acc))
+      );
+      onNotify(
+        `${cleanDelta > 0 ? '+' : ''}${cleanDelta} poin aktivitas disimpan untuk ${bonusTargetEntry.account.nama}.`,
+        'success'
+      );
+      setBonusTargetEntry(null);
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Gagal menyimpan poin aktivitas ke Firestore.',
+        'error'
+      );
+    } finally {
+      setSavingBonusPoints(false);
+    }
+  };
+
   const navItems: Array<{
     id: AppSubmenuTab;
     label: string;
@@ -986,26 +1113,33 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     { id: 'agenda-aplikasi', label: 'Agenda', shortLabel: 'Agenda', icon: CalendarDays },
     { id: 'tambah-berita', label: 'Tambah Berita', shortLabel: 'Tambah', icon: Plus },
     { id: 'notifikasi-aplikasi', label: 'Notifikasi', shortLabel: 'Notif', icon: Bell },
+    { id: 'leaderboard-aplikasi', label: 'Leaderboard', shortLabel: 'Peringkat', icon: Trophy },
     { id: 'profil-aplikasi', label: 'Profil & Akun', shortLabel: 'Profil', icon: User },
   ];
 
   const activeSearchValue =
     resolvedTab === 'agenda-aplikasi'
       ? agendaSearch
-      : resolvedTab === 'profil-aplikasi'
-        ? accountSearch
-        : beritaSearch;
+      : resolvedTab === 'leaderboard-aplikasi'
+        ? leaderboardSearch
+        : resolvedTab === 'profil-aplikasi'
+          ? accountSearch
+          : beritaSearch;
 
   const activeSearchPlaceholder =
     resolvedTab === 'agenda-aplikasi'
       ? 'Cari nama agenda atau lokasi...'
-      : resolvedTab === 'profil-aplikasi'
-        ? 'Cari nama, email Google, NTA...'
-        : 'Cari judul berita atau penulis...';
+      : resolvedTab === 'leaderboard-aplikasi'
+        ? 'Cari nama anggota, NTA, atau ambalan...'
+        : resolvedTab === 'profil-aplikasi'
+          ? 'Cari nama, email Google, NTA...'
+          : 'Cari judul berita atau penulis...';
 
   const handleActiveSearchChange = (value: string) => {
     if (resolvedTab === 'agenda-aplikasi') {
       setAgendaSearch(value);
+    } else if (resolvedTab === 'leaderboard-aplikasi') {
+      setLeaderboardSearch(value);
     } else if (resolvedTab === 'profil-aplikasi') {
       setAccountSearch(value);
     } else {
@@ -1022,13 +1156,18 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
         ? 'agenda'
         : resolvedTab === 'notifikasi-aplikasi'
           ? 'notifikasi'
-          : resolvedTab === 'profil-aplikasi'
+          : resolvedTab === 'profil-aplikasi' || resolvedTab === 'leaderboard-aplikasi'
             ? 'profil'
             : 'beranda';
     onOpenMemberApp({
       tab: mappedTab,
       profileKey: resolvedProfileSelection.activeKey || selectedProfileKey || undefined,
-      profileSubView: resolvedTab === 'profil-aplikasi' ? profileSubView : 'menu',
+      profileSubView:
+        resolvedTab === 'leaderboard-aplikasi'
+          ? 'menu'
+          : resolvedTab === 'profil-aplikasi'
+            ? profileSubView
+            : 'menu',
     });
   };
 
@@ -1046,6 +1185,10 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       onAction: () => onSelectSubmenu('berita-aplikasi'),
     },
     'notifikasi-aplikasi': {
+      actionLabel: 'Pratinjau',
+      onAction: handleOpenPreview,
+    },
+    'leaderboard-aplikasi': {
       actionLabel: 'Pratinjau',
       onAction: handleOpenPreview,
     },
@@ -1134,6 +1277,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           <div className="hidden md:flex items-center justify-between gap-3">
             {(resolvedTab === 'berita-aplikasi' ||
               resolvedTab === 'agenda-aplikasi' ||
+              resolvedTab === 'leaderboard-aplikasi' ||
               resolvedTab === 'profil-aplikasi') && (
               <div className="relative flex-1 lg:max-w-sm">
                 <Search className="w-4 h-4 news-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2047,6 +2191,372 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           )}
 
           {/* =========================================================
+              4B. LEADERBOARD KEAKTIFAN ANGGOTA (POIN AKTIVITAS)
+             ========================================================= */}
+          {resolvedTab === 'leaderboard-aplikasi' && (
+            <div className="space-y-6">
+              {/* Mobile Search Input */}
+              <div className="md:hidden relative">
+                <Search className="w-4 h-4 news-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={leaderboardSearch}
+                  onChange={(e) => setLeaderboardSearch(e.target.value)}
+                  placeholder="Cari nama anggota, NTA, atau ambalan..."
+                  className="news-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
+                />
+                {leaderboardSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setLeaderboardSearch('')}
+                    aria-label="Hapus pencarian"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full news-muted hover:news-ink"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Section Header */}
+              <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight news-ink">
+                      Leaderboard Keaktifan
+                    </h2>
+                  </div>
+                  <p className="text-xs news-muted mt-0.5 tabular-nums">
+                    Peringkat {leaderboardSummary.count} akun aplikasi anggota berdasarkan poin aktivitas dan keikutsertaan
+                  </p>
+                </div>
+              </div>
+
+              {/* KPI Strip (Single Card with Hairline Dividers) */}
+              <section className="news-card rounded-3xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x news-hairline overflow-hidden">
+                <div className="p-4 sm:p-5">
+                  <div className="text-[11px] font-semibold news-muted">Akun Anggota</div>
+                  <div className="text-xl sm:text-2xl font-extrabold news-ink mt-1 tabular-nums">
+                    {leaderboardSummary.count}
+                  </div>
+                </div>
+                <div className="p-4 sm:p-5">
+                  <div className="text-[11px] font-semibold news-muted">Total Poin</div>
+                  <div className="text-xl sm:text-2xl font-extrabold news-accent mt-1 tabular-nums">
+                    {leaderboardSummary.sumPoints.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="p-4 sm:p-5">
+                  <div className="text-[11px] font-semibold news-muted">Rata-rata Poin</div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-500 mt-1 tabular-nums">
+                    {leaderboardSummary.avgPoints.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="p-4 sm:p-5 min-w-0">
+                  <div className="text-[11px] font-semibold news-muted">Peringkat 1</div>
+                  <div className="text-sm sm:text-base font-extrabold text-amber-400 mt-1 truncate">
+                    {leaderboardSummary.topEntry ? leaderboardSummary.topEntry.account.nama : '-'}
+                  </div>
+                  {leaderboardSummary.topEntry && (
+                    <div className="text-[11px] news-muted tabular-nums">
+                      {leaderboardSummary.topEntry.totalPoints.toLocaleString('id-ID')} poin
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Top 3 Podium Cards */}
+              {!accountsLoading && leaderboardEntries.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {leaderboardEntries.slice(0, 3).map((entry) => {
+                    const rankTone =
+                      entry.rank === 1
+                        ? 'text-amber-400'
+                        : entry.rank === 2
+                          ? 'text-emerald-500'
+                          : 'news-accent';
+                    return (
+                      <article
+                        key={entry.uid}
+                        onClick={() => setDetailLeaderboardUid(entry.uid)}
+                        className="news-card news-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <MemberAvatarCell
+                              photoURL={entry.account.photoURL}
+                              name={entry.account.nama}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                                <Medal className={`w-4 h-4 shrink-0 ${rankTone}`} />
+                                <span className={`${rankTone} tabular-nums`}>
+                                  Peringkat #{entry.rank}
+                                </span>
+                              </div>
+                              <h3 className="text-sm sm:text-base font-extrabold news-ink truncate mt-0.5">
+                                {entry.account.nama}
+                              </h3>
+                              <p className="text-[11px] news-muted truncate">
+                                {entry.account.ambalan} · {entry.account.golongan}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t news-hairline flex items-end justify-between gap-2">
+                          <div>
+                            <div className={`text-2xl font-extrabold tabular-nums ${rankTone}`}>
+                              {entry.totalPoints.toLocaleString('id-ID')}
+                            </div>
+                            <div className="text-[11px] font-semibold news-muted">
+                              Poin · {entry.tier.label}
+                            </div>
+                          </div>
+                          <div className="text-right text-[11px] news-muted tabular-nums space-y-0.5">
+                            <div>App {entry.appPoints} · Hadir {entry.checkInPoints}</div>
+                            {entry.streak > 0 && (
+                              <div className="inline-flex items-center gap-1 font-bold text-amber-400">
+                                <Flame className="w-3.5 h-3.5" />
+                                <span>{entry.streak} hari streak</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Filters & Sort Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1">
+                  {(['Semua', 'Penegak', 'Pandega', 'Penggalang', 'Siaga'] as const).map((gol) => {
+                    const active = leaderboardGolongan === gol;
+                    return (
+                      <button
+                        key={gol}
+                        type="button"
+                        onClick={() => setLeaderboardGolongan(gol)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
+                          active ? 'news-pill-filter-active' : 'news-pill-filter'
+                        }`}
+                      >
+                        {gol}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold news-muted">Urutkan:</span>
+                  <select
+                    value={leaderboardSort}
+                    onChange={(e) =>
+                      setLeaderboardSort(e.target.value as 'total' | 'app' | 'streak' | 'checkin')
+                    }
+                    aria-label="Urutkan leaderboard"
+                    className="news-input px-3 py-1.5 rounded-full text-xs font-semibold"
+                  >
+                    <option value="total">Total Poin</option>
+                    <option value="app">Poin Aplikasi</option>
+                    <option value="streak">Streak Harian</option>
+                    <option value="checkin">Kehadiran Agenda</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Main Ranking Table / List */}
+              <section className="news-card rounded-3xl overflow-hidden">
+                {accountsLoading ? (
+                  <div className="p-10 text-center space-y-2">
+                    <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-500 animate-spin" />
+                    <div className="text-xs news-muted">Memuat peringkat poin anggota...</div>
+                  </div>
+                ) : filteredLeaderboard.length === 0 ? (
+                  <div className="p-10 text-center space-y-2">
+                    <Trophy className="w-8 h-8 mx-auto news-muted opacity-70" />
+                    <div className="text-sm font-bold news-ink">
+                      {leaderboardEntries.length === 0
+                        ? 'Belum ada akun aplikasi anggota'
+                        : 'Tidak ada anggota yang sesuai filter'}
+                    </div>
+                    <p className="text-xs news-muted max-w-md mx-auto">
+                      {leaderboardEntries.length === 0
+                        ? 'Anggota yang masuk ke Aplikasi Anggota otomatis tercatat di sini dan mulai mengumpulkan poin keaktifan.'
+                        : 'Ubah kata kunci pencarian atau filter golongan untuk melihat anggota lain.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="news-divide">
+                    {filteredLeaderboard.map((entry) => {
+                      const topMax = Math.max(1, leaderboardEntries[0]?.totalPoints ?? 1);
+                      const progressPct = Math.min(
+                        100,
+                        Math.round((entry.totalPoints / topMax) * 100)
+                      );
+                      const rankColor =
+                        entry.rank === 1
+                          ? 'text-amber-400'
+                          : entry.rank === 2
+                            ? 'text-emerald-500'
+                            : entry.rank === 3
+                              ? 'news-accent'
+                              : 'news-muted';
+                      const tierColor =
+                        entry.tier.tone === 'amber'
+                          ? 'text-amber-400'
+                          : entry.tier.tone === 'emerald'
+                            ? 'text-emerald-500'
+                            : entry.tier.tone === 'burgundy'
+                              ? 'news-accent'
+                              : 'news-muted';
+
+                      return (
+                        <div
+                          key={entry.uid}
+                          className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                            <div
+                              className={`w-8 text-center text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${rankColor}`}
+                            >
+                              #{entry.rank}
+                            </div>
+
+                            <MemberAvatarCell
+                              photoURL={entry.account.photoURL}
+                              name={entry.account.nama}
+                            />
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailLeaderboardUid(entry.uid)}
+                                  className="text-sm font-extrabold news-ink hover:news-accent transition-colors text-left truncate cursor-pointer"
+                                >
+                                  {entry.account.nama}
+                                </button>
+                                <span className={`text-[11px] font-bold ${tierColor}`}>
+                                  {entry.tier.label}
+                                </span>
+                                {entry.streak > 0 && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 tabular-nums">
+                                    <Flame className="w-3 h-3" />
+                                    <span>{entry.streak}h</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="text-[11px] news-muted truncate tabular-nums">
+                                {[
+                                  entry.account.nta || 'Tanpa NTA',
+                                  entry.account.ambalan,
+                                  `App ${entry.appPoints}`,
+                                  entry.checkInCount > 0 ? `Hadir ${entry.checkInPoints}` : null,
+                                  entry.karierPoints > 0 ? `Karier ${entry.karierPoints}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+
+                              <div className="w-full max-w-xs h-1.5 rounded-full bg-slate-500/20 overflow-hidden">
+                                <div
+                                  style={{ width: `${progressPct}%` }}
+                                  className="h-full rounded-full news-accent-bg transition-all duration-300"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-11 sm:pl-0">
+                            <div className="text-left sm:text-right tabular-nums">
+                              <div className="text-base sm:text-lg font-extrabold news-ink">
+                                {entry.totalPoints.toLocaleString('id-ID')}
+                              </div>
+                              <div className="text-[11px] news-muted">poin</div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setDetailLeaderboardUid(entry.uid)}
+                                className="news-pill-filter inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+                                title="Lihat rincian poin dan riwayat aktivitas"
+                              >
+                                <History className="w-3.5 h-3.5" />
+                                <span>Detail</span>
+                              </button>
+
+                              {permissions.canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openBonusModal(entry)}
+                                  className="news-btn-accent inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+                                  title="Tambah atau sesuaikan poin aktivitas anggota"
+                                >
+                                  <Gift className="w-3.5 h-3.5" />
+                                  <span>Poin</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Panduan Aturan Poin Aktivitas */}
+              <section className="news-card rounded-3xl p-5 sm:p-6 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 news-accent shrink-0" />
+                  <h3 className="text-sm font-extrabold news-ink">
+                    Sistem Perolehan Poin Aktivitas Anggota
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="py-2 border-b sm:border-b-0 sm:border-r news-hairline sm:pr-3">
+                    <div className="font-bold text-amber-400 tabular-nums">
+                      +{ACTIVITY_POINT_RULES.DAILY_LOGIN} / hari (+{ACTIVITY_POINT_RULES.STREAK_BONUS} streak)
+                    </div>
+                    <div className="news-muted mt-0.5">
+                      Membuka Aplikasi Anggota setiap hari
+                    </div>
+                  </div>
+                  <div className="py-2 border-b sm:border-b-0 lg:border-r news-hairline sm:pr-3">
+                    <div className="font-bold news-accent tabular-nums">
+                      +{ACTIVITY_POINT_RULES.READ_BERITA} &amp; +{ACTIVITY_POINT_RULES.SHARE_BERITA} poin
+                    </div>
+                    <div className="news-muted mt-0.5">
+                      Membaca &amp; membagikan berita organisasi
+                    </div>
+                  </div>
+                  <div className="py-2 border-b sm:border-b-0 sm:border-r news-hairline sm:pr-3">
+                    <div className="font-bold text-emerald-500 tabular-nums">
+                      +{ACTIVITY_POINT_RULES.REGISTER_AGENDA} &amp; +{ACTIVITY_POINT_RULES.CHECKIN_AGENDA} poin
+                    </div>
+                    <div className="news-muted mt-0.5">
+                      Mendaftar agenda &amp; hadir Cek-In QR
+                    </div>
+                  </div>
+                  <div className="py-2">
+                    <div className="font-bold news-ink tabular-nums">
+                      +{ACTIVITY_POINT_RULES.COMPLETE_PROFILE} &amp; Bonus Pengurus
+                    </div>
+                    <div className="news-muted mt-0.5">
+                      Melengkapi profil, SKU/Diklat &amp; apresiasi
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* =========================================================
               5. PROFIL (APPLE NEWS+ "FOLLOWING", QR & GOOGLE ACCOUNTS)
              ========================================================= */}
           {resolvedTab === 'profil-aplikasi' &&
@@ -2204,7 +2714,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4 pt-5 mt-5 border-t news-hairline text-center tabular-nums">
+                      <div className="grid grid-cols-4 gap-3 pt-5 mt-5 border-t news-hairline text-center tabular-nums">
                         <div>
                           <div className="text-lg sm:text-xl font-extrabold news-ink">
                             {allBeritaSource.length}
@@ -2218,10 +2728,20 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                           <div className="text-[11px] font-semibold news-muted">Agenda</div>
                         </div>
                         <div>
-                          <div className="text-lg sm:text-xl font-extrabold news-ink">
-                            {memberAccounts.length}
+                          <div className="text-lg sm:text-xl font-extrabold news-accent">
+                            {(activeAcc ? leaderboardByUid.get(activeAcc.uid)?.totalPoints ?? 0 : 0).toLocaleString('id-ID')}
                           </div>
-                          <div className="text-[11px] font-semibold news-muted">Akun Google</div>
+                          <div className="text-[11px] font-semibold news-muted">Poin</div>
+                        </div>
+                        <div>
+                          <div className="text-lg sm:text-xl font-extrabold text-amber-400">
+                            {activeAcc && leaderboardByUid.get(activeAcc.uid)
+                              ? `#${leaderboardByUid.get(activeAcc.uid)!.rank}`
+                              : memberAccounts.length}
+                          </div>
+                          <div className="text-[11px] font-semibold news-muted">
+                            {activeAcc ? 'Peringkat' : 'Akun Google'}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2599,16 +3119,28 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                                     </div>
                                   </div>
 
-                                  {activeAcc && permissions.canEdit && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditAccount(activeAcc)}
-                                      className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0 no-print"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" />
-                                      <span>Edit Anggota</span>
-                                    </button>
-                                  )}
+                                  <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
+                                    {activeAcc && permissions.canEdit && leaderboardByUid.get(activeAcc.uid) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openBonusModal(leaderboardByUid.get(activeAcc.uid)!)}
+                                        className="news-btn-accent inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0"
+                                      >
+                                        <Gift className="w-3.5 h-3.5" />
+                                        <span>Beri Poin</span>
+                                      </button>
+                                    )}
+                                    {activeAcc && permissions.canEdit && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditAccount(activeAcc)}
+                                        className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        <span>Edit Anggota</span>
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -3180,22 +3712,39 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                       Belum ada akun Google terdaftar.
                     </div>
                   ) : (
-                    memberAccounts.slice(0, 4).map((acc) => (
+                    <>
+                      {memberAccounts.slice(0, 4).map((acc) => {
+                        const entry = leaderboardByUid.get(acc.uid);
+                        return (
+                          <button
+                            key={acc.uid}
+                            type="button"
+                            onClick={() => selectProfileAndScroll(`acc:${acc.uid}`)}
+                            className="w-full flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
+                          >
+                            <MemberAvatarCell photoURL={acc.photoURL} name={acc.nama} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold news-ink truncate">{acc.nama}</div>
+                              <div className="text-[11px] news-muted truncate">
+                                {acc.ambalan || acc.email}
+                              </div>
+                            </div>
+                            {entry && (
+                              <span className="text-[11px] font-extrabold news-accent tabular-nums shrink-0">
+                                {entry.totalPoints} pts
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                       <button
-                        key={acc.uid}
                         type="button"
-                        onClick={() => selectProfileAndScroll(`acc:${acc.uid}`)}
-                        className="w-full flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
+                        onClick={() => onSelectSubmenu('leaderboard-aplikasi')}
+                        className="w-full pt-1.5 text-left px-2 text-xs font-bold news-accent hover:opacity-80 transition-opacity cursor-pointer"
                       >
-                        <MemberAvatarCell photoURL={acc.photoURL} name={acc.nama} size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold news-ink truncate">{acc.nama}</div>
-                          <div className="text-[11px] news-muted truncate">
-                            {acc.ambalan || acc.email}
-                          </div>
-                        </div>
+                        Lihat Leaderboard →
                       </button>
-                    ))
+                    </>
                   )}
                 </div>
               )}
@@ -3258,7 +3807,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-center pointer-events-none">
         <nav
           aria-label="Navigasi Bawah Kelola Aplikasi"
-          className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-5 items-center flex-1 max-w-[440px]"
+          className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-6 items-center flex-1 max-w-[440px]"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -3665,6 +4214,219 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
               </button>
             </div>
           </div>
+        )}
+      </Modal>
+
+      {/* Modal Detail Poin Aktivitas Anggota */}
+      <Modal
+        isOpen={Boolean(selectedDetailEntry)}
+        onClose={() => setDetailLeaderboardUid(null)}
+        title={selectedDetailEntry?.account.nama || 'Rincian Poin Aktivitas'}
+        subtitle={
+          selectedDetailEntry
+            ? `Peringkat #${selectedDetailEntry.rank} · ${selectedDetailEntry.tier.label} · ${selectedDetailEntry.account.ambalan}`
+            : undefined
+        }
+        maxWidthClass="max-w-xl"
+      >
+        {selectedDetailEntry && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center tabular-nums">
+              <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-3">
+                <div className="text-lg font-extrabold text-amber-400">
+                  {selectedDetailEntry.totalPoints}
+                </div>
+                <div className="text-[11px] text-[#B894A1]">Total Poin</div>
+              </div>
+              <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-3">
+                <div className="text-lg font-extrabold text-white">
+                  {selectedDetailEntry.appPoints}
+                </div>
+                <div className="text-[11px] text-[#B894A1]">Poin Aplikasi</div>
+              </div>
+              <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-3">
+                <div className="text-lg font-extrabold text-emerald-400">
+                  {selectedDetailEntry.checkInPoints}
+                </div>
+                <div className="text-[11px] text-[#B894A1]">
+                  Cek-In ({selectedDetailEntry.checkInCount}x)
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-3">
+                <div className="text-lg font-extrabold text-rose-300">
+                  {selectedDetailEntry.karierPoints}
+                </div>
+                <div className="text-[11px] text-[#B894A1]">Karier &amp; Diklat</div>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+              <div>
+                <div className="text-[#9C7683]">Harian</div>
+                <div className="font-bold text-white mt-0.5">
+                  {selectedDetailEntry.dailyVisits} hari ({selectedDetailEntry.streak} streak)
+                </div>
+              </div>
+              <div>
+                <div className="text-[#9C7683]">Berita Dibaca</div>
+                <div className="font-bold text-white mt-0.5">
+                  {selectedDetailEntry.beritaReadCount} artikel
+                </div>
+              </div>
+              <div>
+                <div className="text-[#9C7683]">Berita Dibagikan</div>
+                <div className="font-bold text-white mt-0.5">
+                  {selectedDetailEntry.beritaShareCount} kali
+                </div>
+              </div>
+              <div>
+                <div className="text-[#9C7683]">Bonus Pengurus</div>
+                <div className="font-bold text-amber-300 mt-0.5">
+                  {selectedDetailEntry.bonusPoints >= 0 ? '+' : ''}
+                  {selectedDetailEntry.bonusPoints} poin
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#E5CDD5]">Riwayat Aktivitas Terbaru</div>
+              {selectedDetailEntry.recentActivities.length === 0 ? (
+                <div className="rounded-xl bg-[#16070C] border border-[#3D1A26] p-4 text-center text-xs text-[#9C7683]">
+                  Belum ada aktivitas tercatat di aplikasi anggota.
+                </div>
+              ) : (
+                <div className="max-h-60 overflow-y-auto divide-y divide-[#331520] rounded-xl bg-[#16070C] border border-[#3D1A26]">
+                  {selectedDetailEntry.recentActivities.map((act) => (
+                    <div
+                      key={act.id}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white truncate">{act.label}</div>
+                        <div className="text-[11px] text-[#9C7683] tabular-nums">
+                          {formatIndonesianDate(act.timestamp.slice(0, 10))}
+                        </div>
+                      </div>
+                      <span
+                        className={`font-extrabold tabular-nums shrink-0 ${
+                          act.points >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {act.points >= 0 ? `+${act.points}` : act.points}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-[#331520]">
+              {permissions.canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedDetailEntry;
+                    setDetailLeaderboardUid(null);
+                    openBonusModal(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold"
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  <span>Beri / Sesuaikan Poin</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setDetailLeaderboardUid(null)}
+                className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF]"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Beri / Sesuaikan Poin Aktivitas Anggota */}
+      <Modal
+        isOpen={Boolean(bonusTargetEntry)}
+        onClose={() => setBonusTargetEntry(null)}
+        title="Kelola Poin Aktivitas Anggota"
+        subtitle={
+          bonusTargetEntry
+            ? `${bonusTargetEntry.account.nama} · Total saat ini ${bonusTargetEntry.totalPoints} poin`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        {bonusTargetEntry && (
+          <form onSubmit={handleSubmitBonusPoints} className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-[#E5CDD5]">Pilihan Cepat</div>
+              <div className="grid grid-cols-4 gap-2">
+                {[10, 25, 50, -10].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setBonusPointsInput(String(preset))}
+                    className={`py-2 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                      Number(bonusPointsInput) === preset
+                        ? 'bg-[#800020] border-[#9B1234] text-white'
+                        : 'bg-[#16070C] border-[#4E2231] text-[#DFC7CF] hover:text-white'
+                    }`}
+                  >
+                    {preset > 0 ? `+${preset}` : preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                Jumlah Poin (+/-) <span className="text-rose-400">*</span>
+              </label>
+              <input
+                type="number"
+                required
+                step="1"
+                value={bonusPointsInput}
+                onChange={(e) => setBonusPointsInput(e.target.value)}
+                className={modalInputClass}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                Keterangan / Alasan
+              </label>
+              <input
+                type="text"
+                value={bonusReasonInput}
+                onChange={(e) => setBonusReasonInput(e.target.value)}
+                placeholder="Contoh: Aktif latihan rutin / Petugas upacara"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#331520]">
+              <button
+                type="button"
+                onClick={() => setBonusTargetEntry(null)}
+                className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingBonusPoints}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold disabled:opacity-60"
+              >
+                {savingBonusPoints ? 'Menyimpan...' : 'Simpan Poin'}
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
     </div>
