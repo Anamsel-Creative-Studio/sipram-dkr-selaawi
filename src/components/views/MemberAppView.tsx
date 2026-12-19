@@ -4765,8 +4765,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   </button>
                 </div>
 
-                {/* Collapsible Akun Terbaru in Preview Mode (Identical to KelolaAplikasiView) */}
-                {isGuestPreview && (
+                {/* Collapsible Akun Terbaru in Preview Mode or Ringkasan Poin Saya (Identical to KelolaAplikasiView) */}
+                {isGuestPreview ? (
                   <div className="pt-4 border-t news-hairline space-y-2.5">
                     <button
                       type="button"
@@ -4790,30 +4790,75 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             Belum ada akun Google terdaftar.
                           </div>
                         ) : (
-                          memberAccounts.slice(0, 4).map((acc) => (
+                          <>
+                            {memberAccounts.slice(0, 4).map((acc) => {
+                              const entry = leaderboardEntries.find((item) => item.uid === acc.uid);
+                              return (
+                                <button
+                                  key={acc.uid}
+                                  type="button"
+                                  onClick={() => selectPreviewProfileAndScroll(`acc:${acc.uid}`)}
+                                  className="w-full flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
+                                >
+                                  <MemberAvatar
+                                    photoURL={acc.photoURL}
+                                    name={acc.nama}
+                                    sizeClass="w-8 h-8"
+                                    textClass="text-[10px]"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-xs font-bold news-ink truncate">
+                                      {acc.nama}
+                                    </div>
+                                    <div className="text-[11px] news-muted truncate">
+                                      {acc.ambalan || acc.email}
+                                    </div>
+                                  </div>
+                                  {entry && (
+                                    <span className="text-[11px] font-extrabold news-accent tabular-nums shrink-0">
+                                      {entry.totalPoints} pts
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
                             <button
-                              key={acc.uid}
                               type="button"
-                              onClick={() => selectPreviewProfileAndScroll(`acc:${acc.uid}`)}
-                              className="w-full flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
+                              onClick={() => setActiveTab('leaderboard')}
+                              className="w-full pt-1.5 text-left px-2 text-xs font-bold news-accent hover:opacity-80 transition-opacity cursor-pointer"
                             >
-                              <MemberAvatar
-                                photoURL={acc.photoURL}
-                                name={acc.nama}
-                                sizeClass="w-8 h-8"
-                                textClass="text-[10px]"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-bold news-ink truncate">{acc.nama}</div>
-                                <div className="text-[11px] news-muted truncate">
-                                  {acc.ambalan || acc.email}
-                                </div>
-                              </div>
+                              Lihat Leaderboard →
                             </button>
-                          ))
+                          </>
                         )}
                       </div>
                     )}
+                  </div>
+                ) : (
+                  <div className="pt-4 border-t news-hairline space-y-2">
+                    <div className="flex items-center justify-between text-xs font-extrabold news-muted">
+                      <span>Keaktifan Saya</span>
+                      <span className={`tabular-nums ${activeTierToneClass}`}>
+                        {activeActivityEntry.tier.label}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('leaderboard')}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-500/10 transition-colors text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="text-xs font-bold news-ink truncate tabular-nums">
+                          {activeActivityEntry.totalPoints.toLocaleString('id-ID')} poin
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-extrabold news-accent shrink-0 tabular-nums">
+                        {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
+                          ? `#${activeActivityEntry.rank}`
+                          : 'Leaderboard →'}
+                      </span>
+                    </button>
                   </div>
                 )}
 
@@ -4917,6 +4962,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
          ========================================================= */}
       <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-40 flex items-center justify-center pointer-events-none no-print">
         <nav
+          role="tablist"
           aria-label="Navigasi Bawah Aplikasi Anggota"
           className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-5 items-center flex-1 max-w-[440px]"
         >
@@ -4927,6 +4973,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               <motion.button
                 key={item.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 whileTap={{ scale: 0.86 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
                 onClick={() => setActiveTab(item.id)}

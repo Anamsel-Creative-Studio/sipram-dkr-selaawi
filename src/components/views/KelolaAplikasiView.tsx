@@ -409,9 +409,6 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
 
   // === Leaderboard & Poin Aktivitas State ===
   const [leaderboardSearch, setLeaderboardSearch] = useState('');
-  const [leaderboardGolongan, setLeaderboardGolongan] = useState<
-    'Semua' | 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
-  >('Semua');
   const [leaderboardSort, setLeaderboardSort] = useState<
     'total' | 'app' | 'streak' | 'checkin'
   >('total');
@@ -572,8 +569,6 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   const filteredLeaderboard = useMemo(() => {
     const q = leaderboardSearch.trim().toLowerCase();
     const list = leaderboardEntries.filter((entry) => {
-      const golOk =
-        leaderboardGolongan === 'Semua' || entry.account.golongan === leaderboardGolongan;
       const textOk =
         !q ||
         entry.account.nama.toLowerCase().includes(q) ||
@@ -581,7 +576,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
         entry.account.ambalan.toLowerCase().includes(q) ||
         (entry.account.pangkalan || '').toLowerCase().includes(q) ||
         entry.account.email.toLowerCase().includes(q);
-      return golOk && textOk;
+      return textOk;
     });
 
     if (leaderboardSort === 'total') return list;
@@ -595,7 +590,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       }
       return b.checkInCount - a.checkInCount || b.totalPoints - a.totalPoints;
     });
-  }, [leaderboardEntries, leaderboardSearch, leaderboardGolongan, leaderboardSort]);
+  }, [leaderboardEntries, leaderboardSearch, leaderboardSort]);
 
   const leaderboardSummary = useMemo(() => {
     const count = leaderboardEntries.length;
@@ -2214,8 +2209,8 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                 )}
               </div>
 
-              {/* Section Header */}
-              <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+              {/* Section Header + Sort Control */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-1">
                 <div>
                   <div className="flex items-center gap-2">
                     <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
@@ -2227,126 +2222,8 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                     Peringkat {leaderboardSummary.count} akun aplikasi anggota berdasarkan poin aktivitas dan keikutsertaan
                   </p>
                 </div>
-              </div>
 
-              {/* KPI Strip (Single Card with Hairline Dividers) */}
-              <section className="news-card rounded-3xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x news-hairline overflow-hidden">
-                <div className="p-4 sm:p-5">
-                  <div className="text-[11px] font-semibold news-muted">Akun Anggota</div>
-                  <div className="text-xl sm:text-2xl font-extrabold news-ink mt-1 tabular-nums">
-                    {leaderboardSummary.count}
-                  </div>
-                </div>
-                <div className="p-4 sm:p-5">
-                  <div className="text-[11px] font-semibold news-muted">Total Poin</div>
-                  <div className="text-xl sm:text-2xl font-extrabold news-accent mt-1 tabular-nums">
-                    {leaderboardSummary.sumPoints.toLocaleString('id-ID')}
-                  </div>
-                </div>
-                <div className="p-4 sm:p-5">
-                  <div className="text-[11px] font-semibold news-muted">Rata-rata Poin</div>
-                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-500 mt-1 tabular-nums">
-                    {leaderboardSummary.avgPoints.toLocaleString('id-ID')}
-                  </div>
-                </div>
-                <div className="p-4 sm:p-5 min-w-0">
-                  <div className="text-[11px] font-semibold news-muted">Peringkat 1</div>
-                  <div className="text-sm sm:text-base font-extrabold text-amber-400 mt-1 truncate">
-                    {leaderboardSummary.topEntry ? leaderboardSummary.topEntry.account.nama : '-'}
-                  </div>
-                  {leaderboardSummary.topEntry && (
-                    <div className="text-[11px] news-muted tabular-nums">
-                      {leaderboardSummary.topEntry.totalPoints.toLocaleString('id-ID')} poin
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              {/* Top 3 Podium Cards */}
-              {!accountsLoading && leaderboardEntries.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {leaderboardEntries.slice(0, 3).map((entry) => {
-                    const rankTone =
-                      entry.rank === 1
-                        ? 'text-amber-400'
-                        : entry.rank === 2
-                          ? 'text-emerald-500'
-                          : 'news-accent';
-                    return (
-                      <article
-                        key={entry.uid}
-                        onClick={() => setDetailLeaderboardUid(entry.uid)}
-                        className="news-card news-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 cursor-pointer"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <MemberAvatarCell
-                              photoURL={entry.account.photoURL}
-                              name={entry.account.nama}
-                            />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                                <Medal className={`w-4 h-4 shrink-0 ${rankTone}`} />
-                                <span className={`${rankTone} tabular-nums`}>
-                                  Peringkat #{entry.rank}
-                                </span>
-                              </div>
-                              <h3 className="text-sm sm:text-base font-extrabold news-ink truncate mt-0.5">
-                                {entry.account.nama}
-                              </h3>
-                              <p className="text-[11px] news-muted truncate">
-                                {entry.account.ambalan} · {entry.account.golongan}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="pt-3 border-t news-hairline flex items-end justify-between gap-2">
-                          <div>
-                            <div className={`text-2xl font-extrabold tabular-nums ${rankTone}`}>
-                              {entry.totalPoints.toLocaleString('id-ID')}
-                            </div>
-                            <div className="text-[11px] font-semibold news-muted">
-                              Poin · {entry.tier.label}
-                            </div>
-                          </div>
-                          <div className="text-right text-[11px] news-muted tabular-nums space-y-0.5">
-                            <div>App {entry.appPoints} · Hadir {entry.checkInPoints}</div>
-                            {entry.streak > 0 && (
-                              <div className="inline-flex items-center gap-1 font-bold text-amber-400">
-                                <Flame className="w-3.5 h-3.5" />
-                                <span>{entry.streak} hari streak</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Filters & Sort Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1">
-                  {(['Semua', 'Penegak', 'Pandega', 'Penggalang', 'Siaga'] as const).map((gol) => {
-                    const active = leaderboardGolongan === gol;
-                    return (
-                      <button
-                        key={gol}
-                        type="button"
-                        onClick={() => setLeaderboardGolongan(gol)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
-                          active ? 'news-pill-filter-active' : 'news-pill-filter'
-                        }`}
-                      >
-                        {gol}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs font-semibold news-muted">Urutkan:</span>
                   <select
                     value={leaderboardSort}
