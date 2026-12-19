@@ -6,6 +6,7 @@ import { handleAuthAction } from './api/_lib/authCore.js';
 import { handleEmailAction } from './api/_lib/emailCore.js';
 import { handleRegionsAction } from './api/_lib/regionsCore.js';
 import { handleWhatsAppAction } from './api/_lib/whatsappCore.js';
+import evidenceUrlHandler from './api/evidence-url.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -77,6 +78,10 @@ async function startServer() {
       },
       res
     );
+  });
+
+  app.all('/api/evidence-url', async (req: Request, res: Response) => {
+    await evidenceUrlHandler(req, res);
   });
 
   // Error handler for invalid JSON bodies

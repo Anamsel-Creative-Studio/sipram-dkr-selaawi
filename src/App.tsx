@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { CommandSearchModal } from './components/CommandSearchModal';
 import { Header } from './components/Header';
@@ -27,7 +27,7 @@ import { OrganisasiView } from './components/views/OrganisasiView';
 import { PengembanganView } from './components/views/PengembanganView';
 import { PublicAnggotaFormView } from './components/views/PublicAnggotaFormView';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { auth, db, FIRESTORE_COLLECTIONS } from './lib/firebase';
+import { ALLOWED_UIDS, auth, db, FIRESTORE_COLLECTIONS } from './lib/firebase';
 import { useSipramukaStore } from './store/useSipramukaStore';
 import {
   AccountType,
@@ -286,7 +286,7 @@ export default function App() {
     let active = true;
     let unsubProfile: (() => void) | null = null;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (!active) return;
       if (unsubProfile) {
         unsubProfile();
@@ -302,16 +302,86 @@ export default function App() {
         return;
       }
 
+      // Validasi whitelist untuk akun admin (otomatis mengizinkan admin.dkrselaawi@gmail.com)
+      const isOwnerEmail = user.email?.toLowerCase() === 'admin.dkrselaawi@gmail.com';
+      const isAllowedAdmin =
+        isOwnerEmail ||
+        ALLOWED_UIDS.length === 0 ||
+        ALLOWED_UIDS.includes('UID_ORANG_1') ||
+        ALLOWED_UIDS.includes(user.uid);
+
+      if (isAllowedAdmin) {
+        const token = await user.getIdToken();
+        if (!active) return;
+        setAuthSession((prev) => {
+          if (prev?.id === user.uid && prev?.token === token) return prev;
+          return {
+            id: user.uid,
+            token,
+            username: user.displayName || user.email || 'Admin Utama',
+            email: user.email || '',
+            role: 'Admin Utama',
+            accountType: 'admin_utama',
+            permissions: { canCreate: true, canEdit: true, canDelete: true },
+            allowedMenus: resolveAllowedMenus('admin_utama', undefined),
+          };
+        });
+      } else {
+        console.warn('AuthGuard: signOut triggered - technical reason: uid_not_allowed', {
+          uid: user.uid,
+          emailDomain: user.email?.split('@')[1],
+        });
+        await signOut(auth);
+        setFirebaseUser(null);
+        setMemberProfile(null);
+        setAuthSession(null);
+        setMemberProfileLoading(false);
+        addToast('Akses ditolak: Akun Anda tidak terdaftar dalam whitelist admin yang diizinkan.', 'error');
+        return;
+      }
+
       setMemberProfileLoading(true);
       unsubProfile = onSnapshot(
         doc(db, FIRESTORE_COLLECTIONS.memberAccounts, user.uid),
-        (snap) => {
+        async (snap) => {
           if (!active) return;
-          setMemberProfile(snap.exists() ? (snap.data() as MemberAccountProfile) : null);
+          if (snap.exists()) {
+            const profile = snap.data() as MemberAccountProfile & {
+              status?: string;
+              disabled?: boolean;
+              deleted?: boolean;
+            };
+            if (
+              profile.status === 'deleted' ||
+              profile.status === 'disabled' ||
+              profile.disabled ||
+              profile.deleted
+            ) {
+              console.warn('AuthGuard: signOut triggered - technical reason: status_deleted', {
+                uid: user.uid,
+                status: profile.status,
+              });
+              await signOut(auth);
+              setFirebaseUser(null);
+              setMemberProfile(null);
+              setAuthSession(null);
+              setMemberProfileLoading(false);
+              addToast('Akun Anda telah dinonaktifkan atau dihapus oleh Admin Utama.', 'error');
+              return;
+            }
+            setMemberProfile(profile);
+          } else {
+            console.warn('AuthGuard: profile document not found - technical reason: missing_doc (normal for non-member admin)');
+            setMemberProfile(null);
+          }
           setMemberProfileLoading(false);
         },
-        () => {
+        (err) => {
           if (!active) return;
+          console.warn('AuthGuard: Failed to read member profile - technical reason: permission_denied or network_error', {
+            code: err?.code,
+            message: err?.message,
+          });
           setMemberProfile(null);
           setMemberProfileLoading(false);
         }
@@ -416,6 +486,10 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     const token = authSession?.token;
     setAuthSession(null);
+    if (auth.currentUser) {
+      console.warn('Auth: signOut triggered - technical reason: manual_user_logout');
+      await signOut(auth);
+    }
     if (token) {
       await fetch('/api/auth/logout', {
         method: 'POST',
@@ -600,12 +674,17 @@ export default function App() {
     let cancelled = false;
 
     const refreshSession = async () => {
+      // Jika pengguna masuk dengan Firebase Auth, sesi dikelola oleh Firebase.
+      // Jangan panggil endpoint legacy /api/auth/session dengan token Firebase agar tidak memicu 401 dan logout otomatis!
+      if (auth.currentUser) return;
+
       try {
         const res = await fetch('/api/auth/session', {
           headers: { Authorization: `Bearer ${authSession.token}` },
         });
         if (cancelled) return;
         if (res.status === 401) {
+          console.warn('Auth: session invalidated - technical reason: session_expired_or_revoked_by_admin');
           setAuthSession(null);
           addToast('Sesi akun berakhir atau telah dihapus oleh Admin Utama.', 'error');
           return;

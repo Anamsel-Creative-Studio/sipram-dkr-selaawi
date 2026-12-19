@@ -869,6 +869,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const handleMemberSignOut = async () => {
     try {
       if (firebaseUser) {
+        console.warn('MemberApp: signOut triggered - technical reason: manual_member_logout');
         await signOut(auth);
       }
       await onMemberLogout?.();

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowLeft,
@@ -14,6 +15,7 @@ import {
   Sun,
   User,
 } from 'lucide-react';
+import { auth, ALLOWED_UIDS } from '../../firebase';
 import { AccountType, ManagedMenuId, MemberAccountProfile, UserPermissions } from '../../types/sipramuka';
 import { normalizeAccountType, resolveAllowedMenus } from '../../utils/accessControl';
 import { RamyaLogo } from '../RamyaLogo';
@@ -48,50 +50,14 @@ type AuthMode = 'login' | 'forgot';
 const inputClass =
   'w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors';
 
-interface AuthApiUserPayload {
-  id?: string;
-  username: string;
-  email: string;
-  role: string;
-  accountType?: AccountType;
-  permissions?: UserPermissions;
-  allowedMenus?: ManagedMenuId[];
-  isEnvAdmin?: boolean;
-}
-
-function mapUserPayloadToSession(token: string, user: AuthApiUserPayload): AuthSession {
-  const accountType = normalizeAccountType(user.accountType);
-  const permissions: UserPermissions =
-    accountType === 'admin_utama'
-      ? { canCreate: true, canEdit: true, canDelete: true }
-      : {
-          canCreate: user.permissions?.canCreate ?? true,
-          canEdit: Boolean(user.permissions?.canEdit ?? false),
-          canDelete: Boolean(user.permissions?.canDelete ?? false),
-        };
-  const allowedMenus = resolveAllowedMenus(accountType, user.allowedMenus);
-  return {
-    id: user.id,
-    token,
-    username: user.username,
-    email: user.email,
-    role: user.role,
-    accountType,
-    permissions,
-    allowedMenus,
-    isEnvAdmin: user.isEnvAdmin,
-  };
-}
-
 export const LoginView: React.FC<LoginViewProps> = ({
   namaGugusDepan,
   themeMode,
   onToggleTheme,
   onAuthenticated,
-  onMemberAuthenticated,
   onOpenMemberApp,
 }) => {
-  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusLoading, setStatusLoading] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
 
   // Login state
@@ -99,7 +65,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [loginPassword, setLoginPassword] = useState('');
   const [failedAttempts, setFailedAttempts] = useState(0);
 
-  // Forgot password + Email OTP state
+  // Forgot password state
   const [forgotIdentifier, setForgotIdentifier] = useState('');
   const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
   const [forgotOtp, setForgotOtp] = useState('');
@@ -109,26 +75,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    const checkStatus = async () => {
-      try {
-        const res = await fetch('/api/auth/status');
-        if (!res.ok) throw new Error('status_error');
-        await res.json();
-      } catch {
-        if (!active) return;
-        setErrorMsg('Layanan autentikasi sedang tidak terjangkau. Muat ulang halaman.');
-      } finally {
-        if (active) setStatusLoading(false);
-      }
-    };
-    void checkStatus();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const switchMode = (mode: AuthMode) => {
     setAuthMode(mode);
@@ -142,6 +88,30 @@ export const LoginView: React.FC<LoginViewProps> = ({
     }
   };
 
+  // Hapus parameter query atau data storage terkait alasan logout saat halaman login dibuka
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        const paramsToRemove = ['logout_reason', 'reason', 'error', 'pesan'];
+        let changed = false;
+        paramsToRemove.forEach((p) => {
+          if (url.searchParams.has(p)) {
+            url.searchParams.delete(p);
+            changed = true;
+          }
+        });
+        if (changed) {
+          window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+        }
+        localStorage.removeItem('sipramuka_logout_reason');
+        sessionStorage.removeItem('sipramuka_logout_reason');
+      } catch {
+        // Abaikan error pembatasan storage
+      }
+    }
+  }, []);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -149,146 +119,62 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     const cleanIdentifier = identifier.trim();
     if (!cleanIdentifier || !loginPassword) {
-      setErrorMsg('Username/email dan kata sandi wajib diisi.');
+      setErrorMsg('Email dan kata sandi wajib diisi.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: cleanIdentifier, password: loginPassword }),
-      });
+      const userCredential = await signInWithEmailAndPassword(auth, cleanIdentifier, loginPassword);
+      const firebaseUser = userCredential.user;
 
-      const payload = (await res.json().catch(() => ({}))) as {
-        accountScope?: 'staff' | 'member';
-        token?: string;
-        username?: string;
-        user?: AuthApiUserPayload;
-        memberProfile?: MemberAccountProfile;
-        error?: string;
-      };
-
+      // Whitelist check for allowed UIDs (automatically allow admin.dkrselaawi@gmail.com)
+      const isOwnerEmail = firebaseUser.email?.toLowerCase() === 'admin.dkrselaawi@gmail.com';
       if (
-        res.ok &&
-        payload.accountScope === 'member' &&
-        payload.token &&
-        payload.memberProfile
+        !isOwnerEmail &&
+        ALLOWED_UIDS.length > 0 &&
+        !ALLOWED_UIDS.includes('UID_ORANG_1') &&
+        !ALLOWED_UIDS.includes(firebaseUser.uid)
       ) {
-        if (onMemberAuthenticated) {
-          setFailedAttempts(0);
-          onMemberAuthenticated({
-            token: payload.token,
-            username: payload.username || payload.memberProfile.username || cleanIdentifier,
-            memberProfile: payload.memberProfile,
-          });
-          return;
-        }
-        setErrorMsg(
-          'Akun ini terdaftar sebagai Anggota. Gunakan portal Aplikasi Anggota untuk masuk.'
-        );
-        return;
-      }
-
-      if (!res.ok || !payload.token || !payload.user) {
-        const nextAttempts = failedAttempts + 1;
-        setFailedAttempts(nextAttempts);
-        setErrorMsg(
-          payload.error || `Username/email atau kata sandi salah. (Percobaan ke-${nextAttempts})`
-        );
+        console.warn('LoginView: signOut triggered - technical reason: uid_not_allowed', {
+          uid: firebaseUser.uid,
+          emailDomain: firebaseUser.email?.split('@')[1],
+        });
+        await auth.signOut();
+        setErrorMsg('Akses ditolak: Akun Anda tidak terdaftar dalam whitelist admin yang diizinkan.');
+        setSubmitting(false);
         return;
       }
 
       setFailedAttempts(0);
-      onAuthenticated(mapUserPayloadToSession(payload.token, payload.user));
-    } catch {
-      setErrorMsg('Koneksi ke server terputus. Coba beberapa saat lagi.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRequestForgotOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setInfoMsg('');
-
-    const cleanId = forgotIdentifier.trim();
-    if (!cleanId) {
-      setErrorMsg('Masukkan username atau email akun Anda.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/auth/forgot-request-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: cleanId }),
-      });
-      const payload = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        message?: string;
-        error?: string;
+      const token = await firebaseUser.getIdToken();
+      const sessionUser: AuthSession = {
+        id: firebaseUser.uid,
+        token,
+        username: firebaseUser.displayName || firebaseUser.email || cleanIdentifier,
+        email: firebaseUser.email || cleanIdentifier,
+        role: 'Admin Utama',
+        accountType: 'admin_utama',
+        permissions: { canCreate: true, canEdit: true, canDelete: true },
+        allowedMenus: resolveAllowedMenus('admin_utama', undefined),
       };
 
-      if (!res.ok) {
-        setErrorMsg(payload.error || 'Gagal mengirim OTP reset kata sandi.');
-        return;
+      onAuthenticated(sessionUser);
+    } catch (err: any) {
+      const nextAttempts = failedAttempts + 1;
+      setFailedAttempts(nextAttempts);
+      const code = err?.code || '';
+      let msg = 'Gagal masuk. Periksa kembali email dan kata sandi Anda.';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        msg = 'Email atau kata sandi salah. Silakan coba lagi.';
+      } else if (code === 'auth/too-many-requests') {
+        msg = 'Terlalu banyak percobaan masuk yang gagal. Silakan coba beberapa saat lagi.';
+      } else if (code === 'auth/invalid-email') {
+        msg = 'Format alamat email tidak valid.';
+      } else if (err?.message) {
+        msg = err.message;
       }
-
-      setForgotStep('verify');
-      setInfoMsg(
-        payload.message || 'Kode OTP reset kata sandi telah dikirim ke email terdaftar.'
-      );
-    } catch {
-      setErrorMsg('Koneksi ke server terputus.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleConfirmForgotReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setInfoMsg('');
-
-    const cleanOtp = forgotOtp.replace(/\s+/g, '');
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      setErrorMsg('Masukkan 6 digit kode OTP dari email.');
-      return;
-    }
-    if (forgotNewPassword.length < 6) {
-      setErrorMsg('Kata sandi baru minimal 6 karakter.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/auth/forgot-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: forgotIdentifier.trim(),
-          otp: cleanOtp,
-          newPassword: forgotNewPassword,
-        }),
-      });
-      const payload = (await res.json().catch(() => ({}))) as {
-        token?: string;
-        user?: AuthApiUserPayload;
-        error?: string;
-      };
-
-      if (!res.ok || !payload.token || !payload.user) {
-        setErrorMsg(payload.error || 'Reset kata sandi gagal.');
-        return;
-      }
-
-      onAuthenticated(mapUserPayloadToSession(payload.token, payload.user));
-    } catch {
-      setErrorMsg('Koneksi ke server terputus.');
+      setErrorMsg(msg);
     } finally {
       setSubmitting(false);
     }
@@ -307,7 +193,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
         <div className="glass-orb glass-orb-3" />
       </div>
 
-      {/* Baris atas: toggle mode Gelap / Terang */}
       <div className="relative z-10 flex justify-end max-w-6xl w-full mx-auto">
         <button
           type="button"
@@ -319,7 +204,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </button>
       </div>
 
-      {/* Kartu Login (Khusus Akun Terdaftar) */}
       <div className="relative z-10 w-full max-w-md mx-auto my-8">
         <div className="bg-[#1F0B12] rounded-2xl border border-[#3D1A26] p-6 sm:p-8 space-y-6">
           <div className="flex flex-col items-center text-center space-y-3">
@@ -368,13 +252,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   </div>
                 )}
 
-                {/* MASUK (LOGIN) */}
                 {authMode === 'login' && (
                   <form onSubmit={handleLoginSubmit} className="space-y-4">
                     <div className="space-y-1">
                       <h2 className="text-base font-semibold text-white">Masuk ke Dashboard</h2>
                       <p className="text-xs text-[#B894A1]">
-                        Masuk sebagai Admin Utama, Pengelola Data Administrasi, atau Pengelola Data Keuangan.
+                        Masukkan akun Firebase Admin terdaftar Anda.
                       </p>
                     </div>
 
@@ -383,18 +266,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         htmlFor="login-identifier"
                         className="block text-xs font-medium text-[#E5CDD5]"
                       >
-                        Username atau Email
+                        Email Admin
                       </label>
                       <div className="relative">
                         <User className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           id="login-identifier"
-                          type="text"
-                          autoComplete="username"
+                          type="email"
+                          autoComplete="email"
                           required
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
-                          placeholder="username atau email@domain.com"
+                          placeholder="admin@domain.com"
                           className={inputClass}
                         />
                       </div>
@@ -408,15 +291,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         >
                           Kata Sandi
                         </label>
-                        {failedAttempts >= 2 && (
-                          <button
-                            type="button"
-                            onClick={() => switchMode('forgot')}
-                            className="text-[11px] text-rose-300 hover:text-rose-200 underline font-medium"
-                          >
-                            Lupa Kata Sandi?
-                          </button>
-                        )}
                       </div>
                       <div className="relative">
                         <Lock className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -436,11 +310,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white transition-colors"
                           aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                         >
-                          {showPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
@@ -454,150 +324,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       {!submitting && <ArrowRight className="w-4 h-4" />}
                     </button>
 
-                    <div className="flex items-center justify-between gap-3 text-[11px] text-[#B894A1] pt-1">
-                      <button
-                        type="button"
-                        onClick={() => switchMode('forgot')}
-                        className="hover:text-white underline shrink-0"
-                      >
-                        Lupa password?
-                      </button>
+                    <div className="flex items-center justify-end gap-3 text-[11px] text-[#B894A1] pt-1">
                       <span className="inline-flex items-center gap-1 text-[#9C7683] text-right">
                         <Shield className="w-3 h-3 shrink-0 text-rose-300" />
-                        <span>Akun dibuat oleh Admin Utama</span>
+                        <span>Autentikasi Firebase Auth</span>
                       </span>
                     </div>
                   </form>
-                )}
-
-                {/* LUPA KATA SANDI VIA EMAIL OTP */}
-                {authMode === 'forgot' && (
-                  <div className="space-y-4">
-                    <button
-                      type="button"
-                      onClick={() => switchMode('login')}
-                      className="inline-flex items-center gap-1.5 text-xs text-[#B894A1] hover:text-white"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Kembali ke Halaman Masuk</span>
-                    </button>
-
-                    {forgotStep === 'request' ? (
-                      <form onSubmit={handleRequestForgotOtp} className="space-y-4">
-                        <div className="space-y-1">
-                          <h2 className="text-base font-semibold text-white">Reset Kata Sandi</h2>
-                          <p className="text-xs text-[#B894A1]">
-                            Masukkan username atau email akun terdaftar untuk menerima kode OTP reset.
-                          </p>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="forgot-identifier"
-                            className="block text-xs font-medium text-[#E5CDD5]"
-                          >
-                            Username atau Email
-                          </label>
-                          <div className="relative">
-                            <Mail className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                            <input
-                              id="forgot-identifier"
-                              type="text"
-                              required
-                              value={forgotIdentifier}
-                              onChange={(e) => setForgotIdentifier(e.target.value)}
-                              placeholder="username atau email@domain.com"
-                              className={inputClass}
-                            />
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold"
-                        >
-                          <span>{submitting ? 'Mengirim OTP...' : 'Kirim Kode OTP Reset'}</span>
-                        </button>
-                      </form>
-                    ) : (
-                      <form onSubmit={handleConfirmForgotReset} className="space-y-4">
-                        <div className="space-y-1">
-                          <h2 className="text-base font-semibold text-white">
-                            Masukkan OTP & Kata Sandi Baru
-                          </h2>
-                          <p className="text-xs text-[#B894A1]">
-                            Periksa email akun <span className="text-white">{forgotIdentifier}</span>{' '}
-                            untuk kode OTP 6 digit.
-                          </p>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="forgot-otp"
-                            className="block text-xs font-medium text-[#E5CDD5]"
-                          >
-                            Kode OTP (6 Digit)
-                          </label>
-                          <input
-                            id="forgot-otp"
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            required
-                            value={forgotOtp}
-                            onChange={(e) =>
-                              setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
-                            }
-                            placeholder="000000"
-                            className="w-full px-4 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-white text-center font-mono text-xl tracking-[0.4em] focus:outline-none focus:border-[#C81E4B]"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="forgot-new-password"
-                            className="block text-xs font-medium text-[#E5CDD5]"
-                          >
-                            Kata Sandi Baru
-                          </label>
-                          <div className="relative">
-                            <Lock className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                            <input
-                              id="forgot-new-password"
-                              type={showPassword ? 'text' : 'password'}
-                              required
-                              value={forgotNewPassword}
-                              onChange={(e) => setForgotNewPassword(e.target.value)}
-                              placeholder="Minimal 6 karakter"
-                              className={`${inputClass} pr-10`}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword((prev) => !prev)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="w-4 h-4" />
-                              ) : (
-                                <Eye className="w-4 h-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold"
-                        >
-                          <span>
-                            {submitting ? 'Menyimpan Sandi...' : 'Simpan Kata Sandi & Masuk'}
-                          </span>
-                        </button>
-                      </form>
-                    )}
-                  </div>
                 )}
               </div>
             )}
