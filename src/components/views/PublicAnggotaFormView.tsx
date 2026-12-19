@@ -168,6 +168,8 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
   const [submitError, setSubmitError] = useState('');
   const [submittedResult, setSubmittedResult] = useState<PublicAnggotaSubmissionResult | null>(null);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'saved' | 'error'>('idle');
+  const [syncError, setSyncError] = useState('');
   const [copiedNta, setCopiedNta] = useState(false);
   const [copiedCredField, setCopiedCredField] = useState<'username' | 'password' | null>(null);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
@@ -186,6 +188,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadJobRef = useRef(0);
+  const submitRequestIdRef = useRef(0);
   const submittedMember = submittedResult?.anggota ?? null;
 
   const ambalanSuggestions = useMemo(() => {
@@ -245,9 +248,12 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
     setEmail('');
     setRujukanNta('');
     setFoto('');
+    submitRequestIdRef.current += 1;
     setSubmitError('');
     setSubmittedResult(null);
     setShowSuccessPopup(false);
+    setSyncStatus('idle');
+    setSyncError('');
     setCopiedNta(false);
     setCopiedCredField(null);
   };
@@ -323,12 +329,12 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       return;
     }
 
-    setIsSubmitting(true);
-    const preparedFoto =
-      foto && foto.length > 450_000 ? await compressImageDataUrlForFirestore(foto) : foto;
-
-    const res = await onSubmitPublicAnggota({
-      nta: nta.trim(),
+    // Bangun data sementara agar pop-up sukses animasi centang hijau langsung tampil tanpa macet memuat
+    const requestId = ++submitRequestIdRef.current;
+    const yearShort = String(new Date().getFullYear()).slice(-2);
+    const fallbackCode = `CALON-DKR-${yearShort}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const basePayload: Omit<Anggota, 'id'> = {
+      nta: nta.trim() || fallbackCode,
       nama: cleanNama,
       gender,
       golongan,
@@ -347,17 +353,49 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       noTelepon: cleanPhone,
       email: cleanEmail,
       rujukanNta: rujukanNta.trim() || undefined,
-      foto: preparedFoto || undefined,
-    });
+      foto: foto || undefined,
+    };
+
     setIsSubmitting(false);
-
-    if (!res.ok || !res.anggota) {
-      setSubmitError(res.error || 'Terjadi kendala saat menyimpan pendaftaran. Coba lagi.');
-      return;
-    }
-
-    setSubmittedResult(res);
+    setSyncStatus('syncing');
+    setSyncError('');
+    setSubmittedResult({
+      ok: true,
+      anggota: { id: Date.now(), ...basePayload },
+    });
     setShowSuccessPopup(true);
+
+    // Sinkronisasi ke server/database berjalan di latar belakang tanpa memblokir pop-up
+    void (async () => {
+      try {
+        const preparedFoto =
+          foto && foto.length > 450_000 ? await compressImageDataUrlForFirestore(foto) : foto;
+
+        const res = await onSubmitPublicAnggota({
+          ...basePayload,
+          nta: nta.trim(),
+          foto: preparedFoto || undefined,
+        });
+
+        if (submitRequestIdRef.current !== requestId) return;
+
+        if (!res.ok || !res.anggota) {
+          setSyncStatus('error');
+          setSyncError(res.error || 'Terjadi kendala saat menyinkronkan data ke server.');
+          return;
+        }
+
+        setSubmittedResult(res);
+        setSyncStatus('saved');
+        setSyncError('');
+      } catch (err) {
+        if (submitRequestIdRef.current !== requestId) return;
+        setSyncStatus('error');
+        setSyncError(
+          err instanceof Error ? err.message : 'Gagal terhubung ke server pendaftaran.'
+        );
+      }
+    })();
   };
 
   const handleCopyAssignedNta = async () => {
@@ -538,8 +576,36 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                 </div>
               </div>
 
-              {/* Status Pengiriman Email */}
-              {submittedResult?.emailSent ? (
+              {/* Status Sinkronisasi & Pengiriman Email */}
+              {syncStatus === 'syncing' ? (
+                <div className="rounded-2xl border border-sky-500/35 bg-sky-950/30 px-4 py-3.5 flex items-start gap-3 text-xs text-sky-200">
+                  <Loader2 className="w-4 h-4 text-sky-300 animate-spin shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 leading-relaxed">
+                    <div className="font-semibold text-white">
+                      Menyimpan Data &amp; Menyiapkan Akun...
+                    </div>
+                    <p>
+                      Pendaftaran Anda sudah tercatat di layar ini. Mohon tunggu sebentar selagi
+                      server menyelesaikan penyimpanan dan pembuatan akun masuk Aplikasi SIPRAM.
+                    </p>
+                  </div>
+                </div>
+              ) : syncStatus === 'error' ? (
+                <div className="rounded-2xl border border-amber-500/35 bg-amber-950/30 px-4 py-3.5 flex items-start gap-3 text-xs text-amber-200">
+                  <Mail className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 leading-relaxed">
+                    <div className="font-semibold text-white">
+                      Catatan Sinkronisasi Server
+                    </div>
+                    <p>
+                      {syncError ||
+                        'Data belum dapat disinkronkan otomatis ke server saat ini.'}{' '}
+                      Silakan simpan nomor pendaftaran di bawah atau hubungi pengurus DKR Selaawi
+                      jika diperlukan.
+                    </p>
+                  </div>
+                </div>
+              ) : submittedResult?.emailSent ? (
                 <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/35 px-4 py-3.5 flex items-start gap-3 text-xs text-emerald-200">
                   <Mail className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 leading-relaxed">

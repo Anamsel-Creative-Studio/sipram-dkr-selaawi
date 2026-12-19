@@ -1144,10 +1144,28 @@ export async function handleAuthAction(
         return;
       }
 
+      const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`Timeout: ${label}`)), ms);
+          promise
+            .then((val) => {
+              clearTimeout(timer);
+              resolve(val);
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+        });
+
       let formulirAktif = true;
       let settingsData: { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string } = {};
       try {
-        const settingsSnap = await getDoc(doc(firestore, PENGATURAN_COLLECTION, 'default'));
+        const settingsSnap = await withTimeout(
+          getDoc(doc(firestore, PENGATURAN_COLLECTION, 'default')),
+          2500,
+          'settings_getDoc'
+        );
         if (settingsSnap.exists()) {
           settingsData = settingsSnap.data() as { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string };
           if (settingsData.formulirAnggotaAktif === false) {
@@ -1228,7 +1246,19 @@ export async function handleAuthAction(
         return;
       }
 
-      const existingMemberCred = await findMemberCredentialByEmail(emailLower);
+      let existingMemberCred: StoredMemberCredentialRecord | null = null;
+      try {
+        existingMemberCred = await withTimeout(
+          findMemberCredentialByEmail(emailLower),
+          3500,
+          'find_member_email'
+        );
+      } catch (err: any) {
+        console.warn('Backend: findMemberCredentialByEmail skipped/timeout', {
+          code: err?.code,
+          message: err?.message,
+        });
+      }
       if (existingMemberCred) {
         res.status(409).json({
           error:
@@ -1242,7 +1272,17 @@ export async function handleAuthAction(
       const cleanNta = rawNta || `CALON-DKR-${yearShort}-${crypto.randomInt(1000, 10000)}`;
       const anggotaId = Date.now();
       const uid = `mbr_${crypto.randomUUID()}`;
-      const username = await generateUniqueMemberUsername(cleanNama, emailLower);
+      let username: string;
+      try {
+        username = await withTimeout(
+          generateUniqueMemberUsername(cleanNama, emailLower),
+          3500,
+          'generate_username'
+        );
+      } catch {
+        const base = emailLower.split('@')[0]?.replace(/[^a-z0-9._-]/g, '').slice(0, 14) || 'anggota';
+        username = `${base}.${crypto.randomInt(100, 9999)}`;
+      }
       const plainPassword = generateSecureMemberPassword();
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = hashPasswordScrypt(plainPassword, salt);
@@ -1306,11 +1346,26 @@ export async function handleAuthAction(
         updatedAt: nowIso,
       };
 
-      await Promise.all([
-        setDoc(doc(firestore, ANGGOTA_COLLECTION, String(anggotaId)), newAnggotaDoc, { merge: true }),
-        setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newMemberAccountDoc),
-        setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newMemberCredDoc),
-      ]);
+      try {
+        await withTimeout(
+          Promise.all([
+            setDoc(doc(firestore, ANGGOTA_COLLECTION, String(anggotaId)), newAnggotaDoc, { merge: true }),
+            setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newMemberAccountDoc),
+            setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newMemberCredDoc),
+          ]),
+          5000,
+          'save_member_docs'
+        );
+      } catch (saveErr: any) {
+        console.warn('Backend: Failed/timed out saving member docs', {
+          code: saveErr?.code,
+          message: saveErr?.message,
+        });
+        res.status(503).json({
+          error: 'Database pendaftaran sedang tidak merespons atau akses dibatasi. Coba lagi nanti.',
+        });
+        return;
+      }
 
       const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
       const loginUrl = `${safeOrigin}/?app=anggota`;
@@ -1338,13 +1393,17 @@ export async function handleAuthAction(
               ? `${settingsData.namaAdmin.trim()} — ${namaGugusDepan}`
               : `Pengurus ${namaGugusDepan}`,
           });
-          await sendTransactionalEmail({
-            toEmail: emailLower,
-            subject: emailPayload.subject,
-            textBody: emailPayload.textBody,
-            htmlBody: emailPayload.htmlBody,
-            fromName: `SIPRAM ${namaGugusDepan}`,
-          });
+          await withTimeout(
+            sendTransactionalEmail({
+              toEmail: emailLower,
+              subject: emailPayload.subject,
+              textBody: emailPayload.textBody,
+              htmlBody: emailPayload.htmlBody,
+              fromName: `SIPRAM ${namaGugusDepan}`,
+            }),
+            5000,
+            'send_welcome_email'
+          );
           emailSent = true;
         } catch (mailErr) {
           emailError =

@@ -65,6 +65,15 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
   }
 
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: string) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(dataUrl), 4000);
+
     const img = new Image();
     img.onload = () => {
       try {
@@ -80,7 +89,7 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(dataUrl);
+          finish(dataUrl);
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
@@ -89,12 +98,12 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
         if (hasAlphaFormat) {
           const pngAttempt = canvas.toDataURL('image/png');
           if (pngAttempt.length <= 450_000) {
-            resolve(pngAttempt);
+            finish(pngAttempt);
             return;
           }
           const webpAttempt = canvas.toDataURL('image/webp', 0.9);
           if (webpAttempt.startsWith('data:image/webp') && webpAttempt.length <= 650_000) {
-            resolve(webpAttempt);
+            finish(webpAttempt);
             return;
           }
           // Scale down slightly while keeping alpha intact
@@ -106,24 +115,28 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
           if (sCtx) {
             sCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
             const smallWebp = smallCanvas.toDataURL('image/webp', 0.85);
-            resolve(smallWebp.startsWith('data:image/webp') ? smallWebp : smallCanvas.toDataURL('image/png'));
+            finish(
+              smallWebp.startsWith('data:image/webp')
+                ? smallWebp
+                : smallCanvas.toDataURL('image/png')
+            );
             return;
           }
-          resolve(pngAttempt);
+          finish(pngAttempt);
           return;
         }
 
         const compressed = canvas.toDataURL('image/jpeg', 0.82);
         if (compressed.length > 650_000) {
-          resolve(canvas.toDataURL('image/jpeg', 0.72));
+          finish(canvas.toDataURL('image/jpeg', 0.72));
         } else {
-          resolve(compressed);
+          finish(compressed);
         }
       } catch {
-        resolve(dataUrl);
+        finish(dataUrl);
       }
     };
-    img.onerror = () => resolve(dataUrl);
+    img.onerror = () => finish(dataUrl);
     img.src = dataUrl;
   });
 }

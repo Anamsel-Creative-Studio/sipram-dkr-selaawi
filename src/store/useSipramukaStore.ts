@@ -481,6 +481,8 @@ export function useSipramukaStore() {
       emailError?: string;
       error?: string;
     }> => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
       try {
         const preparedFoto =
           payload.foto && payload.foto.length > 450_000
@@ -491,6 +493,7 @@ export function useSipramukaStore() {
         const res = await fetch('/api/auth/public-member-register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             ...payload,
             foto: preparedFoto,
@@ -540,8 +543,15 @@ export function useSipramukaStore() {
           emailError: json.emailError,
         };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Gagal terhubung ke server pendaftaran.';
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        const msg = isAbort
+          ? 'Sinkronisasi server membutuhkan waktu terlalu lama. Data tetap ditampilkan sementara.'
+          : err instanceof Error
+            ? err.message
+            : 'Gagal terhubung ke server pendaftaran.';
         return { ok: false, error: msg };
+      } finally {
+        window.clearTimeout(timeoutId);
       }
     },
     [addToast]
