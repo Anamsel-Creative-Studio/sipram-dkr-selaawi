@@ -4,7 +4,6 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
-  ChevronDown,
   FileText,
   HelpCircle,
   Home,
@@ -188,79 +187,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className={`${isAdminUtama ? 'pt-2' : 'pt-0.5'} space-y-1`}>
             {visibleSections.map((menu) => {
               const IconComp = ICON_MAP[menu.icon] ?? Award;
-              const isExpanded = expandedMenus[menu.id];
-              const isMenuActive = activeMenu === menu.id;
-              const hideSidebarSubmenus = menu.id === 'kelola-aplikasi';
-
-              if (hideSidebarSubmenus) {
-                const targetSubmenu = isMenuActive
-                  ? activeSubmenu
-                  : (menu.submenus[0]?.id ?? 'berita-aplikasi');
-                return (
-                  <button
-                    key={menu.id}
-                    type="button"
-                    onClick={() => onNavigate(menu.id, targetSubmenu)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl lg:rounded-[10px] font-medium transition-colors ${
-                      isMenuActive
-                        ? 'bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/35 text-rose-100 border border-[#B91C4A]/45'
-                        : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <IconComp
-                      className={`w-4 h-4 shrink-0 ${
-                        isMenuActive ? 'text-rose-200' : 'text-[#B894A1]'
-                      }`}
-                    />
-                    <span className="truncate">{menu.label}</span>
-                  </button>
-                );
-              }
+              const isSettingsSub = activeMenu === 'agenda' && activeSubmenu === 'pengaturan';
+              const isMenuActive = activeMenu === menu.id && !isSettingsSub;
+              const targetSubmenu = isMenuActive
+                ? activeSubmenu
+                : (menu.submenus[0]?.id ?? 'ringkasan');
 
               return (
-                <div key={menu.id} className="space-y-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onToggleSection(menu.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl lg:rounded-[10px] font-medium transition-colors ${
-                      isMenuActive ? 'text-white' : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white'
+                <button
+                  key={menu.id}
+                  type="button"
+                  onClick={() => onNavigate(menu.id, targetSubmenu)}
+                  aria-current={isMenuActive ? 'page' : undefined}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl lg:rounded-[10px] font-medium transition-colors cursor-pointer ${
+                    isMenuActive
+                      ? 'bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/35 text-rose-100 border border-[#B91C4A]/45'
+                      : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white border border-transparent'
+                  }`}
+                >
+                  <IconComp
+                    className={`w-4 h-4 shrink-0 ${
+                      isMenuActive ? 'text-rose-200' : 'text-[#B894A1]'
                     }`}
-                  >
-                    <span className="inline-flex items-center gap-2.5 min-w-0">
-                      <IconComp className="w-4 h-4 shrink-0 text-[#B894A1]" />
-                      <span className="truncate">{menu.label}</span>
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 text-[#9C7683] transition-transform duration-150 ${
-                        isExpanded ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {isExpanded && (
-                    <div className="space-y-0.5 pb-1">
-                      {menu.submenus.map((sub) => {
-                        const isSubActive = isMenuActive && activeSubmenu === sub.id;
-                        return (
-                          <button
-                            key={sub.id}
-                            type="button"
-                            onClick={() => onNavigate(menu.id, sub.id)}
-                            className={`w-full flex items-center text-left py-1.5 rounded-xl lg:rounded-[10px] transition-colors ${
-                              sub.isSubChild ? 'pl-11 pr-3 text-xs' : 'pl-9 pr-3 text-[13px]'
-                            } ${
-                              isSubActive
-                                ? 'bg-[#361320] text-white font-medium'
-                                : 'text-[#B894A1] hover:text-white hover:bg-[#270E17]'
-                            }`}
-                          >
-                            <span className="truncate">{sub.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                  />
+                  <span className="truncate">{menu.label}</span>
+                </button>
               );
             })}
           </div>

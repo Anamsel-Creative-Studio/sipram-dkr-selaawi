@@ -11,6 +11,7 @@ import { Header } from './components/Header';
 import { KtaInfoPopupModal } from './components/KtaInfoPopupModal';
 import { PusatBantuanModal } from './components/PusatBantuanModal';
 import { Sidebar } from './components/Sidebar';
+import { SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
 import { AdministrasiView } from './components/views/AdministrasiView';
 import { AgendaView, UpdateAuthAccountPayload } from './components/views/AgendaView';
@@ -47,7 +48,7 @@ import {
   resolveAllowedMenus,
 } from './utils/accessControl';
 import { findKtaProfileByCode, parseQrCodePayload } from './utils/ktaQrUtils';
-import { isPublicRegistrationRoute } from './utils/publicRouteUtils';
+import { isMemberAppQueryRoute, isPublicRegistrationRoute } from './utils/publicRouteUtils';
 
 export default function App() {
   const {
@@ -169,20 +170,13 @@ export default function App() {
       return unduh === 'aplikasi' || unduh === '1' || unduh === 'true';
     }
   );
+  const [memberLoginIdentifier, setMemberLoginIdentifier] = useState<string>('');
+  const [forceMemberPortal, setForceMemberPortal] = useState<boolean>(() => isMemberAppQueryRoute());
   const [isMemberAppMode, setIsMemberAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     // CRITICAL: Jika rute formulir publik diakses, jangan masuk ke mode aplikasi anggota atau portal login
     if (isPublicRegistrationRoute()) return false;
-    const params = new URLSearchParams(window.location.search);
-    const appParam = (params.get('app') || params.get('mode') || '').trim().toLowerCase();
-    const unduhParam = (params.get('unduh') || '').trim().toLowerCase();
-    if (
-      appParam === 'anggota' ||
-      appParam === 'member' ||
-      unduhParam === 'aplikasi' ||
-      unduhParam === '1' ||
-      unduhParam === 'true'
-    ) {
+    if (isMemberAppQueryRoute()) {
       return true;
     }
     try {
@@ -199,13 +193,17 @@ export default function App() {
     return isStandalone;
   });
 
-  // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau back/forward langsung menampilkan formulir tanpa login
+  // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau tautan ?app=anggota langsung membuka halaman yang tepat
   useEffect(() => {
     const handleUrlChange = () => {
       const isPublic = isPublicRegistrationRoute();
       setIsPublicFormRoute(isPublic);
       if (isPublic) {
         setIsMemberAppMode(false);
+        setForceMemberPortal(false);
+      } else if (isMemberAppQueryRoute()) {
+        setIsMemberAppMode(true);
+        setForceMemberPortal(true);
       }
     };
 
@@ -348,17 +346,28 @@ export default function App() {
           setMemberProfileLoading(false);
           return;
         }
-        console.warn('AuthGuard: signOut triggered - technical reason: uid_not_allowed', {
-          uid: user.uid,
-          emailDomain: user.email?.split('@')[1],
-        });
-        await signOut(auth);
-        setFirebaseUser(null);
-        setMemberProfile(null);
-        setAuthSession(null);
-        setMemberProfileLoading(false);
-        addToast('Akses ditolak: Akun Anda tidak terdaftar dalam whitelist admin yang diizinkan.', 'error');
-        return;
+        let savedPortalMode = '';
+        try {
+          savedPortalMode = localStorage.getItem('sipramuka_portal_mode') || '';
+        } catch {
+          // Ignore storage restrictions
+        }
+        if (isMemberAppQueryRoute() || savedPortalMode === 'member') {
+          // Akun anggota Google di portal Aplikasi Anggota: jangan beri akses admin, lanjutkan memuat profil anggota
+          setAuthSession(null);
+        } else {
+          console.warn('AuthGuard: signOut triggered - technical reason: uid_not_allowed', {
+            uid: user.uid,
+            emailDomain: user.email?.split('@')[1],
+          });
+          await signOut(auth);
+          setFirebaseUser(null);
+          setMemberProfile(null);
+          setAuthSession(null);
+          setMemberProfileLoading(false);
+          addToast('Akses ditolak: Akun Anda tidak terdaftar dalam whitelist admin yang diizinkan.', 'error');
+          return;
+        }
       }
 
       setMemberProfileLoading(true);
@@ -1278,17 +1287,19 @@ export default function App() {
           pwaInstall={pwaInstall}
           onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
           onSubmitPublicAnggota={registerPublicMember}
-          onOpenMemberAppLogin={() => {
+          onOpenMemberAppLogin={(prefillIdentifier) => {
             if (isPreviewingPublicForm) {
               setIsPreviewingPublicForm(false);
             }
             setIsPublicFormRoute(false);
+            setMemberLoginIdentifier((prefillIdentifier || '').trim());
             try {
               localStorage.setItem('sipramuka_portal_mode', 'member');
               window.history.replaceState({}, '', `${window.location.pathname}?app=anggota`);
             } catch {
               // Ignore storage/history restrictions
             }
+            setForceMemberPortal(true);
             setIsMemberAppMode(true);
           }}
           onExitToApp={() => {
@@ -1324,16 +1335,14 @@ export default function App() {
         </div>
         <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
           <div className="w-10 h-10 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
-          <h2 className="text-sm font-semibold text-white">Menghubungkan Cloud Firestore</h2>
-          <p className="text-xs text-[#B894A1]">
-            Memuat data pengurus, keanggotaan, inventaris, dan agenda secara real-time...
-          </p>
+          <h2 className="text-sm font-semibold text-white">Memuat...</h2>
+          <p className="text-xs text-[#B894A1]">Mohon tunggu sebentar...</p>
         </div>
       </div>
     );
   }
 
-  if ((!authSession && isMemberAppMode) || isPreviewingMemberApp) {
+  if (isPreviewingMemberApp || ((!authSession || forceMemberPortal) && isMemberAppMode)) {
     return (
       <>
         <MemberAppView
@@ -1344,6 +1353,7 @@ export default function App() {
           profileLoading={credentialMemberProfile ? false : memberProfileLoading}
           themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
           pwaInstall={pwaInstall}
+          initialIdentifier={memberLoginIdentifier}
           initialOpenDownloadModal={shouldOpenMemberDownloadModal}
           onClearInitialDownloadModal={() => {
             setShouldOpenMemberDownloadModal(false);
@@ -1414,9 +1424,11 @@ export default function App() {
             }
             try {
               localStorage.setItem('sipramuka_portal_mode', 'admin');
+              window.history.replaceState({}, '', '/');
             } catch {
-              // Ignore storage errors
+              // Ignore storage/history errors
             }
+            setForceMemberPortal(false);
             setIsMemberAppMode(false);
           }}
           onNotify={addToast}
@@ -1469,6 +1481,8 @@ export default function App() {
               // Ignore storage errors
             }
             const defaultRoute = getDefaultRouteForUser(session.accountType, session.allowedMenus);
+            setForceMemberPortal(false);
+            setIsMemberAppMode(false);
             setAuthSession(session);
             setActiveMenu(defaultRoute.menuId);
             setActiveSubmenu(defaultRoute.submenuId);
@@ -1562,6 +1576,14 @@ export default function App() {
 
             {!isNotificationsPageOpen && (
               <>
+                {canRenderCurrentRoute && (
+                  <SubmenuTabs
+                    activeMenu={activeMenu}
+                    activeSubmenu={activeSubmenu}
+                    onSelectSubmenu={handleNavigate}
+                  />
+                )}
+
                 {canRenderCurrentRoute && activeMenu === 'dashboard' && (
                   <DashboardView
                     activeSubmenu={activeSubmenu}

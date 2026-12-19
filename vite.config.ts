@@ -55,6 +55,22 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Aplikasi Anggota',
+              short_name: 'Anggota',
+              description: 'Masuk ke Aplikasi Anggota SIPRAM',
+              url: '/?app=anggota',
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Formulir Anggota',
+              short_name: 'Daftar',
+              description: 'Daftar sebagai anggota baru DKR Selaawi',
+              url: '/?formulir=dkr-selaawi',
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
           globPatterns: [

@@ -86,6 +86,7 @@ interface MemberAppViewProps {
   pwaInstall?: PWAInstallState;
   initialOpenDownloadModal?: boolean;
   onClearInitialDownloadModal?: () => void;
+  initialIdentifier?: string;
   isPreviewMode?: boolean;
   initialTab?: MemberTabId;
   initialProfileKey?: string;
@@ -311,6 +312,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   pwaInstall,
   initialOpenDownloadModal = false,
   onClearInitialDownloadModal,
+  initialIdentifier = '',
   isPreviewMode = false,
   initialTab = 'beranda',
   initialProfileKey = '',
@@ -337,7 +339,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const memberAppPengumuman = (data.pengaturanAgenda.memberAppPengumuman || '').trim();
   const [activeTab, setActiveTab] = useState<MemberTabId>(initialTab);
   const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
-  const [credIdentifier, setCredIdentifier] = useState('');
+  const [credIdentifier, setCredIdentifier] = useState(initialIdentifier);
   const [credPassword, setCredPassword] = useState('');
   const [showCredPassword, setShowCredPassword] = useState(false);
   const [credAuthLoading, setCredAuthLoading] = useState(false);
@@ -347,6 +349,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (initialIdentifier) {
+      setCredIdentifier(initialIdentifier);
+    }
+  }, [initialIdentifier]);
 
   useEffect(() => {
     if (initialOpenDownloadModal) {
@@ -829,11 +837,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }
 
     setCredAuthLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
     try {
       const res = await fetch('/api/auth/member-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: cleanId, password: credPassword }),
+        signal: controller.signal,
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -844,7 +855,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       };
 
       if (!res.ok || !json.token || !json.memberProfile) {
-        const msg = json.error || 'Username/email atau kata sandi anggota tidak sesuai.';
+        const msg = json.error || 'Username/email atau password default anggota tidak sesuai.';
         setAuthError(msg);
         onNotify(msg, 'error');
         return;
@@ -857,11 +868,15 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         memberProfile: json.memberProfile,
       });
       onNotify(`Selamat datang kembali, ${json.memberProfile.nama}!`, 'success');
-    } catch {
-      const msg = 'Koneksi ke server terputus. Coba beberapa saat lagi.';
+    } catch (err) {
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+      const msg = isTimeout
+        ? 'Waktu verifikasi habis. Periksa koneksi internet Anda lalu coba kembali.'
+        : 'Koneksi ke server terputus. Coba beberapa saat lagi.';
       setAuthError(msg);
       onNotify(msg, 'error');
     } finally {
+      window.clearTimeout(timeoutId);
       setCredAuthLoading(false);
     }
   };
@@ -1074,8 +1089,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
         <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
           <div className="w-9 h-9 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
-          <h2 className="text-sm font-semibold text-white">Menyiapkan Aplikasi Anggota</h2>
-          <p className="text-xs text-[#B894A1]">Memeriksa status sesi akun anggota Anda...</p>
+          <h2 className="text-sm font-semibold text-white">Memuat...</h2>
+          <p className="text-xs text-[#B894A1]">Mohon tunggu sebentar...</p>
         </div>
       </div>
     );
@@ -1145,7 +1160,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   }
 
   // Gate 1: Sign in with member credentials (username/password) or Google (bypassed in admin preview)
-  if (!isPreviewMode && !firebaseUser && !memberProfile) {
+  if (!isPreviewMode && !memberProfile && (!firebaseUser || Boolean(authUser))) {
     return (
       <div className="relative min-h-screen w-full overflow-y-auto app-glass-canvas text-[#F8EEF1] flex flex-col justify-between p-4 sm:p-6">
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -1161,7 +1176,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
           >
             <Shield className="w-3.5 h-3.5 text-rose-300" />
-            <span>{isPreviewMode ? 'Kembali ke Dashboard' : 'Portal Pengurus'}</span>
+            <span>{isPreviewMode || authUser ? 'Kembali ke Dashboard' : 'Portal Pengurus'}</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -1210,8 +1225,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   Masuk Aplikasi Anggota
                 </h2>
                 <p className="text-xs text-[#B894A1] leading-relaxed">
-                  Gunakan username &amp; kata sandi yang dikirim ke email pendaftaran Anda atau
-                  hubungkan akun Google Anda.
+                  Masukkan <span className="text-[#FAF2F5] font-medium">Username</span> &amp;{' '}
+                  <span className="text-[#FAF2F5] font-medium">Password Default</span> yang dikirim
+                  otomatis ke email Anda setelah mengisi formulir pendaftaran anggota.
                 </p>
               </div>
 
@@ -1243,10 +1259,21 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
               )}
 
+              {initialIdentifier && !authError && (
+                <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    Username Anda sudah diisi otomatis. Masukkan{' '}
+                    <strong className="text-white">Password Default</strong> dari email konfirmasi
+                    atau kartu pendaftaran Anda.
+                  </span>
+                </div>
+              )}
+
               <form onSubmit={handleMemberCredentialSignIn} className="space-y-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#DFC7CF] mb-1">
-                    Username atau Email Terdaftar
+                    Username atau Email
                   </label>
                   <div className="relative">
                     <UserIcon className="w-4 h-4 text-[#9C7683] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1263,7 +1290,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#DFC7CF] mb-1">
-                    Kata Sandi
+                    Password Default / Kata Sandi
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-[#9C7683] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1271,7 +1298,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       type={showCredPassword ? 'text' : 'password'}
                       value={credPassword}
                       onChange={(e) => setCredPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi anggota"
+                      placeholder="Masukkan password default dari email"
                       autoComplete="current-password"
                       className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
                     />
@@ -1299,7 +1326,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 >
                   <LogIn className="w-4 h-4 shrink-0" />
                   <span>
-                    {credAuthLoading ? 'Memverifikasi...' : 'Masuk dengan Username & Sandi'}
+                    {credAuthLoading ? 'Memverifikasi Akun...' : 'Masuk Aplikasi Anggota'}
                   </span>
                 </button>
               </form>
@@ -1348,8 +1375,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               </div>
 
               <p className="text-[11px] text-center text-[#9C7683]">
-                Username &amp; kata sandi sementara otomatis dikirim ke email setelah Anda mendaftar
-                melalui Formulir Anggota.
+                Belum menerima email akun? Periksa folder spam pada email yang Anda daftarkan di
+                Formulir Anggota.
               </p>
             </div>
           </div>

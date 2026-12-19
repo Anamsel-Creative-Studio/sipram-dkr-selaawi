@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -53,7 +54,7 @@ interface PublicAnggotaFormViewProps {
   onSubmitPublicAnggota: (
     payload: Omit<Anggota, 'id'>
   ) => Promise<PublicAnggotaSubmissionResult>;
-  onOpenMemberAppLogin?: () => void;
+  onOpenMemberAppLogin?: (prefillIdentifier?: string) => void;
   onExitToApp: () => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
@@ -175,16 +176,24 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
   const [copiedCredField, setCopiedCredField] = useState<'username' | 'password' | null>(null);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
-  // Tutup popup sukses dengan tombol Escape
+  // Tutup popup sukses dengan tombol Escape dan kunci scroll latar belakang
   useEffect(() => {
     if (!showSuccessPopup) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowSuccessPopup(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [showSuccessPopup]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -375,6 +384,11 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       anggota: { id: Date.now(), ...basePayload },
     });
     setShowSuccessPopup(true);
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    } catch {
+      // Ignore scroll restrictions
+    }
 
     // Sinkronisasi ke server/database berjalan di latar belakang tanpa memblokir pop-up
     void (async () => {
@@ -796,11 +810,15 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                 {onOpenMemberAppLogin ? (
                   <button
                     type="button"
-                    onClick={onOpenMemberAppLogin}
+                    onClick={() =>
+                      onOpenMemberAppLogin(
+                        submittedResult?.credentials?.username || submittedMember?.email || ''
+                      )
+                    }
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-sm font-semibold text-white transition-colors"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>Masuk Aplikasi SIPRAM</span>
+                    <span>Masuk Aplikasi Anggota</span>
                   </button>
                 ) : (
                   <a
@@ -808,7 +826,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-sm font-semibold text-white transition-colors"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>Masuk Aplikasi SIPRAM</span>
+                    <span>Masuk Aplikasi Anggota</span>
                   </a>
                 )}
 
@@ -1348,33 +1366,35 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
         SIPRAM · {data.pengaturanAgenda.namaGugusDepan}
       </footer>
 
-      <AnimatePresence>
-        {showSuccessPopup && submittedMember && (
-          <motion.div
-            key="registration-success-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="success-popup-title"
-            onClick={() => setShowSuccessPopup(false)}
-          >
-            <motion.div
-              key="registration-success-card"
-              initial={{ opacity: 0, scale: 0.88, y: 28 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 18 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-              className={`relative w-full max-w-[400px] rounded-[28px] overflow-hidden shadow-2xl border ${
-                isLight
-                  ? 'bg-white border-emerald-200/80 shadow-emerald-950/15 text-slate-900'
-                  : 'bg-[#17070D] border-[#4A1E2E] shadow-black/60 text-[#F8EEF1]'
-              }`}
-              onClick={(e) => e.stopPropagation()}
-            >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {showSuccessPopup && submittedMember && (
+              <motion.div
+                key="registration-success-overlay"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24 }}
+                className="modal-portal-overlay fixed inset-0 z-[9999] flex h-[100dvh] w-screen items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-y-auto"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="success-popup-title"
+                onClick={() => setShowSuccessPopup(false)}
+              >
+                <motion.div
+                  key="registration-success-card"
+                  initial={{ opacity: 0, scale: 0.88, y: 28 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.94, y: 18 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className={`relative my-auto w-full max-w-[400px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] shadow-2xl border ${
+                    isLight
+                      ? 'bg-white border-emerald-200/80 shadow-emerald-950/15 text-slate-900'
+                      : 'bg-[#17070D] border-[#4A1E2E] shadow-black/60 text-[#F8EEF1]'
+                  }`}
+                  onClick={(e) => e.stopPropagation()}
+                >
               {/* Header bergaya e-wallet / m-banking */}
               <div
                 className={`relative px-6 pt-8 pb-6 text-center overflow-hidden ${
@@ -1608,6 +1628,25 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                 >
                   <span>Lihat Detail &amp; Akun Saya</span>
                 </button>
+                {onOpenMemberAppLogin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSuccessPopup(false);
+                      onOpenMemberAppLogin(
+                        submittedResult?.credentials?.username || submittedMember?.email || ''
+                      );
+                    }}
+                    className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border text-xs font-bold transition-colors ${
+                      isLight
+                        ? 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-[#800020]'
+                        : 'border-[#5E283B] bg-[#240A13] hover:bg-[#361320] text-rose-200'
+                    }`}
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Langsung Masuk Aplikasi Anggota</span>
+                  </button>
+                )}
                 <p
                   className={`text-center text-[11px] ${
                     isLight ? 'text-slate-500' : 'text-[#9C7683]'
@@ -1620,10 +1659,12 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                       : 'Detail akun aplikasi anggota tersedia di halaman berikutnya.'}
                 </p>
               </motion.div>
-            </motion.div>
-          </motion.div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       <SipramyaAppDownloadModal
         isOpen={downloadModalOpen}

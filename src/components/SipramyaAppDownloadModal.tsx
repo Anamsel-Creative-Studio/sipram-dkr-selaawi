@@ -10,7 +10,68 @@ import {
 } from 'lucide-react';
 import { InstallPlatform, PWAInstallState } from '../hooks/usePWAInstall';
 import { copyJSONToClipboard } from '../utils/exportUtils';
+import {
+  isDevOrPreviewOrigin,
+  normalizeBaseOrigin,
+  VERCEL_PRODUCTION_URL,
+} from '../utils/publicRouteUtils';
 import { Modal } from './Modal';
+
+function resolveDownloadAppUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (trimmed) {
+    try {
+      const parsed = new URL(
+        trimmed,
+        typeof window !== 'undefined' ? window.location.origin : VERCEL_PRODUCTION_URL
+      );
+      if (!isDevOrPreviewOrigin(parsed.origin)) {
+        return parsed.toString();
+      }
+      return `${VERCEL_PRODUCTION_URL}${parsed.pathname}${parsed.search}`;
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof window !== 'undefined') {
+    const origin = normalizeBaseOrigin(window.location.origin);
+    if (origin && !isDevOrPreviewOrigin(origin)) {
+      return `${origin}/?app=anggota`;
+    }
+  }
+  return `${VERCEL_PRODUCTION_URL}/?app=anggota`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function triggerFileDownload(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadDesktopLauncher(platform: 'windows' | 'macos', targetUrl: string): void {
+  if (platform === 'windows') {
+    const content = `[InternetShortcut]\r\nURL=${targetUrl}\r\n`;
+    triggerFileDownload('SIPRAM-Windows.url', content, 'application/internet-shortcut');
+    return;
+  }
+  const plist = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>URL</key>\n  <string>${escapeXml(targetUrl)}</string>\n</dict>\n</plist>\n`;
+  triggerFileDownload('SIPRAM-macOS.webloc', plist, 'application/x-apple-aspen-config');
+}
 
 export interface PlatformDownloadItem {
   id: InstallPlatform;
@@ -344,24 +405,26 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
 }) => {
   const [installGuidePlatform, setInstallGuidePlatform] = useState<InstallPlatform | null>(null);
 
+  const resolvedDownloadUrl = resolveDownloadAppUrl(appUrl);
+
   const handlePlatformDownloadClick = async (platform: InstallPlatform) => {
+    const platformName =
+      SIPRAMYA_PLATFORM_ITEMS.find((p) => p.id === platform)?.name ?? platform;
+
     if (pwaInstall?.isInstalled && pwaInstall.detectedOS === platform) {
-      onNotify(
-        `SIPRAM sudah terpasang dan aktif di perangkat ${
-          SIPRAMYA_PLATFORM_ITEMS.find((p) => p.id === platform)?.name ?? platform
-        } ini.`,
-        'success'
-      );
+      onNotify(`SIPRAM sudah terpasang dan aktif di perangkat ${platformName} ini.`, 'success');
       return;
     }
 
+    // 1. Jika browser mendukung instalasi aplikasi langsung (Chrome/Edge/Samsung Internet),
+    // langsung tampilkan dialog instalasi native satu klik.
     if (platform !== 'ios' && pwaInstall?.isInstallable) {
       const matchesCurrentDevice =
         pwaInstall.detectedOS === platform || pwaInstall.detectedOS === 'other';
       if (matchesCurrentDevice) {
         const outcome = await pwaInstall.install();
         if (outcome === 'accepted') {
-          onNotify('Aplikasi SIPRAM berhasil dipasang ke perangkat Anda.', 'success');
+          onNotify(`Aplikasi SIPRAM berhasil dipasang di ${platformName}.`, 'success');
           return;
         }
         if (outcome === 'dismissed') {
@@ -371,6 +434,25 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
       }
     }
 
+    // 2. Untuk Windows & macOS saat tombol native browser belum tersedia (mis. di iframe atau lintas OS),
+    // langsung unduh file pintasan aplikasi asli (.url untuk Windows / .webloc untuk macOS).
+    if (platform === 'windows' || platform === 'macos') {
+      try {
+        downloadDesktopLauncher(platform, resolvedDownloadUrl);
+        onNotify(
+          platform === 'windows'
+            ? 'Pintasan SIPRAM-Windows.url berhasil diunduh. Klik dua kali untuk membuka aplikasi.'
+            : 'Pintasan SIPRAM-macOS.webloc berhasil diunduh. Klik dua kali untuk membuka aplikasi.',
+          'success'
+        );
+        return;
+      } catch {
+        // Fallback ke dialog panduan bila unduhan diblokir browser
+      }
+    }
+
+    // 3. Untuk iOS Safari (tidak mengizinkan instalasi diam-diam) atau Android saat di luar browser Chrome,
+    // buka dialog instalasi cepat dengan salin/buka tautan langsung.
     setInstallGuidePlatform(platform);
   };
 
@@ -392,10 +474,12 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
             <button
               key={item.id}
               type="button"
+              title={`Unduh / Pasang SIPRAM untuk ${item.name}`}
+              aria-label={`Unduh aplikasi SIPRAM untuk ${item.name}`}
               onClick={() => {
                 void handlePlatformDownloadClick(item.id);
               }}
-              className="group bg-transparent px-2 py-1.5 transition-transform hover:-translate-y-0.5 flex flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-rose-500 rounded-lg"
+              className="group bg-transparent px-3 py-2 transition-transform hover:-translate-y-0.5 active:scale-95 flex flex-col items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-rose-500 rounded-xl hover:bg-[#2A1019]/70 cursor-pointer"
             >
               <div className="flex flex-col items-center gap-1.5">
                 <div className="flex items-center justify-center text-rose-200 group-hover:text-white transition-colors shrink-0">
@@ -404,11 +488,6 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
                 <span className="text-sm font-semibold text-white leading-tight">
                   {item.name}
                 </span>
-              </div>
-
-              <div className="inline-flex items-center justify-center gap-1 text-xs font-medium text-rose-300 group-hover:text-white transition-colors">
-                <Download className="w-3.5 h-3.5 shrink-0" />
-                <span>Unduh</span>
               </div>
             </button>
           ))}
@@ -420,7 +499,7 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
         onClose={() => setInstallGuidePlatform(null)}
         pwaInstall={pwaInstall}
         initialPlatform={installGuidePlatform}
-        appUrl={appUrl}
+        appUrl={resolvedDownloadUrl}
         onNotify={onNotify}
       />
     </>

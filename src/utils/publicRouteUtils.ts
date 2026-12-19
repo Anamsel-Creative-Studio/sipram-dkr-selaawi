@@ -134,6 +134,35 @@ export function isPublicRegistrationRoute(): boolean {
 }
 
 /**
+ * Checks whether the current browser URL explicitly targets the Member App portal
+ * (e.g. ?app=anggota, ?app=member, ?mode=anggota, or ?unduh=aplikasi).
+ */
+export function isMemberAppQueryRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isPublicRegistrationRoute()) return false;
+  try {
+    const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+    if (pathname === '/anggota' || pathname === '/member' || pathname === '/aplikasi-anggota') {
+      return true;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const appParam = (params.get('app') || params.get('mode') || params.get('portal') || '')
+      .trim()
+      .toLowerCase();
+    const unduhParam = (params.get('unduh') || '').trim().toLowerCase();
+    return (
+      appParam === 'anggota' ||
+      appParam === 'member' ||
+      unduhParam === 'aplikasi' ||
+      unduhParam === '1' ||
+      unduhParam === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Builds the canonical public member form URL for QR codes and sharing.
  * Priority:
  * 1. Explicit customOrigin (e.g. saved in settings.publicFormBaseUrl)

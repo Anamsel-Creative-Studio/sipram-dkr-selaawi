@@ -1062,9 +1062,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       <div className="kelola-mobile-zoom grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         {/* PRIMARY EDITORIAL COLUMN */}
         <div className="lg:col-span-8 min-w-0 space-y-5">
-          {/* Top Action Bar */}
-          <header className="flex items-center justify-between lg:justify-end gap-4 px-1">
-            <div className="flex lg:hidden items-center gap-2.5 min-w-0">
+          {/* Top Action Bar (Mobile brand header only) */}
+          <header className="flex lg:hidden items-center justify-between gap-4 px-1">
+            <div className="flex items-center gap-2.5 min-w-0">
               <RamyaLogo
                 alt="Logo Ramya Ratgata Selaawi"
                 className="h-9 w-auto object-contain shrink-0"
@@ -1077,17 +1077,6 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                   Kelola Aplikasi
                 </div>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={currentMasthead.onAction}
-                className="news-pill-filter inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[40px]"
-              >
-                <Smartphone className="w-3.5 h-3.5 news-accent shrink-0" />
-                <span>{currentMasthead.actionLabel}</span>
-              </button>
             </div>
           </header>
 
