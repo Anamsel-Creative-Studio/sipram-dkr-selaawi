@@ -238,7 +238,7 @@ const PieChartBrandLogo: React.FC<{ className?: string }> = ({ className = 'w-4 
   <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
     <defs>
       <linearGradient id="pieLogoCrimson" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#FB7185" />
+        <stop offset="0%" stopColor="#C45673" />
         <stop offset="100%" stopColor="#BE123C" />
       </linearGradient>
       <linearGradient id="pieLogoRose" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -316,12 +316,12 @@ const GenderPieChart: React.FC<GenderPieChartProps> = ({
       >
         <defs>
           <linearGradient id={gradPaId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#E11D48" />
+            <stop offset="0%" stopColor="#800020" />
             <stop offset="100%" stopColor="#881337" />
           </linearGradient>
           <linearGradient id={gradPiId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FFF1F2" />
-            <stop offset="100%" stopColor="#FB7185" />
+            <stop offset="100%" stopColor="#C45673" />
           </linearGradient>
         </defs>
 
@@ -694,7 +694,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#A61C3C]/45 to-[#4C0519]/45 border border-rose-300/30 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-center text-rose-300 shrink-0">
               <PieChartBrandLogo className="w-5 h-5" />
             </div>
             <div>
@@ -718,7 +718,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="inline-flex items-center gap-2 font-medium text-[#F8EEF1]">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" aria-hidden="true" />
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#800020]" aria-hidden="true" />
                     <span>Putra (Pa)</span>
                   </span>
                   <span className="font-mono font-semibold text-white tabular-nums">
@@ -726,7 +726,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </span>
                 </div>
                 <div className="w-full h-2 bg-[#331520] rounded-sm overflow-hidden">
-                  <div style={{ width: `${persenPa}%` }} className="h-full bg-[#9F1239]" />
+                  <div style={{ width: `${persenPa}%` }} className="h-full bg-[#800020]" />
                 </div>
               </div>
 
@@ -853,7 +853,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#800020]/30 border border-[#B91C4A]/35 flex items-center justify-center text-rose-300 shrink-0">
+              <div className="flex items-center justify-center text-rose-300 shrink-0">
                 <Users className="w-4 h-4" />
               </div>
               <span className="text-xs font-medium text-[#E5CDD5]">Data Anggota</span>
@@ -881,7 +881,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-300 shrink-0">
+              <div className="flex items-center justify-center text-rose-300 shrink-0">
                 <Briefcase className="w-4 h-4" />
               </div>
               <span className="text-xs font-medium text-[#E5CDD5]">Data Pengurus</span>
@@ -909,7 +909,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-300 shrink-0">
+              <div className="flex items-center justify-center text-amber-300 shrink-0">
                 <Building2 className="w-4 h-4" />
               </div>
               <span className="text-xs font-medium text-[#E5CDD5]">Data Organisasi</span>
@@ -938,7 +938,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#A61C3C]/45 to-[#4C0519]/45 border border-rose-300/30 flex items-center justify-center shrink-0">
+              <div className="flex items-center justify-center text-rose-300 shrink-0">
                 <PieChartBrandLogo className="w-4 h-4" />
               </div>
               <span className="text-xs font-medium text-[#E5CDD5]">Persentase Putra / Putri</span>
@@ -956,7 +956,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="min-w-0 flex-1 space-y-1.5 text-xs tabular-nums">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[#DFC7CF]">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239] shrink-0" aria-hidden="true" />
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#800020] shrink-0" aria-hidden="true" />
                     <span>Putra</span>
                   </span>
                   <span className="font-semibold text-white">
@@ -1001,7 +1001,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#800020]/45 to-[#4C0519]/55 border border-rose-500/35 flex items-center justify-center text-rose-200 shrink-0">
+                  <div className="flex items-center justify-center text-rose-300 shrink-0">
                     <CalendarDays className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -1296,7 +1296,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="w-full h-1.5 bg-[#331520] rounded-sm overflow-hidden">
                           <div
                             style={{ width: `${pct}%` }}
-                            className="h-full bg-gradient-to-r from-[#C81E4B] to-[#6B0F2B]"
+                            className="h-full bg-gradient-to-r from-[#800020] to-[#6B0F2B]"
                           />
                         </div>
 

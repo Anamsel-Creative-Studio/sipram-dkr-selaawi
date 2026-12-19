@@ -50,7 +50,7 @@ interface KeuanganViewProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors disabled:opacity-60';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60';
 
 const KATEGORI_KEUANGAN_OPTIONS: KategoriKeuangan[] = [
   'Kas Organisasi',
@@ -847,7 +847,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Menunggu Verifikasi</span>
-                <Wallet className="w-4 h-4 text-sky-400" />
+                <Wallet className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {iuranStats.countMenunggu}
@@ -864,7 +864,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                   value={iuranSearch}
                   onChange={(e) => setIuranSearch(e.target.value)}
                   placeholder="Cari nama anggota..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -879,7 +879,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                   id="filter-tahun-iuran"
                   value={iuranTahunFilter}
                   onChange={(e) => setIuranTahunFilter(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm font-mono font-semibold focus:outline-none focus:border-[#C81E4B]"
+                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm font-mono font-semibold focus:outline-none focus:border-[#800020]"
                   aria-label="Filter tahun iuran"
                 >
                   {tahunOptions.map((thn) => (
@@ -897,7 +897,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                     e.target.value as 'Semua' | StatusIuranAnggota | 'Belum Ada Catatan'
                   )
                 }
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                 aria-label="Filter status iuran"
               >
                 <option value="Semua">Semua Status</option>
@@ -1133,7 +1133,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Kegiatan Dianggarkan</span>
-                <CalendarDays className="w-4 h-4 text-sky-400" />
+                <CalendarDays className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {anggaranStats.totalKegiatan}
@@ -1150,7 +1150,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                   value={anggaranSearch}
                   onChange={(e) => setAnggaranSearch(e.target.value)}
                   placeholder="Cari kode RAB, kegiatan, sumber dana, atau PJ..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -1159,7 +1159,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 onChange={(e) =>
                   setAnggaranStatusFilter(e.target.value as 'Semua' | StatusAnggaranKegiatan)
                 }
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                 aria-label="Filter status anggaran"
               >
                 <option value="Semua">Semua Status</option>
@@ -1228,7 +1228,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                               item.status === 'Selesai'
                                 ? 'text-emerald-400'
                                 : item.status === 'Berjalan'
-                                  ? 'text-sky-400'
+                                  ? 'text-amber-400'
                                   : item.status === 'Melebihi Pagu' || isOver
                                     ? 'text-rose-400'
                                     : 'text-amber-300'
@@ -1435,7 +1435,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                   value={trxSearch}
                   onChange={(e) => setTrxSearch(e.target.value)}
                   placeholder="Cari kode, uraian, organisasi, PJ..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -1444,7 +1444,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 onChange={(e) =>
                   setTrxJenisFilter(e.target.value as 'Semua' | JenisTransaksiKeuangan)
                 }
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                 aria-label="Filter jenis transaksi"
               >
                 <option value="Semua">Semua Jenis</option>
@@ -1457,7 +1457,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 onChange={(e) =>
                   setTrxKategoriFilter(e.target.value as 'Semua' | KategoriKeuangan)
                 }
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                 aria-label="Filter kategori keuangan"
               >
                 <option value="Semua">Semua Kategori</option>

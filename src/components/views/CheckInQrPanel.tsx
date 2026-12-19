@@ -559,7 +559,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
                   startCamera(nextId);
                 }
               }}
-              className="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-sm focus:outline-none focus:border-[#C81E4B]"
+              className="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-sm focus:outline-none focus:border-[#800020]"
             >
               <option value="">Kamera Default</option>
               {devices.map((device, index) => (
@@ -616,7 +616,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
               placeholder="Contoh: 09.01.045.202403, PRK-8823, atau URL hasil scan"
-              className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] font-mono text-sm focus:outline-none focus:border-[#C81E4B]"
+              className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] font-mono text-sm focus:outline-none focus:border-[#800020]"
             />
             <button
               type="submit"

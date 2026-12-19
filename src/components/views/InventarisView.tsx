@@ -46,7 +46,7 @@ interface InventarisViewProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]';
 
 function resolveUnitItems(item: Inventaris): InventarisUnitItem[] {
   const count = Math.max(0, Number(item.jumlah) || 0);
@@ -601,7 +601,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari kode barang, kode satuan, nama, PJ, atau lokasi..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
               />
             </div>
 
@@ -718,7 +718,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                           }
                           aria-label={`Ubah kondisi semua satuan ${item.nama}`}
                           title="Tandai semua satuan sekaligus"
-                          className="px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-xs font-medium focus:outline-none focus:border-[#C81E4B]"
+                          className="px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-xs font-medium focus:outline-none focus:border-[#800020]"
                         >
                           <option value="Baik">Semua: Baik</option>
                           <option value="Perlu Perbaikan">Semua: Perlu Perbaikan</option>
@@ -965,9 +965,9 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
           <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Sedang Diperbaiki</span>
-              <Wrench className="w-4 h-4 text-sky-400" />
+              <Wrench className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-sky-400 tabular-nums">
+            <div className="mt-1.5 text-2xl font-bold text-amber-400 tabular-nums">
               {countProses} tiket
             </div>
           </div>
@@ -1056,7 +1056,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari barang, kode unit, keluhan, atau teknisi..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
               />
             </div>
 
@@ -1178,11 +1178,11 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                               )
                             }
                             aria-label={`Ubah status perbaikan ${item.nama}`}
-                            className={`px-2.5 py-1 rounded-lg border text-xs font-semibold bg-[#16070C] focus:outline-none focus:border-[#C81E4B] ${
+                            className={`px-2.5 py-1 rounded-lg border text-xs font-semibold bg-[#16070C] focus:outline-none focus:border-[#800020] ${
                               record.status === 'Selesai'
                                 ? 'border-emerald-700/70 text-emerald-400'
                                 : record.status === 'Sedang Diperbaiki'
-                                  ? 'border-sky-700/70 text-sky-400'
+                                  ? 'border-amber-700/70 text-amber-400'
                                   : record.status === 'Tidak Dapat Diperbaiki'
                                     ? 'border-rose-700/70 text-rose-400'
                                     : 'border-amber-700/70 text-amber-400'
@@ -1199,7 +1199,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                               record.status === 'Selesai'
                                 ? 'text-emerald-400'
                                 : record.status === 'Sedang Diperbaiki'
-                                  ? 'text-sky-400'
+                                  ? 'text-amber-400'
                                   : record.status === 'Tidak Dapat Diperbaiki'
                                     ? 'text-rose-400'
                                     : 'text-amber-400'
@@ -1596,7 +1596,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         );
       }
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sky-950/60 text-sky-300 border border-sky-500/30">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-950/60 text-amber-300 border border-amber-500/30">
           <Clock className="w-3.5 h-3.5" />
           <span>Dipinjam</span>
         </span>
@@ -1610,9 +1610,9 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
           <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Sedang Dipinjam</span>
-              <ArrowLeftRight className="w-4 h-4 text-sky-400" />
+              <ArrowLeftRight className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-sky-400 tabular-nums">
+            <div className="mt-1.5 text-2xl font-bold text-amber-400 tabular-nums">
               {activeLoansCount} transaksi
             </div>
             <div className="mt-1 text-xs text-[#9C7683] tabular-nums">
@@ -1727,7 +1727,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari kode, nama barang, peminjam, NTA, atau keperluan..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
               />
             </div>
 
@@ -2376,7 +2376,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari kode, nama barang, penanggung jawab, atau lokasi..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
             />
           </div>
 

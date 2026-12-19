@@ -65,7 +65,7 @@ const MAX_DOKUMEN_PDF_BYTES = 10 * 1024 * 1024; // 10 MB untuk E-Proposal & LPJ
 const MAX_SURAT_PDF_BYTES = 5 * 1024 * 1024; // 5 MB untuk Catatan Surat
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]';
 
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return '-';
@@ -582,7 +582,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Lampiran PDF</span>
-                <Paperclip className="w-4 h-4 text-sky-400" />
+                <Paperclip className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {suratStats.berlampiran}
@@ -599,7 +599,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                   value={suratSearch}
                   onChange={(e) => setSuratSearch(e.target.value)}
                   placeholder="Cari nomor surat, perihal, atau pengirim/tujuan..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -787,7 +787,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Diajukan</span>
-                <Clock className="w-4 h-4 text-sky-400" />
+                <Clock className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {dokStats.diajukan}
@@ -822,7 +822,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                   value={dokSearch}
                   onChange={(e) => setDokSearch(e.target.value)}
                   placeholder="Cari kode, judul proposal/LPJ, atau pengaju..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -850,7 +850,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                   setDokStatusFilter(e.target.value as 'Semua' | StatusDokumenKegiatan)
                 }
                 aria-label="Filter status dokumen"
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
               >
                 <option value="Semua">Semua Status</option>
                 <option value="Diajukan">Diajukan</option>
@@ -895,7 +895,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                     ? 'text-emerald-400'
                     : dok.status === 'Revisi'
                       ? 'text-amber-400'
-                      : 'text-sky-400';
+                      : 'text-amber-400';
 
                 return (
                   <div
@@ -923,7 +923,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                               })
                             }
                             aria-label={`Ubah status ${dok.judul}`}
-                            className={`px-2.5 py-1 rounded-lg border border-[#4E2231] bg-[#16070C] text-xs font-semibold focus:outline-none focus:border-[#C81E4B] shrink-0 ${statusTone}`}
+                            className={`px-2.5 py-1 rounded-lg border border-[#4E2231] bg-[#16070C] text-xs font-semibold focus:outline-none focus:border-[#800020] shrink-0 ${statusTone}`}
                           >
                             <option value="Diajukan">Diajukan</option>
                             <option value="Revisi">Revisi</option>
@@ -1073,7 +1073,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 value={notulensiSearch}
                 onChange={(e) => setNotulensiSearch(e.target.value)}
                 placeholder="Cari judul rapat, tempat, pimpinan, atau hasil keputusan..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
               />
             </div>
 
@@ -1360,7 +1360,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#C81E4B] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#800020] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
                 <Upload className="w-4 h-4 text-rose-300" />
                 <span>Pilih file PDF surat untuk diarsipkan</span>
                 <input
@@ -1581,7 +1581,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#C81E4B] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#800020] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
                 <Upload className="w-4 h-4 text-rose-300" />
                 <span>Unggah file PDF Proposal / LPJ (Maks. 10 MB)</span>
                 <input

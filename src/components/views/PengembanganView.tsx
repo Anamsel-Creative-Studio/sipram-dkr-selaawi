@@ -48,7 +48,7 @@ const MAX_PDF_BYTES = 550 * 1024;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]';
 
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return '-';
@@ -396,7 +396,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Sertifikat Diarsipkan</span>
-                <FileBadge2 className="w-4 h-4 text-sky-400" />
+                <FileBadge2 className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {diklatStats.bersertifikat}
@@ -413,7 +413,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                   value={diklatSearch}
                   onChange={(e) => setDiklatSearch(e.target.value)}
                   placeholder="Cari nama peserta, NTA, kursus, atau no. sertifikat..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -421,7 +421,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 value={diklatJenisFilter}
                 onChange={(e) => setDiklatJenisFilter(e.target.value as 'Semua' | JenisDiklat)}
                 aria-label="Filter jenis kursus diklat"
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
               >
                 <option value="Semua">Semua Jenis Kursus</option>
                 <option value="KMD">KMD</option>
@@ -436,7 +436,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 value={diklatStatusFilter}
                 onChange={(e) => setDiklatStatusFilter(e.target.value as 'Semua' | StatusDiklat)}
                 aria-label="Filter status diklat"
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
               >
                 <option value="Semua">Semua Status</option>
                 <option value="Lulus">Lulus</option>
@@ -520,7 +520,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                                 ? 'text-emerald-400'
                                 : item.status === 'Sedang Mengikuti'
                                   ? 'text-amber-400'
-                                  : 'text-sky-400'
+                                  : 'text-amber-400'
                             }`}
                           >
                             {item.status}
@@ -620,7 +620,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>SKU / SKK</span>
-                <BookOpenCheck className="w-4 h-4 text-sky-400" />
+                <BookOpenCheck className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {karierStats.sku}
@@ -655,7 +655,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                   value={karierSearch}
                   onChange={(e) => setKarierSearch(e.target.value)}
                   placeholder="Cari nama, NTA, program SKU/SKK, Garuda, atau tanda jasa..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -680,7 +680,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
               <select
                 value={karierStatusFilter}
                 onChange={(e) => setKarierStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                 aria-label="Filter status karier"
               >
                 <option value="Semua">Semua Status</option>
@@ -1021,7 +1021,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#C81E4B] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#4E2231] bg-[#16070C] hover:border-[#800020] text-xs text-[#DFC7CF] cursor-pointer transition-colors">
                 <Upload className="w-4 h-4 text-rose-300" />
                 <span>Unggah file sertifikat (PDF / JPG / PNG)</span>
                 <input

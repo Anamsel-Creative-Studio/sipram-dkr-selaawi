@@ -11,7 +11,7 @@ import { Header } from './components/Header';
 import { KtaInfoPopupModal } from './components/KtaInfoPopupModal';
 import { PusatBantuanModal } from './components/PusatBantuanModal';
 import { Sidebar } from './components/Sidebar';
-import { SubmenuTabs } from './components/SubmenuTabs';
+import { shouldShowSubmenuRail, SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
 import { AdministrasiView } from './components/views/AdministrasiView';
 import { AgendaView, UpdateAuthAccountPayload } from './components/views/AgendaView';
@@ -1574,15 +1574,18 @@ export default function App() {
               />
             )}
 
-            {!isNotificationsPageOpen && (
-              <>
-                {canRenderCurrentRoute && (
+            {!isNotificationsPageOpen && (() => {
+              const showRail = canRenderCurrentRoute && shouldShowSubmenuRail(activeMenu, activeSubmenu);
+              return (
+              <div className={showRail ? 'flex flex-col gap-5 pb-24 lg:pb-0' : ''}>
+                {showRail && (
                   <SubmenuTabs
                     activeMenu={activeMenu}
                     activeSubmenu={activeSubmenu}
                     onSelectSubmenu={handleNavigate}
                   />
                 )}
+                <div className={showRail ? 'flex-1 min-w-0' : ''}>
 
                 {canRenderCurrentRoute && activeMenu === 'dashboard' && (
                   <DashboardView
@@ -1789,8 +1792,10 @@ export default function App() {
                 onNotify={addToast}
               />
             )}
-              </>
-            )}
+                </div>
+              </div>
+              );
+            })()}
           </div>
         </main>
       </div>

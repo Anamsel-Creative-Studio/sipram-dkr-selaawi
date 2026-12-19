@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { motion } from 'framer-motion';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -108,7 +109,7 @@ type AppSubmenuTab =
   | 'profil-aplikasi';
 
 const modalInputClass =
-  'w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors';
+  'w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors';
 
 const DEFAULT_COVER_OPTIONS = [
   {
@@ -1057,7 +1058,56 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   const currentMasthead = mastheadMeta[resolvedTab];
 
   return (
-    <div className="news-editorial relative pb-24 lg:pb-6">
+    <div className="news-editorial relative pb-24 lg:pb-6 space-y-5">
+      {/* Desktop: Submenu Horizontal di Atas Tampilan Kelola Aplikasi (Ikon + Nama) */}
+      <div className="hidden lg:block no-print">
+        <nav
+          role="tablist"
+          aria-orientation="horizontal"
+          aria-label="Navigasi Kelola Aplikasi"
+          className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = resolvedTab === item.id;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? 'page' : undefined}
+                whileTap={{ scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                onClick={() => onSelectSubmenu(item.id)}
+                className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'news-nav-btn-active text-white'
+                    : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="kelola-top-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
+                    aria-hidden="true"
+                  />
+                )}
+                <motion.span
+                  animate={{ scale: active ? 1.08 : 1 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                  className="relative z-10 flex items-center shrink-0"
+                >
+                  <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
+                </motion.span>
+                <span className="relative z-10">{item.label}</span>
+              </motion.button>
+            );
+          })}
+        </nav>
+      </div>
+
       {/* Main Responsive Grid: Single-column Mobile, Fluid Tablet, Asymmetric Editorial Desktop */}
       <div className="kelola-mobile-zoom grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         {/* PRIMARY EDITORIAL COLUMN */}
@@ -3088,46 +3138,23 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
               </div>
             </div>
 
-            {/* Editorial Menu List */}
-            <nav aria-label="Navigasi Kelola Aplikasi" className="space-y-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = resolvedTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectSubmenu(item.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors ${
-                      active
-                        ? 'news-nav-active'
-                        : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10 border border-transparent'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'news-muted'}`} />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-
-              <div className="pt-2 mt-2 border-t news-hairline space-y-1">
-                <button
-                  type="button"
-                  onClick={handleCopyUrl}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors"
-                >
-                  {copiedUrl ? (
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                  ) : (
-                    <Copy className="w-4 h-4 news-muted shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {copiedUrl ? 'Tautan Tersalin' : 'Salin Tautan Aplikasi'}
-                  </span>
-                </button>
-              </div>
-            </nav>
+            {/* Salin Tautan Aplikasi */}
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
+              >
+                {copiedUrl ? (
+                  <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                ) : (
+                  <Copy className="w-4 h-4 news-muted shrink-0" />
+                )}
+                <span className="truncate">
+                  {copiedUrl ? 'Tautan Tersalin' : 'Salin Tautan Aplikasi'}
+                </span>
+              </button>
+            </div>
 
             {/* Collapsible Favorites: Recent Google Member Accounts */}
             <div className="pt-4 border-t news-hairline space-y-2.5">
@@ -3237,21 +3264,40 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             const Icon = item.icon;
             const isActive = resolvedTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.86 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
                 onClick={() => onSelectSubmenu(item.id)}
                 aria-label={item.label}
+                title={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-150 ${
+                className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                   isActive
-                    ? 'news-dock-item-active font-extrabold'
-                    : 'news-ink-secondary hover:news-ink font-semibold'
+                    ? 'news-nav-btn-active text-white'
+                    : 'news-ink-secondary hover:news-ink'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" />
-                <span className="text-[10px] leading-none tracking-tight">{item.shortLabel}</span>
-              </button>
+                {isActive && (
+                  <motion.span
+                    layoutId="kelola-dock-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
+                    aria-hidden="true"
+                  />
+                )}
+                <motion.span
+                  animate={{
+                    scale: isActive ? 1.15 : 1,
+                    y: isActive ? -0.5 : 0,
+                  }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                  className="relative z-10 flex items-center justify-center"
+                >
+                  <Icon className="w-[18px] h-[18px]" />
+                </motion.span>
+              </motion.button>
             );
           })}
         </nav>

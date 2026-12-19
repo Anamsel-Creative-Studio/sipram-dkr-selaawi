@@ -16,7 +16,7 @@ interface BeritaManagerModalProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]';
 
 const DEFAULT_COVER_OPTIONS = [
   {
@@ -273,7 +273,7 @@ export const BeritaManagerModal: React.FC<BeritaManagerModalProps> = ({
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#16070C]"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#230C15] border border-[#3D1A26] flex items-center justify-center shrink-0 text-rose-300">
+                  <div className="flex items-center justify-center shrink-0 text-rose-300">
                     <Newspaper className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -303,19 +303,19 @@ export const BeritaManagerModal: React.FC<BeritaManagerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => openEdit(item)}
-                    className="p-2 rounded-lg bg-[#230C15] border border-[#3D1A26] text-[#DFC7CF] hover:text-white"
+                    className="p-2 rounded-lg text-[#DFC7CF] hover:text-white transition-colors cursor-pointer"
                     title="Edit berita"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <Pencil className="w-4 h-4" />
                   </button>
                   {!isUsingFallbackPreview && (
                     <button
                       type="button"
                       onClick={() => onDeleteBerita(item.id)}
-                      className="p-2 rounded-lg bg-[#230C15] border border-[#3D1A26] text-rose-300 hover:bg-[#2E0A12]"
+                      className="p-2 rounded-lg text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
                       title="Hapus berita"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>

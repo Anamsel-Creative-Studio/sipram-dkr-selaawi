@@ -52,7 +52,7 @@ interface OrganisasiViewProps {
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
 const sectionCardClass = 'rounded-xl border border-[#3D1A26] bg-[#18070D] overflow-hidden';
 
@@ -550,7 +550,7 @@ const PasbaraMemberForm: React.FC<PasbaraMemberFormProps> = ({
 
             {isProcessingPhoto ? (
               <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
-                <div className="w-11 h-11 rounded-full bg-[#361320] border border-[#7A233E] flex items-center justify-center text-rose-200">
+                <div className="flex items-center justify-center text-rose-300">
                   <Loader2 className="w-5 h-5 animate-spin" />
                 </div>
                 <div className="text-xs font-semibold text-white">
@@ -622,7 +622,7 @@ const PasbaraMemberForm: React.FC<PasbaraMemberFormProps> = ({
                     : 'border-[#8E2A48] bg-[#2D101B]/45 hover:bg-[#361320]/65'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-[#4A1829] border border-[#7A233E] flex items-center justify-center text-rose-200 mb-3">
+                <div className="flex items-center justify-center text-rose-300 mb-2">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div className="text-sm font-medium text-white">Foto Pasukan</div>
@@ -1109,7 +1109,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
             onClick={() => setActiveTab('informasi')}
             className={`pb-2.5 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'informasi'
-                ? 'border-[#E11D48] text-rose-400 font-semibold'
+                ? 'border-[#800020] text-rose-400 font-semibold'
                 : 'border-transparent text-[#B894A1] hover:text-white'
             }`}
           >
@@ -1121,7 +1121,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
             onClick={() => setActiveTab('pengurus')}
             className={`pb-2.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'pengurus'
-                ? 'border-[#E11D48] text-rose-400 font-semibold'
+                ? 'border-[#800020] text-rose-400 font-semibold'
                 : 'border-transparent text-[#B894A1] hover:text-white'
             }`}
           >
@@ -1262,7 +1262,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
                                 <span
                                   className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                                     isChecked
-                                      ? 'bg-[#C81E4B] border-[#C81E4B] text-white'
+                                      ? 'bg-[#800020] border-[#800020] text-white'
                                       : 'border-[#5D2A3B] bg-[#14050A]'
                                   }`}
                                 >
@@ -1411,7 +1411,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
                     value={anggotaSearch}
                     onChange={(e) => setAnggotaSearch(e.target.value)}
                     placeholder="Cari nama, No. NTA, atau ambalan anggota..."
-                    className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-xs focus:outline-none focus:border-[#C81E4B]"
+                    className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-xs focus:outline-none focus:border-[#800020]"
                   />
                 </div>
 
@@ -1731,7 +1731,7 @@ const OrganisasiDetailContent: React.FC<OrganisasiDetailContentProps> = ({
             onClick={() => setActiveTab('informasi')}
             className={`pb-2.5 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'informasi'
-                ? 'border-[#E11D48] text-rose-400 font-semibold'
+                ? 'border-[#800020] text-rose-400 font-semibold'
                 : 'border-transparent text-[#B894A1] hover:text-white'
             }`}
           >
@@ -1743,7 +1743,7 @@ const OrganisasiDetailContent: React.FC<OrganisasiDetailContentProps> = ({
             onClick={() => setActiveTab('pengurus')}
             className={`pb-2.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'pengurus'
-                ? 'border-[#E11D48] text-rose-400 font-semibold'
+                ? 'border-[#800020] text-rose-400 font-semibold'
                 : 'border-transparent text-[#B894A1] hover:text-white'
             }`}
           >
@@ -2447,7 +2447,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
               <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Total Anggota</span>
-                  <Users className="w-4 h-4 text-sky-400" />
+                  <Users className="w-4 h-4 text-rose-400" />
                 </div>
                 <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                   {orgStats.totalAnggota}
@@ -2469,7 +2469,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                       ? 'Cari kode, nama DKR, Saka, Sako, Unit Protokol, atau pembina...'
                       : 'Cari kode, nama Ambalan, Racana, ketua, atau pembina...'
                   }
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -2477,7 +2477,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 <select
                   value={orgJenisFilter}
                   onChange={(e) => setOrgJenisFilter(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                   aria-label="Filter tipe organisasi Ambacana"
                 >
                   <option value="Semua">Semua Tipe Organisasi</option>
@@ -2491,7 +2491,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 <select
                   value={orgJenisFilter}
                   onChange={(e) => setOrgJenisFilter(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
                   aria-label="Filter tipe organisasi Ambalan & Racana"
                 >
                   <option value="Semua">Semua Tipe</option>
@@ -2836,7 +2836,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
             <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Komposisi Pa / Pi</span>
-                <Shield className="w-4 h-4 text-sky-400" />
+                <Shield className="w-4 h-4 text-rose-400" />
               </div>
               <div className="text-2xl font-bold text-white mt-1.5 tabular-nums">
                 {pasbaraStats.totalPa} / {pasbaraStats.totalPi}
@@ -2853,7 +2853,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   value={pasbaraSearch}
                   onChange={(e) => setPasbaraSearch(e.target.value)}
                   placeholder="Cari angkatan, tahun, komandan, atau nama/NTA anggota..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                 />
               </div>
 
@@ -3255,7 +3255,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 onClick={() => setAngkatanModalTab('informasi')}
                 className={`pb-3 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                   angkatanModalTab === 'informasi'
-                    ? 'border-[#E11D48] text-rose-400 font-semibold'
+                    ? 'border-[#800020] text-rose-400 font-semibold'
                     : 'border-transparent text-[#B894A1] hover:text-white'
                 }`}
               >
@@ -3266,7 +3266,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 onClick={() => setAngkatanModalTab('pasukan')}
                 className={`pb-3 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                   angkatanModalTab === 'pasukan'
-                    ? 'border-[#E11D48] text-rose-400 font-semibold'
+                    ? 'border-[#800020] text-rose-400 font-semibold'
                     : 'border-transparent text-[#B894A1] hover:text-white'
                 }`}
               >

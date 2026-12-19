@@ -150,7 +150,7 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
                 onClick={() => setFilter(tab.id)}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors border ${
                   active
-                    ? 'bg-[#C81E4B] border-[#C81E4B] text-white'
+                    ? 'bg-[#800020] border-[#800020] text-white'
                     : 'bg-[#1F0B12] border-[#3D1A26] text-[#C8A6B1] hover:text-white hover:bg-[#2C101A]'
                 }`}
               >
@@ -185,13 +185,13 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
           <button
             type="button"
             onClick={handleClickAnnouncement}
-            className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#C81E4B]/60 hover:bg-[#2A0F19] ${
+            className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/60 hover:bg-[#2A0F19] ${
               hasUnreadAnnouncement
                 ? 'bg-[#280F18] border-rose-500/40'
                 : 'bg-[#1F0B12] border-[#3D1A26]'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-center text-amber-400 shrink-0">
               <Megaphone className="w-5 h-5" />
             </div>
 
@@ -231,7 +231,7 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
               type="button"
               onClick={() => handleClickAgenda(ev.id)}
               disabled={!canOpenAgendaTarget}
-              className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#C81E4B]/70 hover:bg-[#2A0F19] disabled:opacity-75 disabled:cursor-default ${
+              className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/70 hover:bg-[#2A0F19] disabled:opacity-75 disabled:cursor-default ${
                 isUnread
                   ? 'bg-[#280F18] border-rose-500/45 shadow-sm'
                   : 'bg-[#1F0B12] border-[#3D1A26]'

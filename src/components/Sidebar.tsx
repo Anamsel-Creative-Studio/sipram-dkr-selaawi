@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import {
   Award,
   Briefcase,
@@ -46,6 +47,13 @@ interface SidebarProps {
   onLogout?: () => void;
 }
 
+const IOS_SPRING = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 32,
+  mass: 0.78,
+};
+
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   'layout-dashboard': LayoutDashboard,
   award: Briefcase,
@@ -70,14 +78,12 @@ function getInitials(name: string): string {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeMenu,
   activeSubmenu,
-  expandedMenus,
   isOpenMobile,
   isCollapsedDesktop,
   adminName,
   adminRole,
   accountType = 'admin_utama',
   allowedMenus,
-  onToggleSection,
   onNavigate,
   onOpenSearch,
   onOpenHelp,
@@ -109,26 +115,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-[260px] shrink-0 bg-[#18080D] border-r border-[#3D1A26] text-[#DFC7CF] flex flex-col rounded-r-[26px] lg:rounded-none backdrop-blur-2xl transition-all duration-200 ease-out ${
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-[260px] shrink-0 news-bar-surface border-r news-hairline news-ink flex flex-col rounded-r-[26px] lg:rounded-none transition-all duration-200 ease-out ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${isCollapsedDesktop ? 'lg:hidden' : 'lg:flex'}`}
       >
-        {/* Top Brand Row */}
-        <div className="h-14 px-4 border-b border-[#3D1A26] flex items-center justify-between shrink-0">
+        {/* Brand Header (Identik dengan Kelola Aplikasi) */}
+        <div className="h-14 px-4 border-b news-hairline flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={() => onNavigate(defaultRoute.menuId, defaultRoute.submenuId)}
-            className="flex items-center gap-2.5 min-w-0 text-left focus-visible:outline-2 focus-visible:outline-rose-500 rounded-md"
+            className="flex items-center gap-3 min-w-0 text-left focus-visible:outline-2 focus-visible:outline-rose-500 rounded-md cursor-pointer"
           >
             <RamyaLogo
               alt="Logo Ramya Ratgata Selaawi"
               className="h-9 w-auto object-contain object-left shrink-0"
             />
             <div className="min-w-0 leading-tight">
-              <div className="text-[15px] font-extrabold tracking-tight text-white truncate">
+              <div className="text-sm font-extrabold tracking-tight news-ink truncate">
                 SIPRAM
               </div>
-              <div className="text-[11px] font-medium text-[#B894A1] truncate">
+              <div className="text-[11px] font-medium news-muted truncate">
                 DKR Selaawi
               </div>
             </div>
@@ -137,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-[#C8A6B1] hover:bg-[#2C101A] hover:text-white"
+            className="lg:hidden p-1.5 rounded-lg news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
             aria-label="Tutup menu"
           >
             <X className="w-4 h-4" />
@@ -149,42 +155,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onOpenSearch}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl lg:rounded-[10px] bg-[#230C15] border border-[#3D1A26] hover:border-[#5E283B] text-[#C8A6B1] hover:text-white text-xs transition-colors"
+            className="news-input w-full flex items-center justify-between px-3 py-2 text-xs font-medium news-ink-secondary hover:news-ink cursor-pointer"
           >
             <span className="inline-flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-[#B894A1]" />
+              <Search className="w-3.5 h-3.5 news-muted" />
               <span>Cari...</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#B894A1]">
-              <kbd className="px-1.5 py-0.5 rounded-md bg-[#2D101B] border border-[#4E2231] text-[10px]">
-                ⌘
-              </kbd>
-              <kbd className="px-1.5 py-0.5 rounded-md bg-[#2D101B] border border-[#4E2231] text-[10px]">
-                K
-              </kbd>
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono news-muted">
+              <kbd className="px-1 text-[10px]">⌘</kbd>
+              <kbd className="px-1 text-[10px]">K</kbd>
             </span>
           </button>
         </div>
 
-        {/* Navigation Menu */}
+        {/* Navigation Menu (Editorial Glass Rail Style) */}
         <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1 text-[13px]" aria-label="Navigasi utama">
-          {/* Primary Home Item (Admin Utama only) */}
           {isAdminUtama && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={IOS_SPRING}
               onClick={() => onNavigate('dashboard', 'ringkasan')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl lg:rounded-[10px] font-medium transition-colors ${
+              aria-current={isHomeActive ? 'page' : undefined}
+              className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold text-left transition-colors cursor-pointer ${
                 isHomeActive
-                  ? 'bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/35 text-rose-100 border border-[#B91C4A]/45'
-                  : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white border border-transparent'
+                  ? 'news-nav-btn-active text-white'
+                  : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
               }`}
             >
-              <Home className="w-4 h-4 shrink-0" />
-              <span>Beranda</span>
-            </button>
+              {isHomeActive && (
+                <motion.span
+                  layoutId="sidebar-nav-pill"
+                  transition={IOS_SPRING}
+                  className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
+                  aria-hidden="true"
+                />
+              )}
+              <motion.span
+                animate={{ scale: isHomeActive ? 1.08 : 1 }}
+                transition={IOS_SPRING}
+                className="relative z-10 flex items-center shrink-0"
+              >
+                <Home className={`w-4 h-4 ${isHomeActive ? 'text-white' : 'news-muted'}`} />
+              </motion.span>
+              <span className="relative z-10 truncate">Beranda</span>
+            </motion.button>
           )}
 
-          <div className={`${isAdminUtama ? 'pt-2' : 'pt-0.5'} space-y-1`}>
+          <div className={`${isAdminUtama ? 'pt-1' : 'pt-0.5'} space-y-1`}>
             {visibleSections.map((menu) => {
               const IconComp = ICON_MAP[menu.icon] ?? Award;
               const isSettingsSub = activeMenu === 'agenda' && activeSubmenu === 'pengaturan';
@@ -194,81 +212,100 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : (menu.submenus[0]?.id ?? 'ringkasan');
 
               return (
-                <button
+                <motion.button
                   key={menu.id}
                   type="button"
+                  whileTap={{ scale: 0.96 }}
+                  transition={IOS_SPRING}
                   onClick={() => onNavigate(menu.id, targetSubmenu)}
                   aria-current={isMenuActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl lg:rounded-[10px] font-medium transition-colors cursor-pointer ${
+                  className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold text-left transition-colors cursor-pointer ${
                     isMenuActive
-                      ? 'bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/35 text-rose-100 border border-[#B91C4A]/45'
-                      : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white border border-transparent'
+                      ? 'news-nav-btn-active text-white'
+                      : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
                   }`}
                 >
-                  <IconComp
-                    className={`w-4 h-4 shrink-0 ${
-                      isMenuActive ? 'text-rose-200' : 'text-[#B894A1]'
-                    }`}
-                  />
-                  <span className="truncate">{menu.label}</span>
-                </button>
+                  {isMenuActive && (
+                    <motion.span
+                      layoutId="sidebar-nav-pill"
+                      transition={IOS_SPRING}
+                      className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.span
+                    animate={{ scale: isMenuActive ? 1.08 : 1 }}
+                    transition={IOS_SPRING}
+                    className="relative z-10 flex items-center shrink-0"
+                  >
+                    <IconComp
+                      className={`w-4 h-4 ${isMenuActive ? 'text-white' : 'news-muted'}`}
+                    />
+                  </motion.span>
+                  <span className="relative z-10 truncate">{menu.label}</span>
+                </motion.button>
               );
             })}
           </div>
         </nav>
 
-        {/* Tombol Pusat Bantuan & Panduan */}
+        {/* Pusat Bantuan & Panduan */}
         {onOpenHelp && (
-          <div className="px-3 pb-2 pt-1 border-t border-[#331520]">
+          <div className="px-3 pb-2 pt-2 border-t news-hairline">
             <button
               type="button"
               onClick={onOpenHelp}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl lg:rounded-[10px] text-xs font-medium text-[#C8A6B1] hover:text-white hover:bg-[#2C101A] transition-colors"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
             >
               <HelpCircle className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Pusat Bantuan & Panduan</span>
+              <span className="truncate">Pusat Bantuan</span>
             </button>
           </div>
         )}
 
         {/* Bottom User Profile Bar & Settings Corner Button */}
-        <div className="p-3 border-t border-[#331520] shrink-0 flex items-center gap-1.5">
-          <div className="flex-1 min-w-0 flex items-center gap-2.5 px-2 py-1.5 rounded-xl lg:rounded-[10px]">
-            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#800020]/65 to-[#4C0519]/75 border border-rose-400/40 text-rose-100 font-bold text-[11px] flex items-center justify-center shrink-0">
+        <div className="p-3 border-t news-hairline shrink-0 flex items-center gap-1.5">
+          <div className="flex-1 min-w-0 flex items-center gap-2.5 px-2 py-1.5">
+            <div className="w-8 h-8 rounded-xl news-accent-bg font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
               {getInitials(adminName)}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-medium text-[#F8EEF1] truncate">{adminName}</div>
-              <div className="text-[10px] text-[#B894A1] truncate">{accountBadgeLabel}</div>
+              <div className="text-xs font-bold news-ink truncate">{adminName}</div>
+              <div className="text-[11px] news-muted truncate">{accountBadgeLabel}</div>
             </div>
           </div>
 
           {onLogout && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.9 }}
+              transition={IOS_SPRING}
               onClick={onLogout}
               title="Keluar dari akun"
               aria-label="Keluar dari akun"
-              className="p-2 rounded-xl lg:rounded-[10px] border border-[#3D1A26] bg-[#230C15] hover:bg-[#3A1523] text-[#C8A6B1] hover:text-white transition-colors shrink-0"
+              className="p-2 rounded-lg news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors shrink-0 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-            </button>
+            </motion.button>
           )}
 
           {isAdminUtama && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.9 }}
+              transition={IOS_SPRING}
               onClick={() => onNavigate('agenda', 'pengaturan')}
               title="Pengaturan"
               aria-label="Pengaturan"
-              className={`p-2 rounded-xl lg:rounded-[10px] border transition-colors shrink-0 ${
+              aria-current={isSettingsActive ? 'page' : undefined}
+              className={`p-2 rounded-lg transition-colors shrink-0 cursor-pointer ${
                 isSettingsActive
-                  ? 'bg-gradient-to-r from-[#800020] to-[#4C0519] border-[#B91C4A]/45 text-white'
-                  : 'border-[#3D1A26] bg-[#230C15] hover:bg-[#3A1523] text-[#C8A6B1] hover:text-white'
+                  ? 'news-nav-active news-nav-btn-active text-white'
+                  : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
               }`}
             >
               <Settings className="w-4 h-4" />
-            </button>
+            </motion.button>
           )}
         </div>
       </aside>

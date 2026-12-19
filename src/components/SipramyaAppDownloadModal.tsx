@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Mail,
   PlusSquare,
   Share,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
   VERCEL_PRODUCTION_URL,
 } from '../utils/publicRouteUtils';
 import { Modal } from './Modal';
+import { RamyaLogo } from './RamyaLogo';
 
 function resolveDownloadAppUrl(rawUrl?: string): string {
   const trimmed = (rawUrl || '').trim();
@@ -171,7 +173,7 @@ export const SIPRAMYA_PLATFORM_ITEMS: PlatformDownloadItem[] = [
 ];
 
 const modalInputClass =
-  'w-full px-3.5 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors';
+  'w-full px-3.5 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors';
 
 interface SipramyaAppDownloadModalProps {
   isOpen: boolean;
@@ -251,7 +253,7 @@ export const SipramyaAppDownloadModal: React.FC<SipramyaAppDownloadModalProps> =
                 onClick={() => setSelectedPlatform(item.id)}
                 className={`px-2 py-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-[#800020]/35 border-[#C81E4B] text-white'
+                    ? 'bg-[#800020]/35 border-[#800020] text-white'
                     : 'bg-[#16070C] border-[#3D1A26] text-[#DFC7CF] hover:border-[#6E223A] hover:text-white'
                 }`}
               >
@@ -264,7 +266,7 @@ export const SipramyaAppDownloadModal: React.FC<SipramyaAppDownloadModalProps> =
 
         <div className="flex items-center justify-between gap-3 rounded-xl border border-[#3D1A26] bg-[#16070C] p-3.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#800020]/35 border border-[#B91C4A]/40 flex items-center justify-center text-rose-200 shrink-0">
+            <div className="flex items-center justify-center text-rose-300 shrink-0">
               {activeGuideItem.icon}
             </div>
             <div className="min-w-0">
@@ -392,18 +394,32 @@ export const SipramyaAppDownloadModal: React.FC<SipramyaAppDownloadModalProps> =
   );
 };
 
+export type SettingsFooterTab = 'profil' | 'akses' | 'ekspor-impor' | 'reset-backup';
+
 interface SipramyaDownloadCardProps {
   pwaInstall?: PWAInstallState;
   appUrl?: string;
+  organizationName?: string;
+  contactEmail?: string;
+  publicFormUrl?: string;
+  onOpenPublicMemberForm?: () => void;
+  onNavigateSettingsTab?: (tab: SettingsFooterTab) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
 
 export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
   pwaInstall,
   appUrl,
+  organizationName,
+  contactEmail,
+  publicFormUrl,
+  onOpenPublicMemberForm,
+  onNavigateSettingsTab,
   onNotify,
 }) => {
   const [installGuidePlatform, setInstallGuidePlatform] = useState<InstallPlatform | null>(null);
+  const orgName = (organizationName || '').trim() || 'DKR Selaawi';
+  const currentYear = new Date().getFullYear();
 
   const resolvedDownloadUrl = resolveDownloadAppUrl(appUrl);
 
@@ -458,41 +474,158 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
 
   return (
     <>
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-white">Unduh Aplikasi SIPRAM</h2>
-          {pwaInstall?.isInstalled && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Terpasang</span>
-            </span>
-          )}
+      <footer className="mt-8 rounded-2xl border border-[#3D1A26] bg-[#1F0B12] overflow-hidden">
+        {/* Bagian Utama Footer */}
+        <div className="px-6 py-7 grid grid-cols-1 md:grid-cols-12 gap-8">
+          {/* Kolom 1: Identitas & Kontak */}
+          <div className="md:col-span-5 space-y-3">
+            <div className="flex items-center gap-3">
+              <RamyaLogo className="h-10 w-auto object-contain shrink-0" />
+              <div className="min-w-0">
+                <div className="text-base font-bold tracking-tight text-white leading-tight">
+                  SIPRAM
+                </div>
+                <div className="text-xs text-[#B894A1] truncate">{orgName}</div>
+              </div>
+            </div>
+            <p className="text-xs text-[#B894A1] leading-relaxed max-w-xs">
+              Sistem informasi keanggotaan, administrasi, dan kegiatan terpadu {orgName}.
+            </p>
+            {contactEmail && (
+              <a
+                href={`mailto:${contactEmail}`}
+                className="inline-flex items-center gap-2 text-xs text-[#DFC7CF] hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span className="truncate">{contactEmail}</span>
+              </a>
+            )}
+          </div>
+
+          {/* Kolom 2: Navigasi Cepat Pengaturan */}
+          <div className="md:col-span-3 space-y-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#E5CDD5]">
+              Pengaturan
+            </h3>
+            <ul className="space-y-2 text-xs">
+              {onNavigateSettingsTab && (
+                <>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSettingsTab('profil')}
+                      className="text-[#B894A1] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Profil &amp; QR Formulir
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSettingsTab('akses')}
+                      className="text-[#B894A1] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Akun &amp; Hak Akses
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSettingsTab('ekspor-impor')}
+                      className="text-[#B894A1] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Ekspor &amp; Impor Data
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSettingsTab('reset-backup')}
+                      className="text-[#B894A1] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Reset &amp; Backup
+                    </button>
+                  </li>
+                </>
+              )}
+            </ul>
+          </div>
+
+          {/* Kolom 3: Unduh Aplikasi Multi-Platform */}
+          <div className="md:col-span-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#E5CDD5]">
+                Unduh Aplikasi SIPRAM
+              </h3>
+              {pwaInstall?.isInstalled && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Terpasang</span>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-4 md:grid-cols-2 gap-2">
+              {SIPRAMYA_PLATFORM_ITEMS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={`Unduh / Pasang SIPRAM untuk ${item.name}`}
+                  aria-label={`Unduh aplikasi SIPRAM untuk ${item.name}`}
+                  onClick={() => {
+                    void handlePlatformDownloadClick(item.id);
+                  }}
+                  className="group bg-transparent border-0 px-2 py-2 rounded-xl transition-all hover:-translate-y-0.5 active:scale-95 flex flex-col md:flex-row items-center justify-center md:justify-start gap-1.5 md:gap-2.5 focus-visible:outline-2 focus-visible:outline-rose-500 cursor-pointer"
+                >
+                  <div className="flex items-center justify-center text-rose-200 group-hover:text-white transition-colors shrink-0 scale-90">
+                    {item.icon}
+                  </div>
+                  <span className="text-[11px] font-medium text-[#DFC7CF] group-hover:text-white leading-tight truncate">
+                    {item.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 py-1">
-          {SIPRAMYA_PLATFORM_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              title={`Unduh / Pasang SIPRAM untuk ${item.name}`}
-              aria-label={`Unduh aplikasi SIPRAM untuk ${item.name}`}
-              onClick={() => {
-                void handlePlatformDownloadClick(item.id);
-              }}
-              className="group bg-transparent px-3 py-2 transition-transform hover:-translate-y-0.5 active:scale-95 flex flex-col items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-rose-500 rounded-xl hover:bg-[#2A1019]/70 cursor-pointer"
+        {/* Bar Hak Cipta Bawah */}
+        <div className="border-t border-[#3D1A26] bg-[#16070C] px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#9C7683]">
+          <div>
+            &copy; {currentYear} {orgName}. Seluruh hak cipta dilindungi.
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a
+              href={resolvedDownloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors"
             >
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="flex items-center justify-center text-rose-200 group-hover:text-white transition-colors shrink-0">
-                  {item.icon}
-                </div>
-                <span className="text-sm font-semibold text-white leading-tight">
-                  {item.name}
-                </span>
-              </div>
-            </button>
-          ))}
+              Aplikasi Anggota
+            </a>
+            {onOpenPublicMemberForm ? (
+              <button
+                type="button"
+                onClick={onOpenPublicMemberForm}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Formulir Anggota
+              </button>
+            ) : (
+              publicFormUrl && (
+                <a
+                  href={publicFormUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  Formulir Anggota
+                </a>
+              )
+            )}
+          </div>
         </div>
-      </div>
+      </footer>
 
       <SipramyaAppDownloadModal
         isOpen={Boolean(installGuidePlatform)}

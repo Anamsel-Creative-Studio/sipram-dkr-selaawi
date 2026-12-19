@@ -50,7 +50,7 @@ interface LoginViewProps {
 type AuthMode = 'login' | 'forgot';
 
 const inputClass =
-  'w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors';
+  'w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors';
 
 export const LoginView: React.FC<LoginViewProps> = ({
   namaGugusDepan,
@@ -345,7 +345,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenPublicForm}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/50 border border-[#B91C4A]/40 hover:border-rose-400 text-xs font-semibold text-white transition-all shadow-sm"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/50 border border-[#800020]/40 hover:border-rose-400 text-xs font-semibold text-white transition-all shadow-sm"
                 >
                   <UserPlus className="w-4 h-4 text-rose-300" />
                   <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>

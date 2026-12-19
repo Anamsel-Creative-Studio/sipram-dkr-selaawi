@@ -133,7 +133,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                   : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white'
               }`}
             >
-              <Package className="w-4 h-4 shrink-0 text-sky-300" />
+              <Package className="w-4 h-4 shrink-0 text-amber-300" />
               <div className="truncate">
                 <div className="font-semibold">Kelola Inventaris</div>
                 <div className="text-[10px] opacity-80">Aset, Kondisi & Inspeksi</div>
@@ -151,7 +151,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                   : 'text-[#DFC7CF] hover:bg-[#2C101A] hover:text-white'
               }`}
             >
-              <CalendarDays className="w-4 h-4 shrink-0 text-violet-300" />
+              <CalendarDays className="w-4 h-4 shrink-0 text-rose-300" />
               <div className="truncate">
                 <div className="font-semibold">Agenda & Tiket QR</div>
                 <div className="text-[10px] opacity-80">Kegiatan & Presensi</div>
@@ -192,7 +192,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
               {/* 3 Pilar Utama */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-rose-900/30 border border-rose-500/30 flex items-center justify-center text-rose-300">
+                  <div className="flex items-center justify-start text-rose-300">
                     <Award className="w-4 h-4" />
                   </div>
                   <h4 className="font-semibold text-white text-xs">1. Kepengurusan</h4>
@@ -202,7 +202,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                 </div>
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-900/30 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+                  <div className="flex items-center justify-start text-emerald-300">
                     <Users className="w-4 h-4" />
                   </div>
                   <h4 className="font-semibold text-white text-xs">2. Keanggotaan</h4>
@@ -212,7 +212,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                 </div>
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-sky-900/30 border border-sky-500/30 flex items-center justify-center text-sky-300">
+                  <div className="flex items-center justify-start text-amber-300">
                     <Package className="w-4 h-4" />
                   </div>
                   <h4 className="font-semibold text-white text-xs">3. Inventaris</h4>
@@ -421,7 +421,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
           {activeTab === 'inventaris' && (
             <div className="space-y-6">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-950/40 border border-sky-500/30 text-sky-200 text-xs font-semibold mb-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/40 border border-amber-500/30 text-amber-200 text-xs font-semibold mb-2">
                   <Package className="w-3.5 h-3.5" />
                   <span>Modul Inventaris & Sarpras</span>
                 </div>
@@ -437,7 +437,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-sky-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-amber-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       1
                     </span>
                     <h4 className="font-semibold text-white text-sm">Menambahkan Barang Baru</h4>
@@ -452,7 +452,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-sky-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-amber-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       2
                     </span>
                     <h4 className="font-semibold text-white text-sm">Inspeksi & Tinjau Aset Berkala</h4>
@@ -466,7 +466,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-sky-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-amber-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       3
                     </span>
                     <h4 className="font-semibold text-white text-sm">Mengatur Kategori Inventaris</h4>
@@ -482,7 +482,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAction('inventaris', 'kelola-inventaris')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-800 to-sky-950 text-white text-xs font-semibold hover:from-sky-700 hover:to-sky-900 transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-800 to-amber-950 text-white text-xs font-semibold hover:from-amber-700 hover:to-amber-900 transition-all"
                 >
                   <span>Buka Kelola Inventaris</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -503,7 +503,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
           {activeTab === 'agenda' && (
             <div className="space-y-6">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-950/40 border border-violet-500/30 text-violet-200 text-xs font-semibold mb-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-950/40 border border-rose-500/30 text-rose-200 text-xs font-semibold mb-2">
                   <CalendarDays className="w-3.5 h-3.5" />
                   <span>Modul Agenda & Presensi QR</span>
                 </div>
@@ -519,7 +519,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-violet-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-rose-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       1
                     </span>
                     <h4 className="font-semibold text-white text-sm">Membuat Agenda Baru</h4>
@@ -533,7 +533,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-violet-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-rose-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       2
                     </span>
                     <h4 className="font-semibold text-white text-sm">Mendaftarkan Peserta & Mendapatkan Tiket QR</h4>
@@ -547,7 +547,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-[#18080D] border border-[#3D1A26] space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-violet-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full bg-rose-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       3
                     </span>
                     <h4 className="font-semibold text-white text-sm">Presensi / Cek-In Loket QR</h4>
@@ -563,7 +563,7 @@ export const PusatBantuanModal: React.FC<PusatBantuanModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAction('agenda', 'daftar-acara')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-800 to-violet-950 text-white text-xs font-semibold hover:from-violet-700 hover:to-violet-900 transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-800 to-rose-950 text-white text-xs font-semibold hover:from-rose-700 hover:to-rose-900 transition-all"
                 >
                   <span>Buka Daftar Acara</span>
                   <ArrowRight className="w-3.5 h-3.5" />

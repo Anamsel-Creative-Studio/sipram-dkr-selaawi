@@ -236,7 +236,7 @@ export const KtaInfoPopupModal: React.FC<KtaInfoPopupModalProps> = ({
       {!profile ? (
         <div className="p-6 sm:p-8 space-y-5">
           <div className="rounded-xl border border-rose-800/60 bg-[#14050A] p-5 flex items-start gap-4">
-            <div className="w-11 h-11 rounded-xl bg-rose-950/60 border border-rose-500/40 flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-center shrink-0">
               <AlertCircle className="w-5 h-5 text-rose-400" />
             </div>
             <div className="space-y-1.5 min-w-0">
@@ -562,7 +562,7 @@ export const KtaInfoPopupModal: React.FC<KtaInfoPopupModalProps> = ({
                 </h4>
                 <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#14050A] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-[#2A1019] border border-[#4E2231] flex items-center justify-center text-rose-300 shrink-0">
+                    <div className="flex items-center justify-center text-rose-300 shrink-0">
                       <Award className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 space-y-1">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { User as FirebaseUser, signInWithPopup, signOut } from 'firebase/auth';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
@@ -133,7 +134,7 @@ interface MemberAppViewProps {
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors';
+  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors';
 
 const KATEGORI_FILTERS: Array<'Semua' | BeritaKategori> = [
   'Semua',
@@ -1126,7 +1127,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
 
         <div className="relative z-10 max-w-md w-full mx-auto bg-[#1F0B12] border border-[#3D1A26] rounded-2xl p-6 sm:p-8 text-center space-y-4">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#2E0A12] border border-rose-500/30 flex items-center justify-center">
+          <div className="mx-auto flex items-center justify-center">
             <AlertCircle className="w-6 h-6 text-rose-300" />
           </div>
           <div className="space-y-1.5">
@@ -1283,7 +1284,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       onChange={(e) => setCredIdentifier(e.target.value)}
                       placeholder="Contoh: ahmad.fauzi21 atau email"
                       autoComplete="username"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                     />
                   </div>
                 </div>
@@ -1300,7 +1301,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       onChange={(e) => setCredPassword(e.target.value)}
                       placeholder="Masukkan password default dari email"
                       autoComplete="current-password"
-                      className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                      className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
                     />
                     <button
                       type="button"
@@ -1781,7 +1782,56 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       {/* Main Content matching KelolaAplikasiView (.news-editorial + mobile zoom-out) */}
       <main className="relative z-10 flex-1 w-full overflow-y-auto overscroll-y-contain">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 lg:pb-10">
+        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 lg:pb-10 space-y-5">
+          {/* Desktop: Submenu Horizontal di Atas Tampilan Aplikasi Anggota (Ikon + Nama) */}
+          <div className="hidden lg:block no-print">
+            <nav
+              role="tablist"
+              aria-orientation="horizontal"
+              aria-label="Menu Anggota"
+              className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
+            >
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <motion.button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-current={active ? 'page' : undefined}
+                    whileTap={{ scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active
+                        ? 'news-nav-btn-active text-white'
+                        : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="member-top-pill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                        className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <motion.span
+                      animate={{ scale: active ? 1.08 : 1 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                      className="relative z-10 flex items-center shrink-0"
+                    >
+                      <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
+                    </motion.span>
+                    <span className="relative z-10">{item.railLabel}</span>
+                  </motion.button>
+                );
+              })}
+            </nav>
+          </div>
+
           <div className="kelola-mobile-zoom grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
             {/* PRIMARY EDITORIAL COLUMN */}
             <div className="lg:col-span-8 min-w-0 space-y-5">
@@ -3950,56 +4000,31 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   </div>
                 </div>
 
-                <nav aria-label="Menu Anggota" className="space-y-1">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTab(item.id)}
-                        aria-current={active ? 'page' : undefined}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors ${
-                          active
-                            ? 'news-nav-active'
-                            : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10 border border-transparent'
-                        }`}
-                      >
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'news-muted'}`}
-                        />
-                        <span className="truncate">{item.railLabel}</span>
-                      </button>
-                    );
-                  })}
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyMemberAppUrl}
+                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
+                  >
+                    {copiedUrl ? (
+                      <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                    ) : (
+                      <Copy className="w-4 h-4 news-muted shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {copiedUrl ? 'Tautan Tersalin' : 'Salin Tautan Aplikasi'}
+                    </span>
+                  </button>
 
-                  <div className="pt-2 mt-2 border-t news-hairline space-y-1">
-                    <button
-                      type="button"
-                      onClick={handleCopyMemberAppUrl}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors"
-                    >
-                      {copiedUrl ? (
-                        <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                      ) : (
-                        <Copy className="w-4 h-4 news-muted shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {copiedUrl ? 'Tautan Tersalin' : 'Salin Tautan Aplikasi'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsDownloadModalOpen(true)}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors"
-                    >
-                      <Download className="w-4 h-4 news-accent shrink-0" />
-                      <span className="truncate">Unduh Aplikasi SIPRAM</span>
-                    </button>
-                  </div>
-                </nav>
+                  <button
+                    type="button"
+                    onClick={() => setIsDownloadModalOpen(true)}
+                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 news-accent shrink-0" />
+                    <span className="truncate">Unduh Aplikasi SIPRAM</span>
+                  </button>
+                </div>
 
                 {/* Collapsible Akun Terbaru in Preview Mode (Identical to KelolaAplikasiView) */}
                 {isGuestPreview && (
@@ -4160,29 +4185,46 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.86 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
                 onClick={() => setActiveTab(item.id)}
                 aria-label={item.label}
+                title={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative min-h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-150 ${
+                className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                   isActive
-                    ? 'news-dock-item-active font-extrabold'
-                    : 'news-ink-secondary hover:news-ink font-semibold'
+                    ? 'news-nav-btn-active text-white'
+                    : 'news-ink-secondary hover:news-ink'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" />
-                <span className="text-[10px] leading-none tracking-tight">
-                  {item.shortLabel}
-                </span>
+                {isActive && (
+                  <motion.span
+                    layoutId="member-dock-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
+                    aria-hidden="true"
+                  />
+                )}
+                <motion.span
+                  animate={{
+                    scale: isActive ? 1.15 : 1,
+                    y: isActive ? -0.5 : 0,
+                  }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                  className="relative z-10 flex items-center justify-center"
+                >
+                  <Icon className="w-[18px] h-[18px]" />
+                </motion.span>
                 {item.id === 'notifikasi' && totalUnreadNotifCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-rose-500"
+                    className="absolute top-2 right-3.5 z-10 w-2 h-2 rounded-full bg-rose-500"
                   />
                 )}
-              </button>
+              </motion.button>
             );
           })}
         </nav>

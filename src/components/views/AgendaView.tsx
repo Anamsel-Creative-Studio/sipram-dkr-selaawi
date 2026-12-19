@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowLeftRight,
   Calendar,
@@ -121,7 +122,7 @@ interface AgendaViewProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]';
+  'w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]';
 
 const MONTHS_ID = [
   'Januari',
@@ -844,14 +845,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama peserta, NTA, atau organisasi..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
               />
             </div>
 
             <select
               value={kegiatanFilter}
               onChange={(e) => setKegiatanFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+              className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
               aria-label="Filter pilihan kegiatan"
             >
               <option value="Semua">Semua Pilihan Kegiatan</option>
@@ -1283,35 +1284,109 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     ];
 
     return (
-      <div className="max-w-4xl space-y-6">
-        {/* Submenu Internal Pengaturan (Tidak Ditampilkan di Sidebar) */}
-        <div
-          role="tablist"
-          aria-label="Submenu Pengaturan"
-          className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[#3D1A26] bg-[#1F0B12] p-1.5"
-        >
-          {settingsTabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = settingsTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setSettingsTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  isActive
-                    ? 'bg-gradient-to-r from-[#800020] to-[#4C0519] text-white shadow-sm'
-                    : 'text-[#DFC7CF] hover:text-white hover:bg-[#2A1019]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+      <div className="flex flex-col gap-5 pb-24 lg:pb-0">
+        {/* Desktop: Submenu Horizontal di Atas Tampilan Pengaturan (Ikon + Nama) */}
+        <div className="hidden lg:block no-print">
+          <nav
+            role="tablist"
+            aria-orientation="horizontal"
+            aria-label="Submenu Pengaturan"
+            className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
+          >
+            {settingsTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = settingsTab === tab.id;
+              return (
+                <motion.button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-current={active ? 'page' : undefined}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                  onClick={() => setSettingsTab(tab.id)}
+                  className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'news-nav-btn-active text-white'
+                      : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="pengaturan-top-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                      className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.span
+                    animate={{ scale: active ? 1.08 : 1 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    className="relative z-10 flex items-center shrink-0"
+                  >
+                    <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
+                  </motion.span>
+                  <span className="relative z-10">{tab.label}</span>
+                </motion.button>
+              );
+            })}
+          </nav>
         </div>
+
+        {/* Mobile & Tablet Floating Liquid Glass Dock (Ikon Saja + Animasi iOS 27) */}
+        <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-center pointer-events-none no-print">
+          <nav
+            role="tablist"
+            aria-label="Submenu Pengaturan"
+            className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-4 items-center flex-1 max-w-[440px]"
+          >
+            {settingsTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = settingsTab === tab.id;
+              return (
+                <motion.button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  whileTap={{ scale: 0.86 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                  onClick={() => setSettingsTab(tab.id)}
+                  className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                    isActive
+                      ? 'news-nav-btn-active text-white'
+                      : 'news-ink-secondary hover:news-ink'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="pengaturan-dock-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                      className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.span
+                    animate={{
+                      scale: isActive ? 1.15 : 1,
+                      y: isActive ? -0.5 : 0,
+                    }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                    className="relative z-10 flex items-center justify-center"
+                  >
+                    <Icon className="w-[18px] h-[18px]" />
+                  </motion.span>
+                </motion.button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex-1 min-w-0 max-w-4xl space-y-6">
 
         {/* TAB 2: AKSES — Ringkasan Peran & Hak Akses Akun Aktif */}
         {settingsTab === 'akses' && authUser && (
@@ -1455,7 +1530,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-[#800020]/30 border border-[#B91C4A]/40 flex items-center justify-center text-rose-300 shrink-0">
+                <div className="flex items-center justify-center text-rose-300 shrink-0">
                   <Users className="w-4 h-4" />
                 </div>
                 <div>
@@ -1536,7 +1611,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 isTargetAdmin
                                   ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
                                   : u.accountType === 'pengelola_keuangan'
-                                    ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                                    ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
                                     : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
                               }`}
                             >
@@ -2224,10 +2299,6 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         {settingsTab === 'profil' && (() => {
           const isFormulirAktif = settings.formulirAnggotaAktif !== false;
           const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-          const usingDevPreviewFallback =
-            !normalizeBaseOrigin(settings.publicFormBaseUrl) &&
-            Boolean(currentOrigin) &&
-            isDevOrPreviewOrigin(currentOrigin);
           const publicMemberFormUrl = buildPublicMemberFormUrl(settings.publicFormBaseUrl);
 
           const handleSavePublicFormDomain = () => {
@@ -2253,44 +2324,42 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           };
 
           return (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#800020]/30 border border-[#B91C4A]/35 flex items-center justify-center text-rose-300 shrink-0 mt-0.5">
-                    <Link2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="font-semibold text-white">
-                      Link Publik Formulir Anggota — Menjadi Anggota DKR Selaawi
-                    </h2>
-                    <p className="text-xs text-[#B894A1] mt-0.5">
-                      Bagikan tautan atau kode QR berikut agar calon anggota dapat langsung membuka
-                      dan mengisi formulir pendaftaran tanpa perlu login.
-                    </p>
-                  </div>
-                </div>
+            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 sm:p-6">
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-6">
+                <div className="flex-1 min-w-0 space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center justify-center text-rose-300 shrink-0">
+                        <Link2 className="w-4 h-4" />
+                      </div>
+                      <h2 className="font-semibold text-white truncate">
+                        Formulir Anggota
+                      </h2>
+                    </div>
 
-                <label className="inline-flex items-center gap-2.5 cursor-pointer shrink-0 self-start sm:self-center">
-                  <span className="text-xs font-medium text-[#E5CDD5]">
-                    {isFormulirAktif ? 'Formulir Aktif' : 'Formulir Ditutup'}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={isFormulirAktif}
-                    onChange={(e) =>
-                      onUpdatePengaturan({ formulirAnggotaAktif: e.target.checked })
-                    }
-                    className="w-4 h-4 accent-[#800020]"
-                  />
-                </label>
-              </div>
+                    <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                      <span
+                        className={`text-xs font-medium ${
+                          isFormulirAktif ? 'text-emerald-400' : 'text-[#B894A1]'
+                        }`}
+                      >
+                        {isFormulirAktif ? 'Aktif' : 'Ditutup'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={isFormulirAktif}
+                        onChange={(e) =>
+                          onUpdatePengaturan({ formulirAnggotaAktif: e.target.checked })
+                        }
+                        className="w-4 h-4 accent-[#800020]"
+                      />
+                    </label>
+                  </div>
 
-              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-5 pt-1">
-                <div className="flex-1 space-y-3">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-xs font-medium text-[#E5CDD5]">
-                        URL Publik Formulir (Tertanam di QR)
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-[#B894A1]">
+                        Tautan Publik
                       </label>
                       <button
                         type="button"
@@ -2305,11 +2374,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           }
                           setIsEditingPublicFormDomain((prev) => !prev);
                         }}
-                        className="text-[11px] font-medium text-rose-300 hover:text-rose-200 transition-colors"
+                        className="text-[11px] font-medium text-rose-300 hover:text-rose-200 transition-colors cursor-pointer"
                       >
-                        {isEditingPublicFormDomain ? 'Batal' : 'Ubah Domain QR'}
+                        {isEditingPublicFormDomain ? 'Batal' : 'Ubah Domain'}
                       </button>
                     </div>
+
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
@@ -2317,7 +2387,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         value={publicMemberFormUrl}
                         onFocus={(e) => e.currentTarget.select()}
                         aria-label="Link publik formulir Menjadi Anggota DKR Selaawi"
-                        className={`${inputClass} font-mono text-xs flex-1`}
+                        className={`${inputClass} font-mono text-xs flex-1 min-w-0`}
                       />
                       <button
                         type="button"
@@ -2325,89 +2395,68 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           const ok = await copyJSONToClipboard(publicMemberFormUrl);
                           if (ok) {
                             setCopiedPublicFormUrl(true);
-                            onNotify(
-                              'Link publik formulir "Menjadi Anggota DKR Selaawi" berhasil disalin.',
-                              'success'
-                            );
+                            onNotify('Link formulir berhasil disalin.', 'success');
                             window.setTimeout(() => setCopiedPublicFormUrl(false), 2000);
                           } else {
                             onNotify('Gagal menyalin link ke clipboard.', 'error');
                           }
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2A1019] border border-[#4E2231] hover:bg-[#361320] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#2A1019] border border-[#4E2231] hover:bg-[#361320] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {copiedPublicFormUrl ? (
                           <Check className="w-3.5 h-3.5 text-emerald-400" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
-                        <span>{copiedPublicFormUrl ? 'Link Disalin' : 'Salin Link'}</span>
+                        <span>{copiedPublicFormUrl ? 'Disalin' : 'Salin'}</span>
                       </button>
                     </div>
 
                     {isEditingPublicFormDomain && (
-                      <div className="mt-2.5 p-3 rounded-lg border border-[#4E2231] bg-[#16070C] space-y-2">
-                        <label className="block text-[11px] font-medium text-[#E5CDD5]">
-                          Domain Publik Aplikasi (contoh: https://nama-app.vercel.app)
-                        </label>
+                      <div className="mt-2 p-3 rounded-lg border border-[#3D1A26] bg-[#16070C] space-y-2">
                         <div className="flex flex-col sm:flex-row gap-2">
                           <input
                             type="url"
                             value={publicFormDomainDraft}
                             onChange={(e) => setPublicFormDomainDraft(e.target.value)}
-                            placeholder="https://siap-garut-psi.vercel.app"
-                            className={`${inputClass} font-mono text-xs flex-1`}
+                            placeholder="https://nama-app.vercel.app"
+                            aria-label="Domain publik aplikasi"
+                            className={`${inputClass} font-mono text-xs flex-1 min-w-0`}
                           />
                           <button
                             type="button"
                             onClick={handleSavePublicFormDomain}
-                            className="px-3.5 py-2 rounded-lg bg-[#800020] hover:bg-[#9B1234] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
+                            className="px-4 py-2 rounded-lg bg-[#800020] hover:bg-[#9B1234] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                           >
-                            Simpan Domain
+                            Simpan
                           </button>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#9C7683]">
-                          <span>
-                            Parameter <code className="text-rose-200">/?formulir=dkr-selaawi</code>{' '}
-                            ditambahkan otomatis.
-                          </span>
-                          {settings.publicFormBaseUrl && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onUpdatePengaturan({ publicFormBaseUrl: '' });
-                                setIsEditingPublicFormDomain(false);
-                                onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
-                              }}
-                              className="text-rose-300 hover:underline"
-                            >
-                              Reset otomatis
-                            </button>
-                          )}
-                        </div>
+                        {settings.publicFormBaseUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdatePengaturan({ publicFormBaseUrl: '' });
+                              setIsEditingPublicFormDomain(false);
+                              onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
+                            }}
+                            className="text-[11px] font-medium text-rose-300 hover:underline cursor-pointer"
+                          >
+                            Reset otomatis
+                          </button>
+                        )}
                       </div>
-                    )}
-
-                    {usingDevPreviewFallback && (
-                      <p className="mt-1.5 text-[11px] text-amber-300/90">
-                        Anda sedang membuka mode pratinjau/lokal. QR otomatis diarahkan ke URL
-                        publik <span className="font-mono">{VERCEL_PRODUCTION_URL}</span> agar
-                        bisa langsung dipindai ponsel tanpa login. Klik{' '}
-                        <span className="font-semibold">Ubah Domain QR</span> jika alamat Vercel
-                        Anda berbeda.
-                      </p>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     {onOpenPublicMemberForm && (
                       <button
                         type="button"
                         onClick={onOpenPublicMemberForm}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>Pratinjau Formulir</span>
+                        <span>Pratinjau</span>
                       </button>
                     )}
 
@@ -2415,41 +2464,29 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       href={publicMemberFormUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] whitespace-nowrap shrink-0 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] whitespace-nowrap shrink-0 transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Buka di Tab Baru</span>
+                      <span>Buka</span>
                     </a>
                   </div>
-
-                  <p className="text-[11px] text-[#9C7683]">
-                    Setiap pengiriman formulir akan langsung masuk ke daftar{' '}
-                    <span className="text-[#FAF2F5] font-medium">Kelola Anggota</span>, membuat
-                    username &amp; kata sandi masuk otomatis, serta mengirimkan email ucapan selamat
-                    beserta tautan{' '}
-                    <span className="text-[#FAF2F5] font-medium">Unduh Aplikasi SIPRAM</span> ke
-                    email pendaftar.
-                  </p>
                 </div>
 
-                <div className="shrink-0 flex flex-col items-center justify-center rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 gap-2.5">
-                  <div ref={publicFormQrRef} className="rounded-xl bg-white p-1.5 shadow-sm">
+                <div className="shrink-0 flex flex-col items-center justify-center rounded-xl border border-[#3D1A26] bg-[#16070C] p-3.5 gap-2.5 self-center md:self-auto">
+                  <div ref={publicFormQrRef} className="rounded-lg bg-white p-1.5 shadow-sm">
                     <QRCodeSVG
                       value={publicMemberFormUrl}
-                      size={140}
+                      size={120}
                       level="M"
-                      marginSize={4}
+                      marginSize={3}
                       bgColor="#FFFFFF"
                       fgColor="#000000"
                     />
                   </div>
-                  <span className="text-[11px] text-[#B894A1] text-center max-w-[160px] leading-snug">
-                    Scan QR Formulir DKR Selaawi (tanpa login)
-                  </span>
                   <button
                     type="button"
                     onClick={() => handleDownloadPublicFormQr(publicMemberFormUrl)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-[11px] font-semibold text-[#FAF2F5] whitespace-nowrap transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-[11px] font-semibold text-[#FAF2F5] whitespace-nowrap transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Unduh QR</span>
@@ -2460,21 +2497,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           );
         })()}
 
-        {/* TAB 1: PROFIL — Unduh Aplikasi Multi-Platform (Windows, macOS, Android, iOS) */}
-        {settingsTab === 'profil' && (
-          <SipramyaDownloadCard
-            pwaInstall={pwaInstall}
-            appUrl={typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota'}
-            onNotify={onNotify}
-          />
-        )}
-
         {/* TAB 2: AKSES — Akun Login & Keamanan */}
         {settingsTab === 'akses' && authUser && onUpdateAuthAccount && (
           <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#800020]/30 border border-[#B91C4A]/35 flex items-center justify-center text-rose-300">
+                <div className="flex items-center justify-center text-rose-300 shrink-0">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
@@ -2626,23 +2654,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         {settingsTab === 'ekspor-impor' && (
           <>
             <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
-              <div>
-                <h2 className="font-semibold text-white">Ekspor &amp; Impor Data (JSON)</h2>
-                <p className="text-xs text-[#B894A1] mt-0.5">
-                  Ekspor seluruh database SIPRAM ke format JSON atau impor kembali file data JSON
-                  untuk disinkronkan ke Cloud Firestore.
-                </p>
-              </div>
+              <h2 className="font-semibold text-white">Ekspor &amp; Impor Data</h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 space-y-3 flex flex-col justify-between">
-                  <div className="space-y-1">
-                    <div className="text-sm font-semibold text-white">Ekspor Data Lengkap</div>
-                    <p className="text-xs text-[#B894A1]">
-                      Unduh atau salin seluruh data pengurus, anggota, organisasi, inventaris,
-                      agenda, administrasi, dan keuangan dalam format JSON.
-                    </p>
-                  </div>
+                  <div className="text-sm font-semibold text-white">Ekspor JSON</div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
@@ -2675,13 +2691,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 </div>
 
                 <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 space-y-3 flex flex-col justify-between">
-                  <div className="space-y-1">
-                    <div className="text-sm font-semibold text-white">Impor Data JSON</div>
-                    <p className="text-xs text-[#B894A1]">
-                      Unggah file JSON hasil ekspor atau backup SIPRAM untuk memperbarui seluruh
-                      koleksi Cloud Firestore secara langsung.
-                    </p>
-                  </div>
+                  <div className="text-sm font-semibold text-white">Impor JSON</div>
                   <div className="pt-1">
                     <input
                       ref={fileInputRef}
@@ -2718,18 +2728,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <div className="flex items-center justify-center text-emerald-400 shrink-0">
                     <Cloud className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="font-semibold text-white">
-                      Firebase Cloud Firestore (<span className="font-mono">sipram</span>)
-                    </h2>
-                    <p className="text-xs text-[#B894A1] mt-0.5">
-                      {firestoreError
-                        ? `Gangguan sinkronisasi: ${firestoreError}`
-                        : 'Sinkronisasi real-time aktif. Data tidak ditimpa template saat aplikasi dimuat.'}
-                    </p>
+                    <h2 className="font-semibold text-white">Sinkronisasi Data</h2>
+                    {firestoreError && (
+                      <p className="text-xs text-rose-400 mt-0.5">{firestoreError}</p>
+                    )}
                   </div>
                 </div>
 
@@ -2779,11 +2785,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           <>
             <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="font-semibold text-white">Backup Database Lengkap (JSON)</h2>
-                <p className="text-xs text-[#B894A1]">
-                  Simpan arsip cadangan seluruh data SIPRAM ke perangkat Anda sebelum melakukan
-                  perubahan besar atau reset database.
-                </p>
+                <h2 className="font-semibold text-white">Backup Database</h2>
                 {data.lastSyncedAt && (
                   <p className="text-[11px] text-[#9C7683] tabular-nums">
                     Sinkronisasi terakhir:{' '}
@@ -2809,11 +2811,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             {isAdminUtama && (
               <div className="bg-[#1F0B12] rounded-xl border border-rose-900/60 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <h2 className="font-semibold text-white">Reset ke Data Template Awal</h2>
-                  <p className="text-xs text-[#B894A1]">
-                    Mengembalikan seluruh koleksi Cloud Firestore ke data template awal SIPRAM.
-                    Disarankan mengunduh backup JSON terlebih dahulu sebelum reset.
-                  </p>
+                  <h2 className="font-semibold text-white">Reset Template Awal</h2>
                 </div>
 
                 <div className="shrink-0 self-start sm:self-center">
@@ -2852,6 +2850,24 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             )}
           </>
         )}
+
+        {/* Footer Khusus Menu Pengaturan */}
+        <SipramyaDownloadCard
+          pwaInstall={pwaInstall}
+          appUrl={typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota'}
+          organizationName={settings.namaGugusDepan}
+          contactEmail={settings.emailAdmin ?? authAccountEmail}
+          publicFormUrl={buildPublicMemberFormUrl(settings.publicFormBaseUrl)}
+          onOpenPublicMemberForm={onOpenPublicMemberForm}
+          onNavigateSettingsTab={(tab) => {
+            setSettingsTab(tab);
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          onNotify={onNotify}
+        />
+        </div>
       </div>
     );
   }
@@ -2964,7 +2980,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 <div className="w-full h-2 bg-[#331520] rounded-sm overflow-hidden">
                   <div
                     style={{ width: `${pct}%` }}
-                    className="h-full bg-gradient-to-r from-[#C81E4B] to-[#6B0F2B]"
+                    className="h-full bg-gradient-to-r from-[#800020] to-[#6B0F2B]"
                   />
                 </div>
               </div>
@@ -3142,7 +3158,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 value={recipientSearch}
                 onChange={(e) => setRecipientSearch(e.target.value)}
                 placeholder="Cari nama anggota / pembina, nomor WhatsApp, atau email..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#9C7683] text-xs focus:outline-none focus:border-[#C81E4B]"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#9C7683] text-xs focus:outline-none focus:border-[#800020]"
               />
             </div>
 
@@ -3238,7 +3254,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           </td>
                           <td
                             className={`py-2.5 px-2 max-w-[175px] truncate ${
-                              validEmail ? 'text-sky-300' : 'text-[#7A5662]'
+                              validEmail ? 'text-rose-300' : 'text-[#7A5662]'
                             }`}
                             title={validEmail || undefined}
                           >
@@ -3265,12 +3281,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 </span>
                               )}
                               {emailDeliv?.status === 'sent' && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">
                                   Email ✓
                                 </span>
                               )}
                               {emailDeliv?.status === 'opened' && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">
                                   Email Dibuka ✓
                                 </span>
                               )}
@@ -3570,7 +3586,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     WA: {validRecipients.length} siap
                     {missingWaCount > 0 ? ` (${missingWaCount} kosong)` : ''}
                     <span className="text-[#5E3A47] mx-2">|</span>
-                    <span className="text-sky-300">
+                    <span className="text-rose-300">
                       Email: {validEmailRecipients.length} siap
                       {missingEmailCount > 0 ? ` (${missingEmailCount} kosong)` : ''}
                     </span>
@@ -3675,7 +3691,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         type="button"
                         disabled={isSendingEmail}
                         onClick={handleSendAllViaEmail}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-700 hover:bg-sky-600 disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#800020] hover:bg-[#9B1234] disabled:opacity-60 text-white text-xs font-semibold transition-colors"
                       >
                         <Mail className="w-4 h-4 shrink-0" />
                         <span>
@@ -3706,7 +3722,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             'success'
                           );
                         }}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#800020] hover:bg-[#9B1234] text-white text-xs font-semibold transition-colors"
                       >
                         <Mail className="w-4 h-4 shrink-0" />
                         <span>

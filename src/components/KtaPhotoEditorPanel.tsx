@@ -101,7 +101,7 @@ export const KtaPhotoEditorPanel: React.FC<KtaPhotoEditorPanelProps> = ({
             step={1}
             value={value.x}
             onChange={(e) => onChange({ ...value, x: Number(e.target.value) })}
-            className="flex-1 accent-[#C81E4B] cursor-pointer"
+            className="flex-1 accent-[#800020] cursor-pointer"
           />
           <span className="w-10 text-right font-mono text-[#FAF2F5] tabular-nums">
             {value.x > 0 ? `+${value.x}` : value.x}
@@ -117,7 +117,7 @@ export const KtaPhotoEditorPanel: React.FC<KtaPhotoEditorPanelProps> = ({
             step={1}
             value={value.y}
             onChange={(e) => onChange({ ...value, y: Number(e.target.value) })}
-            className="flex-1 accent-[#C81E4B] cursor-pointer"
+            className="flex-1 accent-[#800020] cursor-pointer"
           />
           <span className="w-10 text-right font-mono text-[#FAF2F5] tabular-nums">
             {value.y > 0 ? `+${value.y}` : value.y}
@@ -133,7 +133,7 @@ export const KtaPhotoEditorPanel: React.FC<KtaPhotoEditorPanelProps> = ({
             step={0.02}
             value={value.scale}
             onChange={(e) => onChange({ ...value, scale: Number(e.target.value) })}
-            className="flex-1 accent-[#C81E4B] cursor-pointer"
+            className="flex-1 accent-[#800020] cursor-pointer"
           />
           <span className="w-10 text-right font-mono text-[#FAF2F5] tabular-nums">
             {Math.round(value.scale * 100)}%

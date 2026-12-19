@@ -60,7 +60,7 @@ interface PublicAnggotaFormViewProps {
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
 const sectionCardClass = 'rounded-2xl border border-[#3D1A26] bg-[#16070C] overflow-hidden';
 
@@ -512,7 +512,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                       : idx % 3 === 1
                         ? 'bg-rose-400'
                         : isLight
-                          ? 'bg-teal-500'
+                          ? 'bg-emerald-500'
                           : 'bg-white';
                   return (
                     <motion.span
@@ -545,7 +545,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                     initial={{ scale: 0, rotate: -18 }}
                     animate={{ scale: 1, rotate: 0 }}
                     transition={{ type: 'spring', stiffness: 360, damping: 20, delay: 0.08 }}
-                    className="relative w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/40 overflow-hidden"
+                    className="relative w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 via-emerald-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/40 overflow-hidden"
                   >
                     <motion.div
                       aria-hidden="true"
@@ -700,7 +700,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                   onClick={() =>
                     onOpenMemberAppLogin(creds?.username || submittedMember.email || '')
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30 cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30 cursor-pointer"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Masuk Aplikasi Anggota</span>
@@ -708,7 +708,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
               ) : (
                 <a
                   href={creds?.loginUrl || '/?app=anggota'}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Masuk Aplikasi Anggota</span>
@@ -797,7 +797,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
 
           <div className="space-y-3.5 pt-2">
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#1F0B12] border border-[#3D1A26] flex items-center justify-center text-[#DFC7CF] shrink-0">
+              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
                 <Camera className="w-4 h-4 text-rose-400" />
               </div>
               <div>
@@ -810,7 +810,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#1F0B12] border border-[#3D1A26] flex items-center justify-center text-[#DFC7CF] shrink-0">
+              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
                 <Mail className="w-4 h-4 text-rose-400" />
               </div>
               <div>
@@ -823,7 +823,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#1F0B12] border border-[#3D1A26] flex items-center justify-center text-[#DFC7CF] shrink-0">
+              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
                 <ShieldCheck className="w-4 h-4 text-rose-400" />
               </div>
               <div>
@@ -845,7 +845,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
         <section className="lg:col-span-7">
           {!isFormActive ? (
             <div className="bg-[#1F0B12] rounded-3xl border border-[#3D1A26] p-8 sm:p-10 text-center space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center mx-auto">
+              <div className="flex items-center justify-center text-amber-400 mx-auto">
                 <Lock className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
@@ -1251,7 +1251,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
 
                       {isProcessingPhoto ? (
                         <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
-                          <div className="w-11 h-11 rounded-full bg-[#361320] border border-[#7A233E] flex items-center justify-center text-rose-200">
+                          <div className="flex items-center justify-center text-rose-300">
                             <Loader2 className="w-5 h-5 animate-spin" />
                           </div>
                           <div className="text-xs font-semibold text-white">
@@ -1324,7 +1324,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                               : 'border-[#8E2A48] bg-[#2D101B]/45 hover:bg-[#361320]/65'
                           }`}
                         >
-                          <div className="w-11 h-11 rounded-full bg-[#4A1829] border border-[#7A233E] flex items-center justify-center text-rose-200 mb-3">
+                          <div className="flex items-center justify-center text-rose-300 mb-2">
                             <Upload className="w-5 h-5" />
                           </div>
                           <div className="text-sm font-medium text-white">

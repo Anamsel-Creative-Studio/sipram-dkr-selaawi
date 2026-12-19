@@ -48,7 +48,7 @@ interface KeanggotaanViewProps {
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#C81E4B] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
 const sectionCardClass = 'rounded-xl border border-[#3D1A26] bg-[#18070D] overflow-hidden';
 
@@ -561,7 +561,7 @@ const AnggotaForm: React.FC<AnggotaFormProps> = ({
 
             {isProcessingPhoto ? (
               <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
-                <div className="w-11 h-11 rounded-full bg-[#361320] border border-[#7A233E] flex items-center justify-center text-rose-200">
+                <div className="flex items-center justify-center text-rose-300">
                   <Loader2 className="w-5 h-5 animate-spin" />
                 </div>
                 <div className="text-xs font-semibold text-white">
@@ -633,7 +633,7 @@ const AnggotaForm: React.FC<AnggotaFormProps> = ({
                     : 'border-[#8E2A48] bg-[#2D101B]/45 hover:bg-[#361320]/65'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-[#4A1829] border border-[#7A233E] flex items-center justify-center text-rose-200 mb-3">
+                <div className="flex items-center justify-center text-rose-300 mb-2">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div className="text-sm font-medium text-white">Foto Anggota</div>
@@ -775,7 +775,7 @@ export const KeanggotaanView: React.FC<KeanggotaanViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari No. NTA, nama anggota, organisasi, pangkalan, atau ambacana..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#C81E4B]"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
             />
           </div>
 
@@ -805,7 +805,7 @@ export const KeanggotaanView: React.FC<KeanggotaanViewProps> = ({
           <select
             value={ambalanFilter}
             onChange={(e) => setAmbalanFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+            className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
             aria-label="Filter ambalan"
           >
             <option value="Semua">Semua Organisasi</option>
@@ -819,7 +819,7 @@ export const KeanggotaanView: React.FC<KeanggotaanViewProps> = ({
           <select
             value={tingkatanFilter}
             onChange={(e) => setTingkatanFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#C81E4B]"
+            className="px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#F8EEF1] text-sm focus:outline-none focus:border-[#800020]"
             aria-label="Filter tingkatan"
           >
             <option value="Semua">Semua Tingkatan</option>
@@ -1390,7 +1390,7 @@ export const KeanggotaanView: React.FC<KeanggotaanViewProps> = ({
                         </h4>
                         <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#14050A] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-start sm:items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-[#2A1019] border border-[#4E2231] flex items-center justify-center text-rose-300 shrink-0">
+                            <div className="flex items-center justify-center text-rose-300 shrink-0">
                               <Award className="w-4 h-4" />
                             </div>
                             <div className="min-w-0 space-y-1">
