@@ -133,18 +133,26 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
  * are completely empty. Prevents overwriting existing Firestore data with templates.
  */
 export async function checkIfFirestoreCompletelyEmpty(): Promise<boolean> {
-  const settingsSnap = await getDoc(doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'));
-  if (settingsSnap.exists()) {
+  try {
+    const settingsSnap = await getDoc(doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'));
+    if (settingsSnap.exists()) {
+      return false;
+    }
+
+    const snaps = await Promise.all(
+      DATA_COLLECTION_KEYS.map((colKey) =>
+        getDocs(query(collection(db, FIRESTORE_COLLECTIONS[colKey]), limit(1)))
+      )
+    );
+
+    return snaps.every((snap) => snap.empty);
+  } catch (err: any) {
+    const code = err?.code || 'unknown';
+    const message = err?.message || String(err);
+    console.warn('FirestoreSync: checkIfFirestoreCompletelyEmpty caught error', { code, message });
+    // If permission is denied or client is offline, do NOT assume database is empty to prevent overwriting
     return false;
   }
-
-  const snaps = await Promise.all(
-    DATA_COLLECTION_KEYS.map((colKey) =>
-      getDocs(query(collection(db, FIRESTORE_COLLECTIONS[colKey]), limit(1)))
-    )
-  );
-
-  return snaps.every((snap) => snap.empty);
 }
 
 interface BatchWriteOp {
@@ -219,12 +227,19 @@ export async function writeFullDatasetToFirestore(dataset: SipramukaData): Promi
  * Returns true if template data was seeded, false if existing data was preserved.
  */
 export async function seedFirestoreIfEmpty(templateData: SipramukaData): Promise<boolean> {
-  const isEmpty = await checkIfFirestoreCompletelyEmpty();
-  if (!isEmpty) {
+  try {
+    const isEmpty = await checkIfFirestoreCompletelyEmpty();
+    if (!isEmpty) {
+      return false;
+    }
+    await writeFullDatasetToFirestore(templateData);
+    return true;
+  } catch (err: any) {
+    const code = err?.code || 'unknown';
+    const message = err?.message || String(err);
+    console.warn('FirestoreSync: seedFirestoreIfEmpty failed', { code, message });
     return false;
   }
-  await writeFullDatasetToFirestore(templateData);
-  return true;
 }
 
 export async function upsertFirestoreDoc<T extends { id: number }>(
@@ -309,30 +324,76 @@ export async function savePengaturanToFirestore(
 export async function fetchAllFromFirestoreOnce(
   fallbackSettings: PengaturanAgenda
 ): Promise<SipramukaData> {
-  const results = await Promise.all(
-    DATA_COLLECTION_KEYS.map(async (colKey) => {
-      const snap = await getDocs(collection(db, FIRESTORE_COLLECTIONS[colKey]));
-      const list = snap.docs.map((d) => d.data());
-      list.sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
-      return [colKey, list] as const;
-    })
-  );
+  try {
+    const results = await Promise.all(
+      DATA_COLLECTION_KEYS.map(async (colKey) => {
+        try {
+          const snap = await getDocs(collection(db, FIRESTORE_COLLECTIONS[colKey]));
+          const list = snap.docs.map((d) => d.data());
+          list.sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
+          return [colKey, list] as const;
+        } catch (colErr: any) {
+          console.warn(`FirestoreSync: Failed to fetch collection ${colKey}`, {
+            code: colErr?.code,
+            message: colErr?.message,
+          });
+          return [colKey, []] as const;
+        }
+      })
+    );
 
-  const settingsSnap = await getDoc(doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'));
-  const pengaturanAgenda = settingsSnap.exists()
-    ? { ...fallbackSettings, ...(settingsSnap.data() as Partial<PengaturanAgenda>) }
-    : fallbackSettings;
+    let pengaturanAgenda = fallbackSettings;
+    try {
+      const settingsSnap = await getDoc(doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'));
+      if (settingsSnap.exists()) {
+        pengaturanAgenda = { ...fallbackSettings, ...(settingsSnap.data() as Partial<PengaturanAgenda>) };
+      }
+    } catch (setErr: any) {
+      console.warn('FirestoreSync: Failed to get pengaturan/default document', {
+        code: setErr?.code,
+        message: setErr?.message,
+      });
+    }
 
-  const dataRecord: Record<string, unknown> = {};
-  for (const [key, list] of results) {
-    dataRecord[key] = list;
+    const dataRecord: Record<string, unknown> = {};
+    for (const [key, list] of results) {
+      dataRecord[key] = list;
+    }
+
+    return {
+      ...(dataRecord as Omit<SipramukaData, 'pengaturanAgenda' | 'lastSyncedAt'>),
+      pengaturanAgenda,
+      lastSyncedAt: new Date().toISOString(),
+    };
+  } catch (err: any) {
+    console.warn('FirestoreSync: fetchAllFromFirestoreOnce general error', {
+      code: err?.code,
+      message: err?.message,
+    });
+    return {
+      pengurus: [],
+      pembina: [],
+      organisasi: [],
+      pasbaraAngkatan: [],
+      anggota: [],
+      partisipanKarier: [],
+      diklat: [],
+      inventaris: [],
+      kategoriInventaris: [],
+      peminjamanInventaris: [],
+      agenda: [],
+      pesertaAgenda: [],
+      berita: [],
+      suratMenyurat: [],
+      dokumenKegiatan: [],
+      notulensiRapat: [],
+      iuranAnggota: [],
+      anggaranKegiatan: [],
+      transaksiKeuangan: [],
+      pengaturanAgenda: fallbackSettings,
+      lastSyncedAt: new Date().toISOString(),
+    };
   }
-
-  return {
-    ...(dataRecord as Omit<SipramukaData, 'pengaturanAgenda' | 'lastSyncedAt'>),
-    pengaturanAgenda,
-    lastSyncedAt: new Date().toISOString(),
-  };
 }
 
 async function deleteAttachmentChunksFromFirestore(
@@ -414,29 +475,37 @@ async function loadAttachmentChunksFromFirestore(
   parentId: number,
   chunkCount?: number
 ): Promise<string | null> {
-  if (chunkCount && chunkCount > 0) {
-    const refs = Array.from({ length: chunkCount }, (_, idx) =>
-      doc(db, chunksCollection, `${parentId}_${idx}`)
-    );
-    const snaps = await Promise.all(refs.map((r) => getDoc(r)));
-    const parts: string[] = [];
-    for (const snap of snaps) {
-      if (!snap.exists()) return null;
-      const chunk = snap.data()?.chunk;
-      if (typeof chunk !== 'string') return null;
-      parts.push(chunk);
+  try {
+    if (chunkCount && chunkCount > 0) {
+      const refs = Array.from({ length: chunkCount }, (_, idx) =>
+        doc(db, chunksCollection, `${parentId}_${idx}`)
+      );
+      const snaps = await Promise.all(refs.map((r) => getDoc(r)));
+      const parts: string[] = [];
+      for (const snap of snaps) {
+        if (!snap.exists()) return null;
+        const chunk = snap.data()?.chunk;
+        if (typeof chunk !== 'string') return null;
+        parts.push(chunk);
+      }
+      return parts.join('');
     }
-    return parts.join('');
-  }
 
-  const snap = await getDocs(
-    query(collection(db, chunksCollection), where(parentField, '==', parentId))
-  );
-  if (snap.empty) return null;
-  const rows = snap.docs
-    .map((d) => d.data() as { index?: number; chunk?: string })
-    .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
-  return rows.map((r) => r.chunk || '').join('') || null;
+    const snap = await getDocs(
+      query(collection(db, chunksCollection), where(parentField, '==', parentId))
+    );
+    if (snap.empty) return null;
+    const rows = snap.docs
+      .map((d) => d.data() as { index?: number; chunk?: string })
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    return rows.map((r) => r.chunk || '').join('') || null;
+  } catch (err: any) {
+    console.warn('FirestoreSync: loadAttachmentChunksFromFirestore error', {
+      code: err?.code,
+      message: err?.message,
+    });
+    return null;
+  }
 }
 
 export async function deleteSuratChunksFromFirestore(suratId: number): Promise<void> {

@@ -243,6 +243,24 @@ export function useSipramukaStore() {
 
     const startFirestoreSync = async () => {
       try {
+        const isPublicRoute =
+          typeof window !== 'undefined' &&
+          (() => {
+            const params = new URLSearchParams(window.location.search);
+            const formulir = (params.get('formulir') || '').trim().toLowerCase();
+            const daftar = (params.get('daftar') || '').trim().toLowerCase();
+            return formulir === 'dkr-selaawi' || formulir === 'anggota' || daftar === 'anggota';
+          })();
+
+        // Jika pendaftaran anggota adalah alur publik tanpa login, jangan memanggil getDoc ke koleksi privat sebelum user terautentikasi
+        if (isPublicRoute) {
+          console.info('FirestoreSync: Public registration flow detected. Skipping private collections query.');
+          const offline = readOfflineCache() || INITIAL_SEED_DATA;
+          setData(offline);
+          setIsInitialLoading(false);
+          return;
+        }
+
         if (typeof window !== 'undefined' && localStorage.getItem('sipramuka_firestore_disabled') === 'true') {
           const offline = readOfflineCache() || INITIAL_SEED_DATA;
           setData(offline);
@@ -256,20 +274,29 @@ export function useSipramukaStore() {
         }
       } catch (err: any) {
         if (!cancelled) {
+          const code = err?.code || 'unknown';
           const msg = err instanceof Error ? err.message : String(err);
+          console.warn('FirestoreSync: startFirestoreSync error', { code, message: msg });
+
           const isPermissionError =
-            msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
+            code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('Code: 7');
+          const isOfflineError =
+            code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline');
+          const isNotFoundError = code === 'not-found' || msg.includes('not-found');
+
           if (isPermissionError) {
+            console.warn('FirestoreSync: Permission denied on initial sync check. Falling back to offline data.');
             try {
               localStorage.setItem('sipramuka_firestore_disabled', 'true');
             } catch {}
-            const offline = readOfflineCache() || INITIAL_SEED_DATA;
-            setData(offline);
-            setIsInitialLoading(false);
-            return;
+          } else if (isOfflineError) {
+            console.warn('FirestoreSync: Client is offline or backend unreachable. Falling back to offline data.');
+          } else if (isNotFoundError) {
+            console.warn('FirestoreSync: Firestore resource not found.');
+          } else {
+            console.warn('FirestoreSync: General sync error:', { code, message: msg });
           }
-          setFirestoreError(msg);
-          addToast(`Koneksi Cloud Firestore bermasalah: ${msg}`, 'error');
+
           const offline = readOfflineCache() || INITIAL_SEED_DATA;
           setData(offline);
           setIsInitialLoading(false);
@@ -322,10 +349,16 @@ export function useSipramukaStore() {
           },
           (err: any) => {
             if (cancelled) return;
+            const code = err?.code || 'unknown';
             const msg = err?.message || String(err);
+            console.warn(`FirestoreSync: onSnapshot error on collection ${colKey}`, { code, message: msg });
+
             const isPermissionError =
-              msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
-            if (isPermissionError) {
+              code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('Code: 7');
+            const isOfflineError =
+              code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline');
+
+            if (isPermissionError || isOfflineError) {
               try {
                 localStorage.setItem('sipramuka_firestore_disabled', 'true');
               } catch {}
@@ -336,7 +369,6 @@ export function useSipramukaStore() {
               return;
             }
             setFirestoreError(err.message);
-            addToast(`Gagal menyinkronkan ${colKey}: ${err.message}`, 'error');
             markSliceLoaded(colKey);
           }
         );
@@ -364,14 +396,9 @@ export function useSipramukaStore() {
         },
         (err: any) => {
           if (cancelled) return;
+          const code = err?.code || 'unknown';
           const msg = err?.message || String(err);
-          const isPermissionError =
-            msg.includes('permission-denied') || msg.includes('Code: 7') || err?.code === 'permission-denied';
-          if (isPermissionError) {
-            markSliceLoaded('pengaturan');
-            return;
-          }
-          setFirestoreError(err.message);
+          console.warn('FirestoreSync: onSnapshot error on pengaturan/default', { code, message: msg });
           markSliceLoaded('pengaturan');
         }
       );

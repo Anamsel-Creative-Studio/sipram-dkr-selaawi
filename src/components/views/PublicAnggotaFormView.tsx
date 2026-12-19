@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
   Camera,
@@ -23,6 +24,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { PWAInstallState } from '../../hooks/usePWAInstall';
+import { db, FIRESTORE_COLLECTIONS } from '../../lib/firebase';
 import { Anggota, GenderCode, SipramukaData } from '../../types/sipramuka';
 import { copyJSONToClipboard } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
@@ -80,7 +82,61 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
   onNotify,
 }) => {
   const isLight = themeMode === 'light';
-  const isFormActive = data.pengaturanAgenda.formulirAnggotaAktif !== false;
+  const [liveFormActive, setLiveFormActive] = useState<boolean | null>(null);
+  const [firestoreStatusMessage, setFirestoreStatusMessage] = useState<string | null>(null);
+
+  // Ambil pengaturan publik formulir tanpa menyentuh koleksi privat
+  useEffect(() => {
+    let active = true;
+    const fetchPublicSettings = async () => {
+      try {
+        const docRef = doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default');
+        const snap = await getDoc(docRef);
+        if (!active) return;
+        if (snap.exists()) {
+          const settings = snap.data();
+          if (typeof settings.formulirAnggotaAktif === 'boolean') {
+            setLiveFormActive(settings.formulirAnggotaAktif);
+          }
+        } else {
+          console.warn('PublicAnggotaFormView: getDoc not-found (pengaturan/default belum tersedia)');
+        }
+      } catch (err: any) {
+        if (!active) return;
+        const code = err?.code || 'unknown';
+        const message = err?.message || String(err);
+        console.warn('PublicAnggotaFormView: getDoc error', { code, message });
+
+        const isPermissionDenied =
+          code === 'permission-denied' || message.includes('permission-denied') || message.includes('Code: 7');
+        const isOffline =
+          code === 'unavailable' || message.includes('offline') || message.includes('client is offline');
+        const isNotFound = code === 'not-found' || message.includes('not-found');
+
+        if (isPermissionDenied) {
+          setFirestoreStatusMessage('Akses pengaturan cloud dibatasi (permission-denied). Menggunakan konfigurasi bawaan.');
+          console.warn('PublicAnggotaFormView: permission-denied - fallback to local props.');
+        } else if (isOffline) {
+          setFirestoreStatusMessage('Koneksi sedang offline. Formulir berjalan dalam mode offline.');
+          console.warn('PublicAnggotaFormView: offline - fallback to local props.');
+        } else if (isNotFound) {
+          setFirestoreStatusMessage('Dokumen pengaturan belum tersedia.');
+          console.warn('PublicAnggotaFormView: not-found - fallback to local props.');
+        } else {
+          setFirestoreStatusMessage(message);
+          console.warn('PublicAnggotaFormView: general error:', { code, message });
+        }
+      }
+    };
+
+    void fetchPublicSettings();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isFormActive =
+    liveFormActive !== null ? liveFormActive : data.pengaturanAgenda.formulirAnggotaAktif !== false;
 
   const [nta, setNta] = useState('');
   const [nama, setNama] = useState('');

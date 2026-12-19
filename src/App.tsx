@@ -1247,28 +1247,6 @@ export default function App() {
     [isAdminUtama, syncWithGasEndpoint, addToast]
   );
 
-  if (isInitialLoading) {
-    return (
-      <div className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6">
-        <div
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
-          aria-hidden="true"
-        >
-          <div className="glass-orb glass-orb-1" />
-          <div className="glass-orb glass-orb-2" />
-          <div className="glass-orb glass-orb-3" />
-        </div>
-        <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
-          <div className="w-10 h-10 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
-          <h2 className="text-sm font-semibold text-white">Menghubungkan Cloud Firestore</h2>
-          <p className="text-xs text-[#B894A1]">
-            Memuat data pengurus, keanggotaan, inventaris, dan agenda secara real-time...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   if (isPublicFormRoute || isPreviewingPublicForm) {
     return (
       <>
@@ -1305,6 +1283,28 @@ export default function App() {
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
+    );
+  }
+
+  if (isInitialLoading) {
+    return (
+      <div className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6">
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
+          aria-hidden="true"
+        >
+          <div className="glass-orb glass-orb-1" />
+          <div className="glass-orb glass-orb-2" />
+          <div className="glass-orb glass-orb-3" />
+        </div>
+        <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
+          <div className="w-10 h-10 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
+          <h2 className="text-sm font-semibold text-white">Menghubungkan Cloud Firestore</h2>
+          <p className="text-xs text-[#B894A1]">
+            Memuat data pengurus, keanggotaan, inventaris, dan agenda secara real-time...
+          </p>
+        </div>
+      </div>
     );
   }
 

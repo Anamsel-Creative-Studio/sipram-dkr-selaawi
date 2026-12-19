@@ -1123,11 +1123,23 @@ export async function handleAuthAction(
         return;
       }
 
-      const settingsSnap = await getDoc(doc(firestore, PENGATURAN_COLLECTION, 'default'));
-      const settingsData = settingsSnap.exists()
-        ? (settingsSnap.data() as { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string })
-        : {};
-      if (settingsData.formulirAnggotaAktif === false) {
+      let formulirAktif = true;
+      let settingsData: { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string } = {};
+      try {
+        const settingsSnap = await getDoc(doc(firestore, PENGATURAN_COLLECTION, 'default'));
+        if (settingsSnap.exists()) {
+          settingsData = settingsSnap.data() as { formulirAnggotaAktif?: boolean; namaGugusDepan?: string; namaAdmin?: string };
+          if (settingsData.formulirAnggotaAktif === false) {
+            formulirAktif = false;
+          }
+        }
+      } catch (err: any) {
+        const code = err?.code || 'unknown';
+        const message = err?.message || String(err);
+        console.warn('Backend: Error reading public form settings in public-member-register', { code, message });
+      }
+
+      if (!formulirAktif) {
         res.status(403).json({
           error: 'Formulir pendaftaran anggota sedang ditutup oleh pengurus.',
         });
