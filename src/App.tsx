@@ -148,7 +148,7 @@ export default function App() {
   const [isPreviewingPublicForm, setIsPreviewingPublicForm] = useState(false);
   const [isPreviewingMemberApp, setIsPreviewingMemberApp] = useState(false);
   const [previewInitialTab, setPreviewInitialTab] = useState<
-    'beranda' | 'agenda' | 'notifikasi' | 'profil'
+    'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil'
   >('beranda');
   const [previewProfileKey, setPreviewProfileKey] = useState<string>('');
   const [previewProfileSubView, setPreviewProfileSubView] = useState<

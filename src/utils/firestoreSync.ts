@@ -225,11 +225,12 @@ export async function writeFullDatasetToFirestore(dataset: SipramukaData): Promi
     }
   }
 
+  const { themeMode: _ignoredTheme, ...cloudPengaturan } = dataset.pengaturanAgenda;
   ops.push({
     type: 'set',
     col: FIRESTORE_COLLECTIONS.pengaturan,
     id: 'default',
-    data: dataset.pengaturanAgenda as unknown as Record<string, unknown>,
+    data: cloudPengaturan as unknown as Record<string, unknown>,
   });
 
   await commitOperationsInChunks(ops);
@@ -324,9 +325,13 @@ export async function removeFirestoreDoc(colKey: DataCollectionKey, id: number):
 export async function savePengaturanToFirestore(
   settings: Partial<PengaturanAgenda>
 ): Promise<void> {
+  const { themeMode: _ignoredTheme, ...cloudSettings } = settings;
+  if (Object.keys(cloudSettings).length === 0) {
+    return;
+  }
   await setDoc(
     doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'),
-    sanitizeFirestoreValue(settings as Record<string, unknown>),
+    sanitizeFirestoreValue(cloudSettings as Record<string, unknown>),
     { merge: true }
   );
 }
@@ -359,7 +364,9 @@ export async function fetchAllFromFirestoreOnce(
     try {
       const settingsSnap = await getDoc(doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'));
       if (settingsSnap.exists()) {
-        pengaturanAgenda = { ...fallbackSettings, ...(settingsSnap.data() as Partial<PengaturanAgenda>) };
+        const { themeMode: _ignoredTheme, ...remoteSettings } =
+          settingsSnap.data() as Partial<PengaturanAgenda>;
+        pengaturanAgenda = { ...fallbackSettings, ...remoteSettings };
       }
     } catch (setErr: any) {
       console.warn('FirestoreSync: Failed to get pengaturan/default document', {

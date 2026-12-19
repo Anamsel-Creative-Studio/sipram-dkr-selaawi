@@ -106,7 +106,7 @@ interface KelolaAplikasiViewProps {
   onUpdatePengaturan: (updates: Partial<PengaturanAgenda>) => void;
   onPreviewQrScan?: (code: string) => void;
   onOpenMemberApp: (context?: {
-    tab?: 'beranda' | 'agenda' | 'notifikasi' | 'profil';
+    tab?: 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil';
     profileKey?: string;
     profileSubView?: ProfileSubView;
   }) => void;
@@ -1151,23 +1151,20 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   };
 
   const handleOpenPreview = () => {
-    const mappedTab: 'beranda' | 'agenda' | 'notifikasi' | 'profil' =
+    const mappedTab: 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil' =
       resolvedTab === 'agenda-aplikasi'
         ? 'agenda'
         : resolvedTab === 'notifikasi-aplikasi'
           ? 'notifikasi'
-          : resolvedTab === 'profil-aplikasi' || resolvedTab === 'leaderboard-aplikasi'
-            ? 'profil'
-            : 'beranda';
+          : resolvedTab === 'leaderboard-aplikasi'
+            ? 'leaderboard'
+            : resolvedTab === 'profil-aplikasi'
+              ? 'profil'
+              : 'beranda';
     onOpenMemberApp({
       tab: mappedTab,
       profileKey: resolvedProfileSelection.activeKey || selectedProfileKey || undefined,
-      profileSubView:
-        resolvedTab === 'leaderboard-aplikasi'
-          ? 'menu'
-          : resolvedTab === 'profil-aplikasi'
-            ? profileSubView
-            : 'menu',
+      profileSubView: resolvedTab === 'profil-aplikasi' ? profileSubView : 'menu',
     });
   };
 

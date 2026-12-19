@@ -96,16 +96,21 @@ function buildAnggotaFromPengurus(
   };
 }
 
-function getInitialEmptyState(): SipramukaData {
-  let cachedTheme: 'dark' | 'light' = INITIAL_SEED_DATA.pengaturanAgenda.themeMode ?? 'light';
+function readLocalThemeMode(): 'dark' | 'light' {
+  const fallback: 'dark' | 'light' = INITIAL_SEED_DATA.pengaturanAgenda.themeMode ?? 'light';
   try {
     const savedTheme = localStorage.getItem(THEME_CACHE_KEY);
     if (savedTheme === 'light' || savedTheme === 'dark') {
-      cachedTheme = savedTheme;
+      return savedTheme;
     }
   } catch {
     // Ignore restricted storage access
   }
+  return fallback;
+}
+
+function getInitialEmptyState(): SipramukaData {
+  const cachedTheme = readLocalThemeMode();
 
   return {
     pengurus: [],
@@ -165,6 +170,7 @@ function readOfflineCache(): SipramukaData | null {
       pengaturanAgenda: {
         ...INITIAL_SEED_DATA.pengaturanAgenda,
         ...(parsed.pengaturanAgenda ?? {}),
+        themeMode: readLocalThemeMode(),
       },
       lastSyncedAt: parsed.lastSyncedAt || new Date().toISOString(),
     };
@@ -375,12 +381,14 @@ export function useSipramukaStore() {
         (docSnap) => {
           if (cancelled) return;
           if (docSnap.exists()) {
-            const remote = docSnap.data() as Partial<PengaturanAgenda>;
+            const { themeMode: _ignoredRemoteTheme, ...remoteWithoutTheme } =
+              docSnap.data() as Partial<PengaturanAgenda>;
             setData((prev) => ({
               ...prev,
               pengaturanAgenda: {
                 ...INITIAL_SEED_DATA.pengaturanAgenda,
-                ...remote,
+                ...remoteWithoutTheme,
+                themeMode: prev.pengaturanAgenda.themeMode ?? readLocalThemeMode(),
               },
               lastSyncedAt: new Date().toISOString(),
             }));
@@ -1989,29 +1997,48 @@ export function useSipramukaStore() {
   // Settings & Sync
   const updatePengaturan = useCallback(
     (updates: Partial<PengaturanAgenda>) => {
+      if (updates.themeMode !== undefined) {
+        try {
+          localStorage.setItem(THEME_CACHE_KEY, updates.themeMode);
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+
       setData((prev) => ({
         ...prev,
         pengaturanAgenda: { ...prev.pengaturanAgenda, ...updates },
       }));
 
-      pendingSettingsRef.current = { ...pendingSettingsRef.current, ...updates };
+      const { themeMode: _localThemeOnly, ...cloudUpdates } = updates;
+      if (Object.keys(cloudUpdates).length === 0) {
+        addToast(
+          updates.themeMode === 'light'
+            ? 'Tampilan diubah ke Mode Terang.'
+            : 'Tampilan diubah ke Mode Gelap.',
+          'success'
+        );
+        return;
+      }
+
+      pendingSettingsRef.current = { ...pendingSettingsRef.current, ...cloudUpdates };
       if (settingsDebounceRef.current !== null) {
         window.clearTimeout(settingsDebounceRef.current);
       }
 
       const isImmediateChange =
-        updates.themeMode !== undefined ||
-        updates.autoGenerateQR !== undefined ||
-        updates.wajibVerifikasiNTA !== undefined ||
-        updates.templateKartu !== undefined ||
-        updates.memberAppAktif !== undefined ||
-        updates.memberAgendaSelfRegister !== undefined ||
-        updates.memberAppPengumuman !== undefined;
+        cloudUpdates.autoGenerateQR !== undefined ||
+        cloudUpdates.wajibVerifikasiNTA !== undefined ||
+        cloudUpdates.templateKartu !== undefined ||
+        cloudUpdates.memberAppAktif !== undefined ||
+        cloudUpdates.memberAgendaSelfRegister !== undefined ||
+        cloudUpdates.memberAppPengumuman !== undefined;
 
       settingsDebounceRef.current = window.setTimeout(
         () => {
           const payload = { ...pendingSettingsRef.current };
           pendingSettingsRef.current = {};
+          if (Object.keys(payload).length === 0) return;
           void savePengaturanToFirestore(payload).catch((err) =>
             handlePersistError('pengaturan', err)
           );
@@ -2084,6 +2111,7 @@ export function useSipramukaStore() {
           pengaturanAgenda: {
             ...current.pengaturanAgenda,
             ...(parsed.pengaturanAgenda ?? {}),
+            themeMode: current.pengaturanAgenda.themeMode ?? readLocalThemeMode(),
           },
           lastSyncedAt: new Date().toISOString(),
         };
