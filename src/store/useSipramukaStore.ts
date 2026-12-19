@@ -482,7 +482,7 @@ export function useSipramukaStore() {
       error?: string;
     }> => {
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 16_000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
       try {
         const preparedFoto =
           payload.foto && payload.foto.length > 450_000

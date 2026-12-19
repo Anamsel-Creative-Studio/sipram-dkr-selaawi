@@ -19,31 +19,31 @@ const firebaseServerConfig = {
   apiKey:
     process.env.FIREBASE_API_KEY ||
     process.env.VITE_FIREBASE_API_KEY ||
-    'AIzaSyBucvwkch5yR3chT9Guj1DwwBgEIZq80Ts',
+    'AIzaSyDUoiEyu8GS3oOrPUB4SXE_Lg0Td5Z9jeY',
   authDomain:
     process.env.FIREBASE_AUTH_DOMAIN ||
     process.env.VITE_FIREBASE_AUTH_DOMAIN ||
-    'sipram.firebaseapp.com',
+    'sipram-dkr-selaawi.firebaseapp.com',
   projectId:
     process.env.FIREBASE_PROJECT_ID ||
     process.env.VITE_FIREBASE_PROJECT_ID ||
-    'sipram',
+    'sipram-dkr-selaawi',
   storageBucket:
     process.env.FIREBASE_STORAGE_BUCKET ||
     process.env.VITE_FIREBASE_STORAGE_BUCKET ||
-    'sipram.firebasestorage.app',
+    'sipram-dkr-selaawi.firebasestorage.app',
   messagingSenderId:
     process.env.FIREBASE_MESSAGING_SENDER_ID ||
     process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
-    '535507508012',
+    '274735944265',
   appId:
     process.env.FIREBASE_APP_ID ||
     process.env.VITE_FIREBASE_APP_ID ||
-    '1:535507508012:web:888209f0ce1f99af83ea89',
+    '1:274735944265:web:21e2a9e3a434f704162598',
   measurementId:
     process.env.FIREBASE_MEASUREMENT_ID ||
     process.env.VITE_FIREBASE_MEASUREMENT_ID ||
-    'G-QKKWGX2KD4',
+    'G-4QVZH34ER0',
 };
 
 const firebaseApp =
@@ -1363,16 +1363,25 @@ export async function handleAuthAction(
             setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newMemberAccountDoc),
             setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newMemberCredDoc),
           ]),
-          5000,
+          10000,
           'save_member_docs'
         );
       } catch (saveErr: any) {
+        const code = String(saveErr?.code || '').trim();
+        const message = String(saveErr?.message || '').trim();
         console.warn('Backend: Failed/timed out saving member docs', {
-          code: saveErr?.code,
-          message: saveErr?.message,
+          projectId: firebaseServerConfig.projectId,
+          code,
+          message,
         });
+        const detail =
+          code === 'permission-denied'
+            ? 'Akses tulis Firestore ditolak (permission-denied). Periksa Firestore Rules untuk koleksi anggota, memberAccounts, dan memberCredentials.'
+            : message.includes('timeout')
+              ? `Koneksi ke database (${firebaseServerConfig.projectId}) melewati batas waktu. Silakan coba kirim ulang.`
+              : `Database pendaftaran (${firebaseServerConfig.projectId}) belum merespons${code ? ` (${code})` : ''}. Coba lagi nanti.`;
         res.status(503).json({
-          error: 'Database pendaftaran sedang tidak merespons atau akses dibatasi. Coba lagi nanti.',
+          error: detail,
         });
         return;
       }

@@ -445,6 +445,292 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
     }
   };
 
+  // Setelah kirim pendaftaran, sembunyikan semua komponen lain dan tampilkan SATU pop-up rapi di tengah layar
+  if (submittedMember) {
+    const creds = submittedResult?.credentials;
+    return (
+      <div className="relative min-h-[100dvh] w-full app-glass-canvas flex items-center justify-center p-4 overflow-y-auto">
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
+          aria-hidden="true"
+        >
+          <div className="glass-orb glass-orb-1" />
+          <div className="glass-orb glass-orb-2" />
+          <div className="glass-orb glass-orb-3" />
+        </div>
+
+        <AnimatePresence>
+          <motion.div
+            key="registration-single-success-card"
+            initial={{ opacity: 0, scale: 0.88, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="success-popup-title"
+            className={`relative z-10 my-auto w-full max-w-[380px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] shadow-2xl border ${
+              isLight
+                ? 'bg-white border-emerald-200/80 shadow-emerald-950/15 text-slate-900'
+                : 'bg-[#17070D] border-[#4A1E2E] shadow-black/60 text-[#F8EEF1]'
+            }`}
+          >
+            {/* Header Animasi Centang E-Wallet */}
+            <div
+              className={`relative px-6 pt-8 pb-6 text-center overflow-hidden ${
+                isLight
+                  ? 'bg-gradient-to-b from-emerald-50 via-emerald-50/40 to-white'
+                  : 'bg-gradient-to-b from-[#0A2922]/85 via-[#181016]/60 to-[#17070D]'
+              }`}
+            >
+              <div
+                className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 w-52 h-52 rounded-full bg-emerald-500/20 blur-3xl"
+                aria-hidden="true"
+              />
+
+              <div className="relative mx-auto mb-5 w-24 h-24 flex items-center justify-center">
+                <motion.div
+                  initial={{ scale: 0.55, opacity: 0.7 }}
+                  animate={{ scale: 1.55, opacity: 0 }}
+                  transition={{ duration: 1.2, ease: 'easeOut', delay: 0.15 }}
+                  className="pointer-events-none absolute inset-1 rounded-full border-2 border-emerald-400/70"
+                />
+                <motion.div
+                  initial={{ scale: 0.65, opacity: 0.55 }}
+                  animate={{ scale: 1.75, opacity: 0 }}
+                  transition={{ duration: 1.35, ease: 'easeOut', delay: 0.3 }}
+                  className="pointer-events-none absolute inset-1 rounded-full border border-emerald-300/60"
+                />
+
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, idx) => {
+                  const rad = (angle * Math.PI) / 180;
+                  const dist = idx % 2 === 0 ? 50 : 42;
+                  const tx = Math.cos(rad) * dist;
+                  const ty = Math.sin(rad) * dist;
+                  const dotColor =
+                    idx % 3 === 0
+                      ? 'bg-emerald-400'
+                      : idx % 3 === 1
+                        ? 'bg-rose-400'
+                        : isLight
+                          ? 'bg-teal-500'
+                          : 'bg-white';
+                  return (
+                    <motion.span
+                      key={angle}
+                      aria-hidden="true"
+                      initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+                      animate={{
+                        x: [0, tx],
+                        y: [0, ty],
+                        scale: [0, 1.1, 0],
+                        opacity: [0, 1, 0],
+                      }}
+                      transition={{
+                        duration: 0.75,
+                        delay: 0.22 + (idx % 2) * 0.06,
+                        ease: 'easeOut',
+                      }}
+                      className={`pointer-events-none absolute w-1.5 h-1.5 rounded-full ${dotColor}`}
+                    />
+                  );
+                })}
+
+                <motion.div
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.05 }}
+                  className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center"
+                >
+                  <motion.div
+                    initial={{ scale: 0, rotate: -18 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 20, delay: 0.08 }}
+                    className="relative w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/40 overflow-hidden"
+                  >
+                    <motion.div
+                      aria-hidden="true"
+                      initial={{ x: '-140%' }}
+                      animate={{ x: '160%' }}
+                      transition={{ duration: 0.85, delay: 0.48, ease: 'easeInOut' }}
+                      className="pointer-events-none absolute inset-y-0 w-6 bg-white/35 skew-x-[-20deg]"
+                    />
+                    <svg viewBox="0 0 48 48" className="relative w-9 h-9" fill="none" aria-hidden="true">
+                      <motion.path
+                        d="M12.5 25L20.5 33L36 16"
+                        stroke="#FFFFFF"
+                        strokeWidth="4.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        initial={{ pathLength: 0 }}
+                        animate={{ pathLength: 1 }}
+                        transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1], delay: 0.24 }}
+                      />
+                    </svg>
+                  </motion.div>
+                </motion.div>
+              </div>
+
+              <motion.h2
+                id="success-popup-title"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.28 }}
+                className={`relative text-lg sm:text-xl font-extrabold leading-snug tracking-tight ${
+                  isLight ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                Selamat! Anda Berhasil Menjadi Anggota DKR Selaawi
+              </motion.h2>
+            </div>
+
+            {/* Garis putus-putus */}
+            <div className="px-5" aria-hidden="true">
+              <div
+                className={`w-full border-t border-dashed ${
+                  isLight ? 'border-slate-200' : 'border-[#4A1E2E]'
+                }`}
+              />
+            </div>
+
+            {/* Data Ringkas & Kredensial Akun */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.36 }}
+              className="px-6 py-5 space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>Nama</span>
+                <span
+                  className={`font-semibold text-right truncate max-w-[65%] ${
+                    isLight ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
+                  {submittedMember.nama}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>No. NTA</span>
+                <span
+                  className={`font-mono font-bold text-right ${
+                    isLight ? 'text-emerald-700' : 'text-emerald-300'
+                  }`}
+                >
+                  {submittedMember.nta}
+                </span>
+              </div>
+
+              {creds && (
+                <>
+                  <div
+                    className={`flex items-center justify-between gap-2 pt-2 border-t border-dashed ${
+                      isLight ? 'border-slate-200' : 'border-[#4A1E2E]/60'
+                    }`}
+                  >
+                    <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>Username</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCredential('username', creds.username)}
+                      className={`inline-flex items-center gap-1.5 font-mono font-bold ${
+                        isLight ? 'text-slate-900 hover:text-emerald-700' : 'text-white hover:text-emerald-300'
+                      }`}
+                    >
+                      <span className="truncate max-w-[160px]">{creds.username}</span>
+                      {copiedCredField === 'username' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 opacity-70 shrink-0" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
+                      Password Default
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCredential('password', creds.password)}
+                      className={`inline-flex items-center gap-1.5 font-mono font-bold ${
+                        isLight ? 'text-rose-700 hover:text-emerald-700' : 'text-rose-300 hover:text-emerald-300'
+                      }`}
+                    >
+                      <span>{creds.password}</span>
+                      {copiedCredField === 'password' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 opacity-70 shrink-0" />
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {syncStatus === 'syncing' && (
+                <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-emerald-500">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menyiapkan akun...</span>
+                </div>
+              )}
+
+              {syncStatus === 'error' && syncError && (
+                <div
+                  className={`rounded-xl px-3 py-2 text-[11px] leading-relaxed border ${
+                    isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                  }`}
+                >
+                  {syncError}
+                </div>
+              )}
+            </motion.div>
+
+            {/* Aksi Tunggal */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.44 }}
+              className="px-6 pb-6 space-y-2.5"
+            >
+              {onOpenMemberAppLogin ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenMemberAppLogin(creds?.username || submittedMember.email || '')
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30 cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Masuk Aplikasi Anggota</span>
+                </button>
+              ) : (
+                <a
+                  href={creds?.loginUrl || '/?app=anggota'}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Masuk Aplikasi Anggota</span>
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={resetForm}
+                className={`w-full py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  isLight ? 'text-slate-500 hover:text-slate-800' : 'text-[#9C7683] hover:text-white'
+                }`}
+              >
+                Daftar anggota lain
+              </button>
+            </motion.div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen w-full overflow-y-auto app-glass-canvas text-[#F8EEF1] flex flex-col justify-between p-4 sm:p-6 lg:p-8">
       <div
@@ -581,281 +867,6 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                   <ArrowLeft className="w-4 h-4" />
                   <span>{isPreviewMode ? 'Kembali ke Pengaturan' : 'Kembali ke Halaman Login'}</span>
                 </button>
-              </div>
-            </div>
-          ) : submittedMember ? (
-            <div className="bg-[#1F0B12] rounded-3xl border border-[#3D1A26] p-6 sm:p-8 space-y-6">
-              <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-xl font-bold text-white">
-                    Selamat! Anda Berhasil Menjadi Anggota DKR Selaawi
-                  </h2>
-                  <p className="text-sm text-[#B894A1] max-w-lg">
-                    Data keanggotaan Anda telah tercatat aktif di sistem{' '}
-                    {data.pengaturanAgenda.namaGugusDepan} dan akun masuk Aplikasi SIPRAM Anda
-                    sudah siap digunakan.
-                  </p>
-                </div>
-              </div>
-
-              {/* Status Sinkronisasi & Pengiriman Email */}
-              {syncStatus === 'syncing' ? (
-                <div className="rounded-2xl border border-sky-500/35 bg-sky-950/30 px-4 py-3.5 flex items-start gap-3 text-xs text-sky-200">
-                  <Loader2 className="w-4 h-4 text-sky-300 animate-spin shrink-0 mt-0.5" />
-                  <div className="space-y-0.5 leading-relaxed">
-                    <div className="font-semibold text-white">
-                      Menyimpan Data &amp; Menyiapkan Akun...
-                    </div>
-                    <p>
-                      Pendaftaran Anda sudah tercatat di layar ini. Mohon tunggu sebentar selagi
-                      server menyelesaikan penyimpanan dan pembuatan akun masuk Aplikasi SIPRAM.
-                    </p>
-                  </div>
-                </div>
-              ) : syncStatus === 'error' ? (
-                <div className="rounded-2xl border border-amber-500/35 bg-amber-950/30 px-4 py-3.5 flex items-start gap-3 text-xs text-amber-200">
-                  <Mail className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5 leading-relaxed">
-                    <div className="font-semibold text-white">
-                      Catatan Sinkronisasi Server
-                    </div>
-                    <p>
-                      {syncError ||
-                        'Data belum dapat disinkronkan otomatis ke server saat ini.'}{' '}
-                      Silakan simpan nomor pendaftaran di bawah atau hubungi pengurus DKR Selaawi
-                      jika diperlukan.
-                    </p>
-                  </div>
-                </div>
-              ) : submittedResult?.emailSent ? (
-                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/35 px-4 py-3.5 flex items-start gap-3 text-xs text-emerald-200">
-                  <Mail className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5 leading-relaxed">
-                    <div className="font-semibold text-white">
-                      Email Ucapan Selamat &amp; Akun Terkirim
-                    </div>
-                    <p>
-                      Pesan ucapan selamat beserta username, kata sandi, dan tautan unduh aplikasi
-                      SIPRAM telah dikirim ke{' '}
-                      <span className="font-semibold text-white">{submittedMember.email}</span>.
-                      Periksa kotak masuk atau folder spam Anda.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-amber-500/35 bg-amber-950/30 px-4 py-3.5 flex items-start gap-3 text-xs text-amber-200">
-                  <Mail className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5 leading-relaxed">
-                    <div className="font-semibold text-white">
-                      Akun Berhasil Dibuat (Simpan Kredensial di Bawah)
-                    </div>
-                    <p>
-                      Pengiriman email otomatis belum aktif di server
-                      {submittedResult?.emailError ? ` (${submittedResult.emailError})` : ''}.
-                      Silakan salin username, kata sandi, dan unduh aplikasi SIPRAM langsung di
-                      bawah ini.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Ringkasan Identitas */}
-              <div className="rounded-2xl border border-[#3D1A26] bg-[#16070C] p-5 flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                {submittedMember.foto ? (
-                  <div className="w-24 h-28 rounded-xl border border-[#4E2231] bg-[#14050A] overflow-hidden shrink-0 flex items-end justify-center">
-                    <img
-                      src={submittedMember.foto}
-                      alt={`Foto ${submittedMember.nama}`}
-                      className="w-full h-full object-contain object-bottom"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-20 h-20 rounded-xl bg-[#2A1019] border border-[#4E2231] flex items-center justify-center text-rose-300 shrink-0">
-                    <UserCheck className="w-8 h-8" />
-                  </div>
-                )}
-
-                <div className="flex-1 w-full space-y-2.5 text-sm">
-                  <div>
-                    <div className="text-xs text-[#9C7683]">Nama Lengkap</div>
-                    <div className="font-bold text-white text-base">{submittedMember.nama}</div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#331520]">
-                    <div>
-                      <div className="text-xs text-[#9C7683]">No. NTA / Kode Pendaftaran</div>
-                      <div className="font-mono font-semibold text-rose-300 tabular-nums">
-                        {submittedMember.nta}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyAssignedNta()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] transition-colors"
-                    >
-                      {copiedNta ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      <span>{copiedNta ? 'Disalin' : 'Salin Nomor'}</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1.5 border-t border-[#331520] text-xs">
-                    <div>
-                      <span className="text-[#9C7683]">Organisasi / Ambalan:</span>{' '}
-                      <span className="text-[#FAF2F5] font-medium">{submittedMember.ambalan}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#9C7683]">Golongan &amp; SKU:</span>{' '}
-                      <span className="text-[#FAF2F5] font-medium">
-                        {submittedMember.golongan} · {submittedMember.tingkatan}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#9C7683]">Pangkalan:</span>{' '}
-                      <span className="text-[#FAF2F5] font-medium">
-                        {submittedMember.pangkalan || '-'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#9C7683]">Email Terdaftar:</span>{' '}
-                      <span className="text-[#FAF2F5] font-medium">
-                        {submittedMember.email || '-'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Kartu Username & Kata Sandi Otomatis */}
-              {submittedResult?.credentials && (
-                <div className="rounded-2xl border border-[#7A233E] bg-[#240A13] p-5 space-y-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#800020]/40 border border-[#C81E4B]/40 flex items-center justify-center text-rose-300 shrink-0">
-                      <KeyRound className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-white">
-                        Akun Masuk Aplikasi SIPRAM Anda
-                      </h3>
-                      <p className="text-xs text-[#DFC7CF]">
-                        Gunakan kredensial ini untuk masuk ke aplikasi anggota. Anda dapat
-                        mengubahnya nanti di menu Profil → Pengaturan.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-[#4E2231] bg-[#14050A] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-[11px] text-[#9C7683]">Username</div>
-                        <div className="font-mono text-sm font-bold text-white truncate">
-                          {submittedResult.credentials.username}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopyCredential(
-                            'username',
-                            submittedResult.credentials!.username
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] shrink-0"
-                      >
-                        {copiedCredField === 'username' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        <span>{copiedCredField === 'username' ? 'Disalin' : 'Salin'}</span>
-                      </button>
-                    </div>
-
-                    <div className="rounded-xl border border-[#4E2231] bg-[#14050A] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-[11px] text-[#9C7683]">Password Default</div>
-                        <div className="font-mono text-sm font-bold text-rose-300 truncate">
-                          {submittedResult.credentials.password}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopyCredential(
-                            'password',
-                            submittedResult.credentials!.password
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] shrink-0"
-                      >
-                        {copiedCredField === 'password' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        <span>{copiedCredField === 'password' ? 'Disalin' : 'Salin'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                {onOpenMemberAppLogin ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenMemberAppLogin(
-                        submittedResult?.credentials?.username || submittedMember?.email || ''
-                      )
-                    }
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-sm font-semibold text-white transition-colors"
-                  >
-                    <LogIn className="w-4 h-4" />
-                    <span>Masuk Aplikasi Anggota</span>
-                  </button>
-                ) : (
-                  <a
-                    href={submittedResult?.credentials?.loginUrl || '/?app=anggota'}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-sm font-semibold text-white transition-colors"
-                  >
-                    <LogIn className="w-4 h-4" />
-                    <span>Masuk Aplikasi Anggota</span>
-                  </a>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setDownloadModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#7A233E] bg-[#240A13] hover:bg-[#361320] text-sm font-semibold text-rose-200 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Unduh Aplikasi SIPRAM</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-4 py-2.5 rounded-xl border border-[#4E2231] hover:bg-[#2C101A] text-sm font-medium text-[#DFC7CF] transition-colors"
-                >
-                  Daftarkan Anggota Lain
-                </button>
-
-                {isPreviewMode && (
-                  <button
-                    type="button"
-                    onClick={onExitToApp}
-                    className="px-4 py-2.5 rounded-xl border border-[#4E2231] hover:bg-[#2C101A] text-sm font-medium text-[#DFC7CF] transition-colors"
-                  >
-                    Kembali ke Pengaturan
-                  </button>
-                )}
               </div>
             </div>
           ) : (
@@ -1365,306 +1376,6 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       <footer className="relative z-10 max-w-6xl w-full mx-auto text-center text-[11px] text-[#9C7683] py-3">
         SIPRAM · {data.pengaturanAgenda.namaGugusDepan}
       </footer>
-
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <AnimatePresence>
-            {showSuccessPopup && submittedMember && (
-              <motion.div
-                key="registration-success-overlay"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.24 }}
-                className="modal-portal-overlay fixed inset-0 z-[9999] flex h-[100dvh] w-screen items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-y-auto"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="success-popup-title"
-                onClick={() => setShowSuccessPopup(false)}
-              >
-                <motion.div
-                  key="registration-success-card"
-                  initial={{ opacity: 0, scale: 0.88, y: 28 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.94, y: 18 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-                  className={`relative my-auto w-full max-w-[400px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] shadow-2xl border ${
-                    isLight
-                      ? 'bg-white border-emerald-200/80 shadow-emerald-950/15 text-slate-900'
-                      : 'bg-[#17070D] border-[#4A1E2E] shadow-black/60 text-[#F8EEF1]'
-                  }`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-              {/* Header bergaya e-wallet / m-banking */}
-              <div
-                className={`relative px-6 pt-8 pb-6 text-center overflow-hidden ${
-                  isLight
-                    ? 'bg-gradient-to-b from-emerald-50 via-emerald-50/40 to-white'
-                    : 'bg-gradient-to-b from-[#0A2922]/85 via-[#181016]/60 to-[#17070D]'
-                }`}
-              >
-                {/* Cahaya latar lembut */}
-                <div
-                  className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-emerald-500/20 blur-3xl"
-                  aria-hidden="true"
-                />
-                <div
-                  className="pointer-events-none absolute top-4 right-4 w-28 h-28 rounded-full bg-[#800020]/20 blur-2xl"
-                  aria-hidden="true"
-                />
-
-                {/* Animasi Ikon Sukses ala E-Wallet / M-Banking */}
-                <div className="relative mx-auto mb-5 w-28 h-28 flex items-center justify-center">
-                  {/* Gelombang riak konsentris 1 */}
-                  <motion.div
-                    initial={{ scale: 0.55, opacity: 0.7 }}
-                    animate={{ scale: 1.55, opacity: 0 }}
-                    transition={{ duration: 1.2, ease: 'easeOut', delay: 0.15 }}
-                    className="pointer-events-none absolute inset-2 rounded-full border-2 border-emerald-400/70"
-                  />
-                  {/* Gelombang riak konsentris 2 */}
-                  <motion.div
-                    initial={{ scale: 0.65, opacity: 0.55 }}
-                    animate={{ scale: 1.75, opacity: 0 }}
-                    transition={{ duration: 1.35, ease: 'easeOut', delay: 0.3 }}
-                    className="pointer-events-none absolute inset-2 rounded-full border border-emerald-300/60"
-                  />
-
-                  {/* Percikan titik halus melingkar (seperti animasi transfer berhasil) */}
-                  {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, idx) => {
-                    const rad = (angle * Math.PI) / 180;
-                    const dist = idx % 2 === 0 ? 54 : 46;
-                    const tx = Math.cos(rad) * dist;
-                    const ty = Math.sin(rad) * dist;
-                    const dotColor =
-                      idx % 3 === 0
-                        ? 'bg-emerald-400'
-                        : idx % 3 === 1
-                          ? 'bg-rose-400'
-                          : isLight
-                            ? 'bg-teal-500'
-                            : 'bg-white';
-                    return (
-                      <motion.span
-                        key={angle}
-                        aria-hidden="true"
-                        initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
-                        animate={{
-                          x: [0, tx],
-                          y: [0, ty],
-                          scale: [0, 1.15, 0],
-                          opacity: [0, 1, 0],
-                        }}
-                        transition={{
-                          duration: 0.75,
-                          delay: 0.22 + (idx % 2) * 0.06,
-                          ease: 'easeOut',
-                        }}
-                        className={`pointer-events-none absolute w-2 h-2 rounded-full ${dotColor}`}
-                      />
-                    );
-                  })}
-
-                  {/* Halo luar lembut */}
-                  <motion.div
-                    initial={{ scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.05 }}
-                    className="w-24 h-24 rounded-full bg-emerald-500/15 flex items-center justify-center"
-                  >
-                    {/* Lingkaran Hijau Solid Gradasi + Kilap + Centang Putih */}
-                    <motion.div
-                      initial={{ scale: 0, rotate: -18 }}
-                      animate={{ scale: 1, rotate: 0 }}
-                      transition={{ type: 'spring', stiffness: 360, damping: 20, delay: 0.08 }}
-                      className="relative w-[72px] h-[72px] rounded-full bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/40 overflow-hidden"
-                    >
-                      {/* Kilap diagonal lembut */}
-                      <motion.div
-                        aria-hidden="true"
-                        initial={{ x: '-140%' }}
-                        animate={{ x: '160%' }}
-                        transition={{ duration: 0.85, delay: 0.48, ease: 'easeInOut' }}
-                        className="pointer-events-none absolute inset-y-0 w-7 bg-white/35 skew-x-[-20deg]"
-                      />
-                      <svg
-                        viewBox="0 0 48 48"
-                        className="relative w-10 h-10"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <motion.path
-                          d="M12.5 25L20.5 33L36 16"
-                          stroke="#FFFFFF"
-                          strokeWidth="4.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          initial={{ pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1], delay: 0.24 }}
-                        />
-                      </svg>
-                    </motion.div>
-                  </motion.div>
-                </div>
-
-                {/* Label Status & Judul Utama */}
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, delay: 0.28 }}
-                  className="relative space-y-1.5"
-                >
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] uppercase text-emerald-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span>Pendaftaran Berhasil</span>
-                  </div>
-                  <h2
-                    id="success-popup-title"
-                    className={`text-xl font-extrabold leading-snug tracking-tight ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    Selamat! Anda Berhasil Menjadi Anggota DKR Selaawi
-                  </h2>
-                  {submittedAtLabel && (
-                    <p
-                      className={`text-xs ${
-                        isLight ? 'text-slate-500' : 'text-[#B894A1]'
-                      }`}
-                    >
-                      {submittedAtLabel} WIB
-                    </p>
-                  )}
-                </motion.div>
-              </div>
-
-              {/* Garis putus-putus ala struk e-wallet / m-banking */}
-              <div className="relative flex items-center px-4" aria-hidden="true">
-                <div
-                  className={`w-full border-t border-dashed ${
-                    isLight ? 'border-slate-200' : 'border-[#4A1E2E]'
-                  }`}
-                />
-              </div>
-
-              {/* Ringkasan Struk Keanggotaan */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.32, delay: 0.38 }}
-                className="px-6 py-5 space-y-3 text-xs"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                    Nama Lengkap
-                  </span>
-                  <span
-                    className={`font-semibold text-right truncate max-w-[60%] ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    {submittedMember.nama}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                    No. NTA / Kode
-                  </span>
-                  <span
-                    className={`font-mono font-bold text-right ${
-                      isLight ? 'text-emerald-700' : 'text-emerald-300'
-                    }`}
-                  >
-                    {submittedMember.nta}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                    Golongan / SKU
-                  </span>
-                  <span
-                    className={`font-medium text-right ${
-                      isLight ? 'text-slate-800' : 'text-[#F8EEF1]'
-                    }`}
-                  >
-                    {submittedMember.golongan} · {submittedMember.tingkatan}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                    Ambalan / Satuan
-                  </span>
-                  <span
-                    className={`font-medium text-right truncate max-w-[60%] ${
-                      isLight ? 'text-slate-800' : 'text-[#F8EEF1]'
-                    }`}
-                  >
-                    {submittedMember.ambalan}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                    Status
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span>Aktif · DKR Selaawi</span>
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Tombol Utama */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.46 }}
-                className={`px-6 pb-6 pt-1 space-y-2.5 ${isLight ? 'bg-white' : 'bg-[#17070D]'}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setShowSuccessPopup(false)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30"
-                >
-                  <span>Lihat Detail &amp; Akun Saya</span>
-                </button>
-                {onOpenMemberAppLogin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowSuccessPopup(false);
-                      onOpenMemberAppLogin(
-                        submittedResult?.credentials?.username || submittedMember?.email || ''
-                      );
-                    }}
-                    className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border text-xs font-bold transition-colors ${
-                      isLight
-                        ? 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-[#800020]'
-                        : 'border-[#5E283B] bg-[#240A13] hover:bg-[#361320] text-rose-200'
-                    }`}
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>Langsung Masuk Aplikasi Anggota</span>
-                  </button>
-                )}
-                <p
-                  className={`text-center text-[11px] ${
-                    isLight ? 'text-slate-500' : 'text-[#9C7683]'
-                  }`}
-                >
-                  {syncStatus === 'syncing'
-                    ? 'Menyiapkan akun & mengirim email konfirmasi di latar belakang...'
-                    : syncStatus === 'saved' && submittedResult?.emailSent
-                      ? 'Email ucapan selamat & akun default telah terkirim.'
-                      : 'Detail akun aplikasi anggota tersedia di halaman berikutnya.'}
-                </p>
-              </motion.div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
 
       <SipramyaAppDownloadModal
         isOpen={downloadModalOpen}
