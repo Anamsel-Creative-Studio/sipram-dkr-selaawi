@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'framer-motion';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
-  Activity,
   ArrowLeft,
   Award,
   Bell,
@@ -12,18 +10,15 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   Copy,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
-  Flame,
   Gift,
   History,
   IdCard,
   KeyRound,
-  MapPin,
   Medal,
   Megaphone,
   Move,
@@ -32,7 +27,6 @@ import {
   Plus,
   Printer,
   QrCode,
-  Search,
   Settings,
   Smartphone,
   Star,
@@ -42,7 +36,6 @@ import {
   User,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { INITIAL_SEED_DATA } from '../../data/seedData';
@@ -62,11 +55,19 @@ import {
   UserPermissions,
 } from '../../types/sipramuka';
 import {
-  ACTIVITY_POINT_RULES,
   awardAdminMemberBonus,
   buildMemberLeaderboard,
   MemberLeaderboardEntry,
 } from '../../utils/activityPoints';
+import {
+  EditorialBottomDock,
+  EditorialCoverImage,
+  EditorialSearchInput,
+  EditorialTopNav,
+} from '../shared/EditorialChrome';
+import { BeritaSection } from '../shared/BeritaSection';
+import { AgendaSection } from '../shared/AgendaSection';
+import { LeaderboardSection } from '../shared/LeaderboardSection';
 import { todayISODate } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { downloadKartuAnggotaPng } from '../../utils/ktaDownload';
@@ -198,39 +199,6 @@ function formatIndonesianDate(value?: string): string {
 }
 
 
-const EditorialImage: React.FC<{
-  src?: string;
-  alt: string;
-  className?: string;
-  fallbackLabel?: string;
-}> = ({ src, alt, className = 'w-full h-full object-cover', fallbackLabel }) => {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  if (src && !failed) {
-    return (
-      <img
-        src={src}
-        alt={alt}
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        className={className}
-      />
-    );
-  }
-
-  return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#800020]/25 via-[#4C0519]/20 to-transparent news-muted p-4 text-center">
-      <Newspaper className="w-7 h-7 opacity-60" />
-      {fallbackLabel && (
-        <span className="text-[11px] font-medium line-clamp-1 opacity-75">{fallbackLabel}</span>
-      )}
-    </div>
-  );
-};
 
 const MemberAvatarCell: React.FC<{ photoURL?: string; name: string; size?: 'sm' | 'md' }> = ({
   photoURL,
@@ -1195,53 +1163,13 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   return (
     <div className="news-editorial relative pb-24 lg:pb-6 space-y-5">
       {/* Desktop: Submenu Horizontal di Atas Tampilan Kelola Aplikasi (Ikon + Nama) */}
-      <div className="hidden lg:block no-print">
-        <nav
-          role="tablist"
-          aria-orientation="horizontal"
-          aria-label="Navigasi Kelola Aplikasi"
-          className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
-        >
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = resolvedTab === item.id;
-            return (
-              <motion.button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-current={active ? 'page' : undefined}
-                whileTap={{ scale: 0.96 }}
-                transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                onClick={() => onSelectSubmenu(item.id)}
-                className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'news-nav-btn-active text-white'
-                    : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="kelola-top-pill"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                    className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
-                    aria-hidden="true"
-                  />
-                )}
-                <motion.span
-                  animate={{ scale: active ? 1.08 : 1 }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                  className="relative z-10 flex items-center shrink-0"
-                >
-                  <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
-                </motion.span>
-                <span className="relative z-10">{item.label}</span>
-              </motion.button>
-            );
-          })}
-        </nav>
-      </div>
+      <EditorialTopNav
+        items={navItems}
+        activeId={resolvedTab}
+        onSelect={onSelectSubmenu}
+        layoutId="kelola-top-pill"
+        ariaLabel="Navigasi Kelola Aplikasi"
+      />
 
       {/* Main Responsive Grid: Single-column Mobile, Fluid Tablet, Asymmetric Editorial Desktop */}
       <div className="kelola-mobile-zoom grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
@@ -1271,26 +1199,12 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
               resolvedTab === 'agenda-aplikasi' ||
               resolvedTab === 'leaderboard-aplikasi' ||
               resolvedTab === 'profil-aplikasi') && (
-              <div className="relative flex-1 lg:max-w-sm">
-                <Search className="w-4 h-4 news-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={activeSearchValue}
-                  onChange={(e) => handleActiveSearchChange(e.target.value)}
-                  placeholder={activeSearchPlaceholder}
-                  className="news-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
-                />
-                {activeSearchValue && (
-                  <button
-                    type="button"
-                    onClick={() => handleActiveSearchChange('')}
-                    aria-label="Hapus pencarian"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full news-muted hover:news-ink"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              <EditorialSearchInput
+                value={activeSearchValue}
+                onChange={handleActiveSearchChange}
+                placeholder={activeSearchPlaceholder}
+                className="flex-1 lg:max-w-sm"
+              />
             )}
 
             {resolvedTab === 'berita-aplikasi' && permissions.canCreate && (
@@ -1306,47 +1220,22 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           </div>
 
           {/* =========================================================
-              1. BERITA (APPLE NEWS+ "TODAY" EDITORIAL FEED)
+              1. BERITA (UNIFIED SHARED COMPONENT)
              ========================================================= */}
           {resolvedTab === 'berita-aplikasi' && (
-            <div className="space-y-6">
-              {/* Interactive Category Filter Pills */}
-              <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
-                {KATEGORI_LIST.map((cat) => {
-                  const active = beritaCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setBeritaCategory(cat)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] ${
-                        active ? 'news-pill-filter-active' : 'news-pill-filter'
-                      }`}
-                    >
-                      <span>{cat}</span>
-                      {cat !== 'Semua' && (
-                        <span className="opacity-65 tabular-nums text-[11px]">
-                          {kategoriCounts[cat]}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Section Header: Accent Heading + Quiet Metadata */}
-              <div className="flex flex-wrap items-end justify-between gap-3 px-1">
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight news-accent">
-                    Berita Utama
-                  </h2>
-                  <p className="text-xs news-muted mt-0.5 tabular-nums">
-                    {isUsingFallbackBerita
-                      ? 'Menampilkan 4 berita bawaan · Sinkronkan ke Cloud Firestore untuk mulai mengelola'
-                      : `${data.berita.length} berita aktif tayang di Beranda Aplikasi Anggota`}
-                  </p>
-                </div>
-
+            <BeritaSection
+              selectedCategory={beritaCategory}
+              onSelectCategory={setBeritaCategory}
+              kategoriCounts={kategoriCounts}
+              heroBerita={heroBerita}
+              secondaryBerita={secondaryBerita}
+              subtitle={
+                isUsingFallbackBerita
+                  ? 'Menampilkan 4 berita bawaan · Sinkronkan ke Cloud Firestore untuk mulai mengelola'
+                  : `${data.berita.length} berita aktif tayang di Beranda Aplikasi Anggota`
+              }
+              emptyDescription="Ubah kata kunci pencarian, pilih kategori lain, atau publikasikan postingan baru."
+              headerActions={
                 <div className="flex items-center gap-2">
                   {isUsingFallbackBerita && permissions.canCreate && (
                     <button
@@ -1369,371 +1258,163 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                     </button>
                   )}
                 </div>
-              </div>
-
-              {/* Empty State */}
-              {!heroBerita ? (
-                <div className="news-card rounded-3xl p-10 text-center space-y-2.5">
-                  <Newspaper className="w-9 h-9 mx-auto news-muted opacity-70" />
-                  <div className="text-sm font-bold news-ink">Tidak ada berita yang sesuai</div>
-                  <p className="text-xs news-muted max-w-sm mx-auto">
-                    Ubah kata kunci pencarian, pilih kategori lain, atau publikasikan postingan baru.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  {/* HERO FEATURED STORY CARD (Matches Top Stories Big Card) */}
-                  <article className="news-card news-card-interactive rounded-3xl overflow-hidden flex flex-col">
-                    <div className="relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/10] overflow-hidden bg-slate-900/10">
-                      <EditorialImage
-                        src={heroBerita.gambar}
-                        alt={heroBerita.judul}
-                        fallbackLabel={heroBerita.judul}
-                      />
-                    </div>
-
-                    <div className="p-5 sm:p-6 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-extrabold news-ink tracking-tight truncate">
-                            {heroBerita.penulis}
-                          </span>
-                          <span className="news-muted" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="news-accent font-bold whitespace-nowrap">
-                            {heroBerita.kategori}
-                          </span>
-                          <span className="news-muted" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="news-muted tabular-nums whitespace-nowrap">
-                            {heroBerita.tanggal}
-                          </span>
-                        </div>
-                        {heroBerita.unggulan && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold news-accent whitespace-nowrap">
-                            <Star className="w-3.5 h-3.5 fill-current" />
-                            <span>Utama</span>
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight news-ink leading-snug [text-wrap:balance]">
-                        {heroBerita.judul}
-                      </h3>
-
-                      <p className="text-sm news-ink-secondary leading-relaxed line-clamp-2 max-w-3xl">
-                        {heroBerita.ringkasan}
-                      </p>
-
-                      <div className="pt-3 border-t news-hairline flex flex-wrap items-center justify-between gap-3">
-                        {!isUsingFallbackBerita && permissions.canEdit ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateBerita(heroBerita.id, { unggulan: !heroBerita.unggulan })
-                            }
-                            className={`inline-flex items-center gap-1.5 text-xs font-bold transition-colors ${
-                              heroBerita.unggulan
-                                ? 'news-accent'
-                                : 'news-muted hover:news-ink'
-                            }`}
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${heroBerita.unggulan ? 'fill-current' : ''}`}
-                            />
-                            <span>
-                              {heroBerita.unggulan ? 'Berita Utama Aktif' : 'Jadikan Utama'}
-                            </span>
-                          </button>
-                        ) : (
-                          <span className="text-xs news-muted font-medium">
-                            {isUsingFallbackBerita ? 'Template Bawaan' : 'Publikasi Aktif'}
-                          </span>
-                        )}
-
-                        <div className="flex items-center gap-1.5">
-                          {permissions.canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => openEditBerita(heroBerita)}
-                              className="news-pill-filter inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                              title="Edit berita"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-                          )}
-                          {!isUsingFallbackBerita && permissions.canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteBerita(heroBerita)}
-                              className="news-pill-filter inline-flex items-center justify-center w-8 h-8 rounded-full text-rose-500 hover:bg-rose-500/10"
-                              title="Hapus berita"
-                              aria-label="Hapus berita"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-
-                  {/* SECONDARY COMPACT HORIZONTAL STORY CARDS (Matches Reference Bottom Story Rows) */}
-                  {secondaryBerita.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {secondaryBerita.map((item) => (
-                        <article
-                          key={item.id}
-                          className="news-card news-card-interactive rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4"
-                        >
-                          <div className="flex items-start justify-between gap-3.5">
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-                                <span className="news-ink font-bold truncate">{item.penulis}</span>
-                                <span className="news-muted" aria-hidden="true">
-                                  ·
-                                </span>
-                                <span className="news-accent shrink-0">{item.kategori}</span>
-                              </div>
-                              <h3 className="text-[15px] sm:text-base font-extrabold news-ink leading-snug line-clamp-3">
-                                {item.judul}
-                              </h3>
-                              <p className="text-xs news-muted line-clamp-2 leading-relaxed">
-                                {item.ringkasan}
-                              </p>
-                            </div>
-
-                            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-slate-900/10">
-                              <EditorialImage src={item.gambar} alt={item.judul} />
-                            </div>
-                          </div>
-
-                          <div className="pt-3 border-t news-hairline flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 text-[11px] news-muted tabular-nums min-w-0">
-                              <span>{item.tanggal}</span>
-                              {item.unggulan && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="inline-flex items-center gap-1 font-bold news-accent">
-                                    <Star className="w-3 h-3 fill-current" />
-                                    <span>Utama</span>
-                                  </span>
-                                </>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-1 shrink-0">
-                              {!isUsingFallbackBerita && permissions.canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onUpdateBerita(item.id, { unggulan: !item.unggulan })
-                                  }
-                                  className={`p-2 rounded-full transition-colors ${
-                                    item.unggulan
-                                      ? 'news-accent'
-                                      : 'news-muted hover:news-ink'
-                                  }`}
-                                  title={item.unggulan ? 'Hapus dari Utama' : 'Jadikan Utama'}
-                                  aria-label={item.unggulan ? 'Hapus dari Utama' : 'Jadikan Utama'}
-                                >
-                                  <Star
-                                    className={`w-3.5 h-3.5 ${item.unggulan ? 'fill-current' : ''}`}
-                                  />
-                                </button>
-                              )}
-                              {permissions.canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={() => openEditBerita(item)}
-                                  className="p-2 rounded-full news-muted hover:news-ink transition-colors"
-                                  title="Edit berita"
-                                  aria-label="Edit berita"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              {!isUsingFallbackBerita && permissions.canDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteBerita(item)}
-                                  className="p-2 rounded-full text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                  title="Hapus berita"
-                                  aria-label="Hapus berita"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
+              }
+              renderHeroFooter={(hero) => (
+                <>
+                  {!isUsingFallbackBerita && permissions.canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateBerita(hero.id, { unggulan: !hero.unggulan })}
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold transition-colors ${
+                        hero.unggulan ? 'news-accent' : 'news-muted hover:news-ink'
+                      }`}
+                    >
+                      <Star className={`w-3.5 h-3.5 ${hero.unggulan ? 'fill-current' : ''}`} />
+                      <span>{hero.unggulan ? 'Berita Utama Aktif' : 'Jadikan Utama'}</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs news-muted font-medium">
+                      {isUsingFallbackBerita ? 'Template Bawaan' : 'Publikasi Aktif'}
+                    </span>
                   )}
-                </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {permissions.canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => openEditBerita(hero)}
+                        className="news-pill-filter inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                        title="Edit berita"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                    {!isUsingFallbackBerita && permissions.canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteBerita(hero)}
+                        className="news-pill-filter inline-flex items-center justify-center w-8 h-8 rounded-full text-rose-500 hover:bg-rose-500/10"
+                        title="Hapus berita"
+                        aria-label="Hapus berita"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </>
               )}
-            </div>
+              renderSecondaryFooter={(item) => (
+                <>
+                  <div className="flex items-center gap-2 news-muted tabular-nums min-w-0">
+                    <span>{item.tanggal}</span>
+                    {item.unggulan && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1 font-bold news-accent">
+                          <Star className="w-3 h-3 fill-current" />
+                          <span>Utama</span>
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!isUsingFallbackBerita && permissions.canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBerita(item.id, { unggulan: !item.unggulan })}
+                        className={`p-2 rounded-full transition-colors ${
+                          item.unggulan ? 'news-accent' : 'news-muted hover:news-ink'
+                        }`}
+                        title={item.unggulan ? 'Hapus dari Utama' : 'Jadikan Utama'}
+                        aria-label={item.unggulan ? 'Hapus dari Utama' : 'Jadikan Utama'}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${item.unggulan ? 'fill-current' : ''}`} />
+                      </button>
+                    )}
+                    {permissions.canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => openEditBerita(item)}
+                        className="p-2 rounded-full news-muted hover:news-ink transition-colors"
+                        title="Edit berita"
+                        aria-label="Edit berita"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {!isUsingFallbackBerita && permissions.canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteBerita(item)}
+                        className="p-2 rounded-full text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        title="Hapus berita"
+                        aria-label="Hapus berita"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            />
           )}
 
           {/* =========================================================
-              2. AGENDA (APPLE NEWS+ "DISCOVER" LAYOUT)
+              2. AGENDA (UNIFIED SHARED COMPONENT)
              ========================================================= */}
           {resolvedTab === 'agenda-aplikasi' && (
-            <div className="space-y-5">
-              {/* Segmented Status Filter Pills */}
-              <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
-                {(['Semua', ...AGENDA_STATUS_OPTIONS] as const).map((st) => {
-                  const active = agendaStatusFilter === st;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setAgendaStatusFilter(st)}
-                      className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] ${
-                        active ? 'news-pill-filter-active' : 'news-pill-filter'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Editorial Lead & Self-Registration Toggle */}
-              <div className="news-card rounded-3xl p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-sm sm:text-base font-extrabold news-ink">
-                    Pendaftaran Kegiatan Mandiri
+            <AgendaSection
+              selectedStatus={agendaStatusFilter}
+              onSelectStatus={setAgendaStatusFilter}
+              filteredAgendas={filteredAgendas}
+              totalAgendasCount={data.agenda.length}
+              highlightedAgendaId={highlightedAgendaId}
+              agendaCardRefs={agendaCardRefs}
+              emptyDescription="Agenda kegiatan yang dibuat dari menu Agenda akan otomatis muncul di sini."
+              showStatusMeta={false}
+              showCatatan={false}
+              topSlot={
+                <div className="news-card rounded-3xl p-5 flex items-center justify-between gap-4">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-sm sm:text-base font-extrabold news-ink">
+                      Pendaftaran Kegiatan Mandiri
+                    </div>
+                    <p className="text-xs news-muted leading-relaxed">
+                      Anggota dapat menekan &ldquo;Daftar Kegiatan&rdquo; di Aplikasi Anggota untuk
+                      langsung memperoleh tiket QR.
+                    </p>
                   </div>
-                  <p className="text-xs news-muted leading-relaxed">
-                    Anggota dapat menekan &ldquo;Daftar Kegiatan&rdquo; di Aplikasi Anggota untuk
-                    langsung memperoleh tiket QR.
-                  </p>
+                  <SwitchToggle
+                    checked={agendaSelfReg}
+                    disabled={!permissions.canEdit}
+                    onChange={handleToggleSelfRegister}
+                    ariaLabel="Izinkan Pendaftaran Kegiatan Mandiri"
+                  />
                 </div>
-                <SwitchToggle
-                  checked={agendaSelfReg}
-                  disabled={!permissions.canEdit}
-                  onChange={handleToggleSelfRegister}
-                  ariaLabel="Izinkan Pendaftaran Kegiatan Mandiri"
-                />
-              </div>
-
-              <div className="flex items-baseline justify-between px-1">
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight news-ink">
-                    Untuk Anggota
-                  </h2>
-                  <p className="text-xs news-muted mt-0.5 tabular-nums">
-                    {filteredAgendas.length} kegiatan ditampilkan dari {data.agenda.length} agenda
-                    terdaftar
-                  </p>
-                </div>
-              </div>
-
-              {filteredAgendas.length === 0 ? (
-                <div className="news-card rounded-3xl p-10 text-center space-y-2.5">
-                  <CalendarDays className="w-9 h-9 mx-auto news-muted opacity-70" />
-                  <div className="text-sm font-bold news-ink">
-                    Tidak ada agenda pada filter ini
-                  </div>
-                  <p className="text-xs news-muted max-w-sm mx-auto">
-                    Agenda kegiatan yang dibuat dari menu Agenda akan otomatis muncul di sini.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredAgendas.map((ev) => {
-                    const pct =
-                      ev.kuota > 0 ? Math.min(100, Math.round((ev.terdaftar / ev.kuota) * 100)) : 0;
-                    const isHighlighted = highlightedAgendaId === ev.id;
-                    return (
-                      <article
-                        key={ev.id}
-                        ref={(el) => {
-                          agendaCardRefs.current[ev.id] = el;
-                        }}
-                        className={`news-card news-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 scroll-mt-24 transition-shadow duration-300 ${
-                          isHighlighted ? 'ring-2 ring-rose-500 shadow-lg shadow-rose-500/20' : ''
-                        }`}
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-0.5">
-                              {ev.kode && (
-                                <div className="text-[11px] font-bold news-accent tabular-nums">
-                                  {ev.kode}
-                                </div>
-                              )}
-                              <h3 className="text-base font-extrabold news-ink leading-snug">
-                                {ev.nama}
-                              </h3>
-                            </div>
-                            <span className="text-xs font-extrabold news-ink tabular-nums shrink-0">
-                              {ev.terdaftar}/{ev.kuota}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 text-xs news-ink-secondary">
-                            <div className="flex items-center gap-2">
-                              <CalendarDays className="w-3.5 h-3.5 news-accent shrink-0" />
-                              <span className="tabular-nums">{ev.tanggal}</span>
-                              {ev.waktu && (
-                                <>
-                                  <span className="news-muted" aria-hidden="true">
-                                    ·
-                                  </span>
-                                  <Clock className="w-3.5 h-3.5 news-muted shrink-0" />
-                                  <span className="tabular-nums">{ev.waktu}</span>
-                                </>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="w-3.5 h-3.5 news-muted shrink-0" />
-                              <span className="truncate">{ev.lokasi}</span>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px] news-muted tabular-nums">
-                              <span>Keterisian Kuota</span>
-                              <span className="font-bold news-ink">{pct}%</span>
-                            </div>
-                            <div className="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden">
-                              <div
-                                style={{ width: `${pct}%` }}
-                                className="h-full rounded-full news-accent-bg transition-all duration-300"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="pt-3 border-t news-hairline flex items-center justify-between gap-3">
-                          <span className="text-xs font-medium news-muted">Status Aplikasi</span>
-                          <select
-                            value={ev.status}
-                            disabled={!permissions.canEdit}
-                            onChange={(e) =>
-                              onUpdateAgenda(ev.id, { status: e.target.value as Agenda['status'] })
-                            }
-                            aria-label={`Ubah status ${ev.nama}`}
-                            className="news-input px-3 py-1.5 rounded-full text-xs font-bold"
-                          >
-                            {AGENDA_STATUS_OPTIONS.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+              }
+              renderCardFooter={(ev) => (
+                <>
+                  <span className="text-xs font-medium news-muted">Status Aplikasi</span>
+                  <select
+                    value={ev.status}
+                    disabled={!permissions.canEdit}
+                    onChange={(e) =>
+                      onUpdateAgenda(ev.id, { status: e.target.value as Agenda['status'] })
+                    }
+                    aria-label={`Ubah status ${ev.nama}`}
+                    className="news-input px-3 py-1.5 rounded-full text-xs font-bold"
+                  >
+                    {AGENDA_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </>
               )}
-            </div>
+            />
           )}
 
           {/* =========================================================
@@ -1913,7 +1594,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                 <div className="px-1 text-xs font-bold news-muted">Pratinjau Kartu Beranda</div>
                 <article className="news-card rounded-3xl overflow-hidden max-w-xl">
                   <div className="aspect-[16/9] bg-slate-900/10 overflow-hidden">
-                    <EditorialImage
+                    <EditorialCoverImage
                       src={formGambar}
                       alt={formJudul || 'Pratinjau sampul berita'}
                     />
@@ -2183,251 +1864,46 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           )}
 
           {/* =========================================================
-              4B. LEADERBOARD KEAKTIFAN ANGGOTA (POIN AKTIVITAS)
+              4B. LEADERBOARD KEAKTIFAN ANGGOTA (UNIFIED SHARED COMPONENT)
              ========================================================= */}
           {resolvedTab === 'leaderboard-aplikasi' && (
-            <div className="space-y-6">
-              {/* Mobile Search Input */}
-              <div className="md:hidden relative">
-                <Search className="w-4 h-4 news-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={leaderboardSearch}
-                  onChange={(e) => setLeaderboardSearch(e.target.value)}
-                  placeholder="Cari nama anggota, NTA, atau ambalan..."
-                  className="news-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
-                />
-                {leaderboardSearch && (
+            <LeaderboardSection
+              leaderboardEntries={leaderboardEntries}
+              filteredLeaderboard={filteredLeaderboard}
+              accountsLoading={accountsLoading}
+              search={leaderboardSearch}
+              onChangeSearch={setLeaderboardSearch}
+              sortMode={leaderboardSort}
+              onChangeSort={setLeaderboardSort}
+              subtitle={`Peringkat ${leaderboardSummary.count} akun aplikasi anggota berdasarkan poin aktivitas dan keikutsertaan`}
+              fallbackAmbalan={data.pengaturanAgenda.namaGugusDepan}
+              onSelectEntry={(entry) => setDetailLeaderboardUid(entry.uid)}
+              renderRowActions={(entry) => (
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setLeaderboardSearch('')}
-                    aria-label="Hapus pencarian"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full news-muted hover:news-ink"
+                    onClick={() => setDetailLeaderboardUid(entry.uid)}
+                    className="news-pill-filter inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+                    title="Lihat rincian poin dan riwayat aktivitas"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <History className="w-3.5 h-3.5" />
+                    <span>Detail</span>
                   </button>
-                )}
-              </div>
 
-              {/* Section Header + Sort Control */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
-                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight news-ink">
-                      Leaderboard Keaktifan
-                    </h2>
-                  </div>
-                  <p className="text-xs news-muted mt-0.5 tabular-nums">
-                    Peringkat {leaderboardSummary.count} akun aplikasi anggota berdasarkan poin aktivitas dan keikutsertaan
-                  </p>
+                  {permissions.canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openBonusModal(entry)}
+                      className="news-btn-accent inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+                      title="Tambah atau sesuaikan poin aktivitas anggota"
+                    >
+                      <Gift className="w-3.5 h-3.5" />
+                      <span>Poin</span>
+                    </button>
+                  )}
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-semibold news-muted">Urutkan:</span>
-                  <select
-                    value={leaderboardSort}
-                    onChange={(e) =>
-                      setLeaderboardSort(e.target.value as 'total' | 'app' | 'streak' | 'checkin')
-                    }
-                    aria-label="Urutkan leaderboard"
-                    className="news-input px-3 py-1.5 rounded-full text-xs font-semibold"
-                  >
-                    <option value="total">Total Poin</option>
-                    <option value="app">Poin Aplikasi</option>
-                    <option value="streak">Streak Harian</option>
-                    <option value="checkin">Kehadiran Agenda</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Main Ranking Table / List */}
-              <section className="news-card rounded-3xl overflow-hidden">
-                {accountsLoading ? (
-                  <div className="p-10 text-center space-y-2">
-                    <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-500 animate-spin" />
-                    <div className="text-xs news-muted">Memuat peringkat poin anggota...</div>
-                  </div>
-                ) : filteredLeaderboard.length === 0 ? (
-                  <div className="p-10 text-center space-y-2">
-                    <Trophy className="w-8 h-8 mx-auto news-muted opacity-70" />
-                    <div className="text-sm font-bold news-ink">
-                      {leaderboardEntries.length === 0
-                        ? 'Belum ada akun aplikasi anggota'
-                        : 'Tidak ada anggota yang sesuai filter'}
-                    </div>
-                    <p className="text-xs news-muted max-w-md mx-auto">
-                      {leaderboardEntries.length === 0
-                        ? 'Anggota yang masuk ke Aplikasi Anggota otomatis tercatat di sini dan mulai mengumpulkan poin keaktifan.'
-                        : 'Ubah kata kunci pencarian atau filter golongan untuk melihat anggota lain.'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="news-divide">
-                    {filteredLeaderboard.map((entry) => {
-                      const topMax = Math.max(1, leaderboardEntries[0]?.totalPoints ?? 1);
-                      const progressPct = Math.min(
-                        100,
-                        Math.round((entry.totalPoints / topMax) * 100)
-                      );
-                      const rankColor =
-                        entry.rank === 1
-                          ? 'text-amber-400'
-                          : entry.rank === 2
-                            ? 'text-emerald-500'
-                            : entry.rank === 3
-                              ? 'news-accent'
-                              : 'news-muted';
-                      const tierColor =
-                        entry.tier.tone === 'amber'
-                          ? 'text-amber-400'
-                          : entry.tier.tone === 'emerald'
-                            ? 'text-emerald-500'
-                            : entry.tier.tone === 'burgundy'
-                              ? 'news-accent'
-                              : 'news-muted';
-
-                      return (
-                        <div
-                          key={entry.uid}
-                          className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                            <div
-                              className={`w-8 text-center text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${rankColor}`}
-                            >
-                              #{entry.rank}
-                            </div>
-
-                            <MemberAvatarCell
-                              photoURL={entry.account.photoURL}
-                              name={entry.account.nama}
-                            />
-
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailLeaderboardUid(entry.uid)}
-                                  className="text-sm font-extrabold news-ink hover:news-accent transition-colors text-left truncate cursor-pointer"
-                                >
-                                  {entry.account.nama}
-                                </button>
-                                <span className={`text-[11px] font-bold ${tierColor}`}>
-                                  {entry.tier.label}
-                                </span>
-                                {entry.streak > 0 && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 tabular-nums">
-                                    <Flame className="w-3 h-3" />
-                                    <span>{entry.streak}h</span>
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="text-[11px] news-muted truncate tabular-nums">
-                                {[
-                                  entry.account.nta || 'Tanpa NTA',
-                                  entry.account.ambalan,
-                                  `App ${entry.appPoints}`,
-                                  entry.checkInCount > 0 ? `Hadir ${entry.checkInPoints}` : null,
-                                  entry.karierPoints > 0 ? `Karier ${entry.karierPoints}` : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </div>
-
-                              <div className="w-full max-w-xs h-1.5 rounded-full bg-slate-500/20 overflow-hidden">
-                                <div
-                                  style={{ width: `${progressPct}%` }}
-                                  className="h-full rounded-full news-accent-bg transition-all duration-300"
-                                />
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-11 sm:pl-0">
-                            <div className="text-left sm:text-right tabular-nums">
-                              <div className="text-base sm:text-lg font-extrabold news-ink">
-                                {entry.totalPoints.toLocaleString('id-ID')}
-                              </div>
-                              <div className="text-[11px] news-muted">poin</div>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setDetailLeaderboardUid(entry.uid)}
-                                className="news-pill-filter inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
-                                title="Lihat rincian poin dan riwayat aktivitas"
-                              >
-                                <History className="w-3.5 h-3.5" />
-                                <span>Detail</span>
-                              </button>
-
-                              {permissions.canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={() => openBonusModal(entry)}
-                                  className="news-btn-accent inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer"
-                                  title="Tambah atau sesuaikan poin aktivitas anggota"
-                                >
-                                  <Gift className="w-3.5 h-3.5" />
-                                  <span>Poin</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              {/* Panduan Aturan Poin Aktivitas */}
-              <section className="news-card rounded-3xl p-5 sm:p-6 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 news-accent shrink-0" />
-                  <h3 className="text-sm font-extrabold news-ink">
-                    Sistem Perolehan Poin Aktivitas Anggota
-                  </h3>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="py-2 border-b sm:border-b-0 sm:border-r news-hairline sm:pr-3">
-                    <div className="font-bold text-amber-400 tabular-nums">
-                      +{ACTIVITY_POINT_RULES.DAILY_LOGIN} / hari (+{ACTIVITY_POINT_RULES.STREAK_BONUS} streak)
-                    </div>
-                    <div className="news-muted mt-0.5">
-                      Membuka Aplikasi Anggota setiap hari
-                    </div>
-                  </div>
-                  <div className="py-2 border-b sm:border-b-0 lg:border-r news-hairline sm:pr-3">
-                    <div className="font-bold news-accent tabular-nums">
-                      +{ACTIVITY_POINT_RULES.READ_BERITA} &amp; +{ACTIVITY_POINT_RULES.SHARE_BERITA} poin
-                    </div>
-                    <div className="news-muted mt-0.5">
-                      Membaca &amp; membagikan berita organisasi
-                    </div>
-                  </div>
-                  <div className="py-2 border-b sm:border-b-0 sm:border-r news-hairline sm:pr-3">
-                    <div className="font-bold text-emerald-500 tabular-nums">
-                      +{ACTIVITY_POINT_RULES.REGISTER_AGENDA} &amp; +{ACTIVITY_POINT_RULES.CHECKIN_AGENDA} poin
-                    </div>
-                    <div className="news-muted mt-0.5">
-                      Mendaftar agenda &amp; hadir Cek-In QR
-                    </div>
-                  </div>
-                  <div className="py-2">
-                    <div className="font-bold news-ink tabular-nums">
-                      +{ACTIVITY_POINT_RULES.COMPLETE_PROFILE} &amp; Bonus Pengurus
-                    </div>
-                    <div className="news-muted mt-0.5">
-                      Melengkapi profil, SKU/Diklat &amp; apresiasi
-                    </div>
-                  </div>
-                </div>
-              </section>
-            </div>
+              )}
+            />
           )}
 
           {/* =========================================================
@@ -2500,7 +1976,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                   <section className="news-card rounded-3xl overflow-hidden">
                     <div className="relative h-40 sm:h-52 lg:h-56 w-full overflow-hidden">
                       <div className="news-banner-fade-mask absolute inset-0 bg-gradient-to-br from-[#4C0519] via-[#800020] to-[#1A070D]">
-                        <EditorialImage
+                        <EditorialCoverImage
                           src={profileBannerSrc}
                           alt="Banner Profil Aplikasi Anggota"
                           className="w-full h-full object-cover"
@@ -3676,55 +3152,14 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
 
       {/* =========================================================
           MOBILE & TABLET: FLOATING LIQUID GLASS DOCK
-          (Matches iOS 26 Apple News+ Bottom Dock in Reference)
          ========================================================= */}
-      <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-center pointer-events-none">
-        <nav
-          aria-label="Navigasi Bawah Kelola Aplikasi"
-          className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-6 items-center flex-1 max-w-[440px]"
-        >
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = resolvedTab === item.id;
-            return (
-              <motion.button
-                key={item.id}
-                type="button"
-                whileTap={{ scale: 0.86 }}
-                transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                onClick={() => onSelectSubmenu(item.id)}
-                aria-label={item.label}
-                title={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                  isActive
-                    ? 'news-nav-btn-active text-white'
-                    : 'news-ink-secondary hover:news-ink'
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="kelola-dock-pill"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                    className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
-                    aria-hidden="true"
-                  />
-                )}
-                <motion.span
-                  animate={{
-                    scale: isActive ? 1.15 : 1,
-                    y: isActive ? -0.5 : 0,
-                  }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                  className="relative z-10 flex items-center justify-center"
-                >
-                  <Icon className="w-[18px] h-[18px]" />
-                </motion.span>
-              </motion.button>
-            );
-          })}
-        </nav>
-      </div>
+      <EditorialBottomDock
+        items={navItems}
+        activeId={resolvedTab}
+        onSelect={onSelectSubmenu}
+        layoutId="kelola-dock-pill"
+        ariaLabel="Navigasi Bawah Kelola Aplikasi"
+      />
 
       {/* Modal Create/Edit Berita */}
       <Modal
