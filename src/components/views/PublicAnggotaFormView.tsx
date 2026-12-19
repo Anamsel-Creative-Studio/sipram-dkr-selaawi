@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Camera,
@@ -166,9 +167,22 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submittedResult, setSubmittedResult] = useState<PublicAnggotaSubmissionResult | null>(null);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [copiedNta, setCopiedNta] = useState(false);
   const [copiedCredField, setCopiedCredField] = useState<'username' | 'password' | null>(null);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+
+  // Tutup popup sukses dengan tombol Escape
+  useEffect(() => {
+    if (!showSuccessPopup) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSuccessPopup(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSuccessPopup]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadJobRef = useRef(0);
@@ -233,6 +247,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
     setFoto('');
     setSubmitError('');
     setSubmittedResult(null);
+    setShowSuccessPopup(false);
     setCopiedNta(false);
     setCopiedCredField(null);
   };
@@ -342,6 +357,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
     }
 
     setSubmittedResult(res);
+    setShowSuccessPopup(true);
   };
 
   const handleCopyAssignedNta = async () => {
@@ -512,7 +528,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-xl font-bold text-white">
-                    Selamat! Anda Resmi Terdaftar Sebagai Anggota
+                    Selamat! Anda Berhasil Menjadi Anggota DKR Selaawi
                   </h2>
                   <p className="text-sm text-[#B894A1] max-w-lg">
                     Data keanggotaan Anda telah tercatat aktif di sistem{' '}
@@ -1254,6 +1270,122 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       <footer className="relative z-10 max-w-6xl w-full mx-auto text-center text-[11px] text-[#9C7683] py-3">
         SIPRAM · {data.pengaturanAgenda.namaGugusDepan}
       </footer>
+
+      <AnimatePresence>
+        {showSuccessPopup && submittedMember && (
+          <motion.div
+            key="registration-success-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="success-popup-title"
+            onClick={() => setShowSuccessPopup(false)}
+          >
+            <motion.div
+              key="registration-success-card"
+              initial={{ opacity: 0, scale: 0.85, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 12 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+              className="relative w-full max-w-md rounded-3xl border border-emerald-500/35 bg-[#1F0B12] p-7 sm:p-8 text-center shadow-2xl shadow-emerald-950/40 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Efek cahaya lembut hijau di belakang ikon */}
+              <div
+                className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl"
+                aria-hidden="true"
+              />
+
+              {/* Animasi Centang Hijau */}
+              <div className="relative mx-auto mb-5 w-24 h-24 flex items-center justify-center">
+                <motion.div
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: [0.85, 1.35], opacity: [0.55, 0] }}
+                  transition={{ duration: 1.15, ease: 'easeOut', delay: 0.25 }}
+                  className="absolute inset-0 rounded-full border-2 border-emerald-400"
+                />
+                <motion.div
+                  initial={{ scale: 0.5, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+                  className="relative w-24 h-24 rounded-full bg-emerald-500/15 flex items-center justify-center shadow-lg shadow-emerald-500/20"
+                >
+                  <svg
+                    viewBox="0 0 80 80"
+                    className="w-20 h-20"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <motion.circle
+                      cx="40"
+                      cy="40"
+                      r="34"
+                      stroke="#10B981"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0.4 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={{ duration: 0.55, ease: 'easeOut' }}
+                    />
+                    <motion.path
+                      d="M24 41.5L35 52.5L56.5 29"
+                      stroke="#34D399"
+                      strokeWidth="5.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.4, ease: 'easeOut', delay: 0.35 }}
+                    />
+                  </svg>
+                </motion.div>
+              </div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.3 }}
+                className="relative space-y-2.5"
+              >
+                <h2
+                  id="success-popup-title"
+                  className="text-xl sm:text-2xl font-extrabold text-white leading-snug"
+                >
+                  Selamat! Anda Berhasil Menjadi Anggota DKR Selaawi
+                </h2>
+                <p className="text-sm text-[#DFC7CF] leading-relaxed">
+                  Terima kasih, <span className="font-semibold text-white">{submittedMember.nama}</span>.
+                  Pendaftaran Anda telah tercatat aktif dengan nomor{' '}
+                  <span className="font-mono font-semibold text-emerald-300">
+                    {submittedMember.nta}
+                  </span>
+                  .
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: 0.45 }}
+                className="relative mt-6 flex flex-col gap-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowSuccessPopup(false)}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition-colors shadow-lg shadow-emerald-900/35"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Lihat Detail &amp; Akun Saya</span>
+                </button>
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <SipramyaAppDownloadModal
         isOpen={downloadModalOpen}
