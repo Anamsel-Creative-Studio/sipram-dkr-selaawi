@@ -1641,3 +1641,342 @@ html[data-theme="light"] .ios27-notif-stack-hint {
     animation: none !important;
   }
 }
+
+/* ============================================================
+   Member App Reference Design System (.member-ref-shell)
+   Matches IMG_1085_7fabd1d5.PNG faithfully:
+   - Soft off-white porcelain canvas (#f7f5f6)
+   - Pure white softly shadowed cards (#ffffff)
+   - Rich ruby-crimson gradient (#ba0f2f -> #760017)
+   - Glossy metallic podium medals + bright gold star badges
+   - Raised crimson active pill in floating white bottom dock
+   Supports both data-member-theme="light" (default) and "dark".
+   ============================================================ */
+.member-ref-shell {
+  --mref-bg: #f6f4f5;
+  --mref-bg-subtle: #efe9ec;
+  --mref-surface: #ffffff;
+  --mref-surface-elevated: #ffffff;
+  --mref-surface-muted: #f4eff1;
+  --mref-border: rgba(120, 90, 102, 0.11);
+  --mref-border-strong: rgba(120, 90, 102, 0.20);
+  --mref-ink: #171013;
+  --mref-ink-secondary: #3b3035;
+  --mref-muted: #76696e;
+  --mref-accent: #9b0923;
+  --mref-accent-deep: #740017;
+  --mref-accent-soft: #fae9ed;
+  --mref-accent-gradient: linear-gradient(155deg, #c10f30 0%, #8e051f 55%, #6d0015 100%);
+  --mref-accent-gradient-hover: linear-gradient(155deg, #d11538 0%, #a00724 55%, #7c0018 100%);
+  --mref-shadow-card: 0 10px 26px -12px rgba(40, 12, 22, 0.14), 0 2px 6px -1px rgba(40, 12, 22, 0.05);
+  --mref-shadow-card-hover: 0 16px 34px -14px rgba(40, 12, 22, 0.19), 0 4px 12px -2px rgba(40, 12, 22, 0.07);
+  --mref-shadow-crimson: 0 8px 18px -5px rgba(145, 7, 33, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --mref-shadow-dock: 0 14px 36px -10px rgba(32, 10, 18, 0.18), 0 2px 10px -2px rgba(32, 10, 18, 0.06);
+  --mref-shadow-dock-active: 0 10px 22px -6px rgba(145, 7, 33, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  --mref-podium-bg: linear-gradient(180deg, #ffffff 0%, #f5eff1 100%);
+  --mref-podium-top-bg: linear-gradient(180deg, #ffffff 0%, #faf3f5 55%, #f0e6ea 100%);
+  --mref-sidebar-bg: #ffffff;
+  --mref-dock-bg: rgba(255, 255, 255, 0.98);
+  --mref-input-bg: #ffffff;
+  --mref-ring-color: #ffffff;
+  --mref-gold-bg: radial-gradient(circle at 32% 28%, #fff1a6 0%, #ffd24d 40%, #d9910e 85%, #a86b04 100%);
+  --mref-silver-bg: radial-gradient(circle at 32% 28%, #f8fafc 0%, #d3dbe6 45%, #8f9cad 88%, #6c798a 100%);
+  --mref-bronze-bg: radial-gradient(circle at 32% 28%, #ffd2ab 0%, #df945a 45%, #ab5b25 88%, #7d3c13 100%);
+  --mref-star-gold: #ffd23f;
+  background-color: var(--mref-bg);
+  color: var(--mref-ink);
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+.member-ref-shell[data-member-theme="dark"] {
+  --mref-bg: #10090c;
+  --mref-bg-subtle: #180e12;
+  --mref-surface: #1c1317;
+  --mref-surface-elevated: #24181d;
+  --mref-surface-muted: #281b21;
+  --mref-border: rgba(255, 255, 255, 0.09);
+  --mref-border-strong: rgba(255, 255, 255, 0.16);
+  --mref-ink: #faf5f7;
+  --mref-ink-secondary: #ded2d7;
+  --mref-muted: #ab9aa2;
+  --mref-accent: #f25f7c;
+  --mref-accent-deep: #be1234;
+  --mref-accent-soft: rgba(186, 15, 47, 0.24);
+  --mref-accent-gradient: linear-gradient(155deg, #c61334 0%, #8e051f 55%, #6d0015 100%);
+  --mref-accent-gradient-hover: linear-gradient(155deg, #d7193c 0%, #a20826 55%, #7e0019 100%);
+  --mref-shadow-card: 0 12px 30px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --mref-shadow-card-hover: 0 18px 38px -14px rgba(0, 0, 0, 0.80), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --mref-shadow-crimson: 0 10px 24px -6px rgba(186, 15, 47, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --mref-shadow-dock: 0 18px 44px -10px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --mref-shadow-dock-active: 0 10px 24px -6px rgba(186, 15, 47, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --mref-podium-bg: linear-gradient(180deg, #251a1f 0%, #191114 100%);
+  --mref-podium-top-bg: linear-gradient(180deg, #2c1e24 0%, #1b1216 100%);
+  --mref-sidebar-bg: #150e11;
+  --mref-dock-bg: rgba(25, 17, 21, 0.96);
+  --mref-input-bg: #1c1317;
+  --mref-ring-color: #24191e;
+}
+
+.member-ref-shell .mref-canvas {
+  background-color: var(--mref-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.72) 0%, transparent 55%),
+    radial-gradient(ellipse at 0% 100%, rgba(165, 10, 38, 0.03) 0%, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgba(165, 10, 38, 0.03) 0%, transparent 45%);
+  color: var(--mref-ink);
+}
+
+.member-ref-shell[data-member-theme="dark"] .mref-canvas {
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgba(186, 15, 47, 0.16) 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(114, 0, 23, 0.12) 0%, transparent 48%);
+}
+
+.member-ref-shell .mref-sidebar {
+  background-color: var(--mref-sidebar-bg);
+  border-right: 1px solid var(--mref-border);
+  box-shadow: 4px 0 24px -18px rgba(32, 10, 18, 0.12);
+}
+
+.member-ref-shell .mref-card {
+  background: var(--mref-surface);
+  border: 1px solid var(--mref-border);
+  box-shadow: var(--mref-shadow-card);
+  color: var(--mref-ink);
+}
+
+.member-ref-shell .mref-card-interactive {
+  background: var(--mref-surface);
+  border: 1px solid var(--mref-border);
+  box-shadow: var(--mref-shadow-card);
+  color: var(--mref-ink);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.member-ref-shell .mref-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--mref-shadow-card-hover);
+  border-color: var(--mref-border-strong);
+}
+
+.member-ref-shell .mref-card-interactive:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.member-ref-shell .mref-podium-card {
+  background: var(--mref-podium-bg);
+  border: 1px solid var(--mref-border);
+  box-shadow: 0 12px 26px -12px rgba(35, 10, 20, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: var(--mref-ink);
+}
+
+.member-ref-shell[data-member-theme="dark"] .mref-podium-card,
+.member-ref-shell[data-member-theme="dark"] .mref-podium-card-top {
+  box-shadow: var(--mref-shadow-card-hover);
+}
+
+.member-ref-shell .mref-podium-card-top {
+  background: var(--mref-podium-top-bg);
+  border: 1px solid rgba(155, 9, 35, 0.12);
+  box-shadow: 0 18px 34px -12px rgba(35, 10, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: var(--mref-ink);
+}
+
+.member-ref-shell .mref-ink {
+  color: var(--mref-ink) !important;
+}
+
+.member-ref-shell .mref-ink-secondary {
+  color: var(--mref-ink-secondary) !important;
+}
+
+.member-ref-shell .mref-muted {
+  color: var(--mref-muted) !important;
+}
+
+.member-ref-shell .mref-accent {
+  color: var(--mref-accent) !important;
+}
+
+.member-ref-shell .mref-accent-soft {
+  background-color: var(--mref-accent-soft);
+  color: var(--mref-accent) !important;
+}
+
+.member-ref-shell .mref-cat-chip {
+  background-color: var(--mref-accent-soft);
+  color: var(--mref-accent) !important;
+}
+
+.member-ref-shell .mref-hairline {
+  border-color: var(--mref-border);
+}
+
+.member-ref-shell .mref-divider {
+  border-bottom: 1px solid var(--mref-border);
+}
+
+.member-ref-shell .mref-surface-muted {
+  background-color: var(--mref-surface-muted);
+  border: 1px solid var(--mref-border);
+}
+
+.member-ref-shell .mref-pill {
+  background: var(--mref-surface);
+  border: 1px solid var(--mref-border);
+  box-shadow: 0 6px 16px -8px rgba(32, 10, 18, 0.14), 0 1px 3px rgba(32, 10, 18, 0.04);
+  color: var(--mref-ink) !important;
+  transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.member-ref-shell .mref-pill:hover {
+  border-color: var(--mref-border-strong);
+  transform: translateY(-1px);
+}
+
+.member-ref-shell .mref-pill-active,
+.member-ref-shell .mref-crimson-btn,
+.member-ref-shell .mref-crimson-badge,
+.member-ref-shell .mref-crimson-icon {
+  background: var(--mref-accent-gradient) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: var(--mref-shadow-crimson);
+}
+
+.member-ref-shell .mref-dock-active {
+  background: var(--mref-accent-gradient) !important;
+  color: #ffffff !important;
+  border: 2px solid #ffffff;
+  box-shadow: var(--mref-shadow-dock-active);
+}
+
+.member-ref-shell[data-member-theme="dark"] .mref-dock-active {
+  border-color: #24191e;
+}
+
+.member-ref-shell .mref-pill-active *,
+.member-ref-shell .mref-crimson-btn *,
+.member-ref-shell .mref-crimson-badge *,
+.member-ref-shell .mref-crimson-icon *,
+.member-ref-shell .mref-dock-active * {
+  color: #ffffff !important;
+}
+
+/* Bright golden star inside crimson leaderboard pills (matches reference image) */
+.member-ref-shell .mref-crimson-badge .mref-star-gold,
+.member-ref-shell .mref-star-gold {
+  color: var(--mref-star-gold) !important;
+  fill: var(--mref-star-gold) !important;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.member-ref-shell .mref-crimson-btn:hover {
+  background: var(--mref-accent-gradient-hover) !important;
+}
+
+.member-ref-shell .mref-hero-overlay,
+.member-ref-shell .mref-hero-overlay * {
+  color: #ffffff !important;
+}
+
+.member-ref-shell .mref-hero-chip {
+  background: rgba(155, 9, 35, 0.90);
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+.member-ref-shell .mref-input {
+  background-color: var(--mref-input-bg);
+  border: 1px solid var(--mref-border-strong);
+  box-shadow: 0 4px 14px -8px rgba(32, 10, 18, 0.12);
+  color: var(--mref-ink) !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.member-ref-shell .mref-input::placeholder {
+  color: var(--mref-muted) !important;
+}
+
+.member-ref-shell .mref-input:focus {
+  outline: none;
+  border-color: #9b0923;
+  box-shadow: 0 0 0 3px rgba(155, 9, 35, 0.14);
+}
+
+.member-ref-shell .mref-dock {
+  background: var(--mref-dock-bg);
+  border: 1px solid var(--mref-border);
+  box-shadow: var(--mref-shadow-dock);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+.member-ref-shell .mref-notif-badge {
+  background: #e11d48 !important;
+  color: #ffffff !important;
+  border: 2px solid var(--mref-surface);
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.45);
+}
+
+.member-ref-shell .mref-avatar-ring {
+  border-color: var(--mref-ring-color);
+  background: var(--mref-ring-color);
+  box-shadow: 0 14px 34px -10px rgba(32, 10, 18, 0.26), 0 0 0 1px rgba(120, 90, 102, 0.08);
+}
+
+.member-ref-shell .mref-avatar-crimson-bg {
+  background: radial-gradient(circle at 35% 25%, #c91234 0%, #8f0620 55%, #5c0012 100%);
+  color: #ffffff !important;
+}
+
+.member-ref-shell .mref-avatar-crimson-bg * {
+  color: #ffffff !important;
+}
+
+.member-ref-shell .mref-medal-1 {
+  background: var(--mref-gold-bg);
+  color: #7a4600 !important;
+  text-shadow: 0 1px 0 rgba(255, 244, 184, 0.8);
+  box-shadow: 0 8px 18px -4px rgba(217, 145, 14, 0.58), inset 0 2px 3px rgba(255, 255, 255, 0.72), inset 0 -2px 4px rgba(145, 86, 0, 0.35);
+}
+
+.member-ref-shell .mref-medal-2 {
+  background: var(--mref-silver-bg);
+  color: #364152 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  box-shadow: 0 7px 14px -4px rgba(100, 116, 139, 0.50), inset 0 2px 3px rgba(255, 255, 255, 0.85), inset 0 -2px 4px rgba(71, 85, 105, 0.28);
+}
+
+.member-ref-shell .mref-medal-3 {
+  background: var(--mref-bronze-bg);
+  color: #5c2a08 !important;
+  text-shadow: 0 1px 0 rgba(255, 224, 194, 0.65);
+  box-shadow: 0 7px 14px -4px rgba(171, 91, 37, 0.52), inset 0 2px 3px rgba(255, 232, 212, 0.65), inset 0 -2px 4px rgba(104, 48, 12, 0.35);
+}
+
+.member-ref-shell .mref-icon-btn {
+  background: var(--mref-surface);
+  border: 1px solid var(--mref-border);
+  color: var(--mref-ink-secondary) !important;
+  box-shadow: 0 4px 12px -6px rgba(32, 10, 18, 0.14);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.member-ref-shell .mref-icon-btn:hover {
+  color: var(--mref-accent) !important;
+  border-color: var(--mref-border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .member-ref-shell .mref-card-interactive,
+  .member-ref-shell .mref-pill,
+  .member-ref-shell .mref-icon-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}

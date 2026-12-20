@@ -11,14 +11,12 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Copy,
   Download,
   Eye,
   EyeOff,
   Flame,
-  History,
   IdCard,
   KeyRound,
   Lock,
@@ -26,14 +24,12 @@ import {
   Medal,
   Megaphone,
   Moon,
-  Newspaper,
   Pencil,
   Printer,
   QrCode,
   Settings,
   Share2,
   Shield,
-  Star,
   Sun,
   Ticket,
   Trash2,
@@ -85,15 +81,12 @@ import { Modal } from '../Modal';
 import { RamyaLogo } from '../RamyaLogo';
 import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
 import {
-  EditorialBottomDock,
   EditorialCoverImage,
-  EditorialNavItem,
-  EditorialSearchInput,
-  EditorialTopNav,
 } from '../shared/EditorialChrome';
-import { BeritaSection } from '../shared/BeritaSection';
-import { AgendaSection } from '../shared/AgendaSection';
-import { LeaderboardSection } from '../shared/LeaderboardSection';
+import { MemberBeritaView } from '../member/MemberBeritaView';
+import { MemberLeaderboardView } from '../member/MemberLeaderboardView';
+import { MemberProfileView } from '../member/MemberProfileView';
+import { MemberBottomDock, MemberDesktopSidebar } from '../member/MemberNavigation';
 
 export type MemberTabId = 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil';
 export type MemberProfileSubView = 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
@@ -316,7 +309,27 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   onExitToAdminLogin,
   onNotify,
 }) => {
-  const isLight = themeMode === 'light';
+  const [memberTheme, setMemberTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('sipram_member_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'light';
+  });
+  const isLight = memberTheme === 'light';
+  const toggleMemberTheme = () => {
+    setMemberTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      try {
+        localStorage.setItem('sipram_member_theme', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const memberAppAktif = data.pengaturanAgenda.memberAppAktif !== false;
   const memberAgendaSelfRegister = data.pengaturanAgenda.memberAgendaSelfRegister !== false;
   const memberAppPengumuman = (data.pengaturanAgenda.memberAppPengumuman || '').trim();
@@ -328,6 +341,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [credAuthLoading, setCredAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(initialOpenDownloadModal);
+  const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -407,10 +421,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [savingAuthSettings, setSavingAuthSettings] = useState(false);
   const ktaCardRef = useRef<HTMLDivElement | null>(null);
   const profileTopRef = useRef<HTMLDivElement | null>(null);
-
-  // Rail collapsible sections (matching KelolaAplikasiView)
-  const [railFavoritesOpen, setRailFavoritesOpen] = useState(true);
-  const [railSectionsOpen, setRailSectionsOpen] = useState(true);
 
   useEffect(() => {
     if (initialProfileKey) {
@@ -765,9 +775,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     });
   }, [newsItems, newsCategory, newsSearch]);
 
-  const heroBerita = filteredNews[0] ?? null;
-  const secondaryBerita = filteredNews.slice(1);
-
   const pengumumanFeed = useMemo(
     () => newsItems.filter((item) => item.kategori === 'Pengumuman'),
     [newsItems]
@@ -826,14 +833,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       return b.checkInPoints - a.checkInPoints || b.totalPoints - a.totalPoints;
     });
   }, [leaderboardEntries, leaderboardSearch, leaderboardSort]);
-
-  const leaderboardSummary = useMemo(() => {
-    const count = leaderboardEntries.length;
-    const sumPoints = leaderboardEntries.reduce((acc, e) => acc + e.totalPoints, 0);
-    const avgPoints = count > 0 ? Math.round(sumPoints / count) : 0;
-    const topEntry = leaderboardEntries[0] ?? null;
-    return { count, sumPoints, avgPoints, topEntry };
-  }, [leaderboardEntries]);
 
   const activeActivityEntryMemo = useMemo(() => {
     if (!effectiveProfile) return null;
@@ -1765,16 +1764,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const memberAppUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota';
 
-  const kategoriCounts: Record<BeritaKategori, number> = {
-    Kegiatan: 0,
-    Pengumuman: 0,
-    Prestasi: 0,
-    'Bakti Sosial': 0,
-  };
-  for (const item of newsItems) {
-    kategoriCounts[item.kategori] = (kategoriCounts[item.kategori] || 0) + 1;
-  }
-
   const displayAnggota: Anggota = effectiveMatchedAnggota
     ? {
         ...effectiveMatchedAnggota,
@@ -1853,22 +1842,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     '-';
   const profilePhotoSrc =
     activeProfile.photoURL || firebaseUser?.photoURL || displayAnggota.foto || undefined;
-  const profileBannerSrc =
-    newsItems[0]?.gambar || '/src/assets/images/berita_perkemahan_pramuka_1797616443205.jpg';
 
   const activeActivityEntry = activeActivityEntryMemo ?? {
     ...computeMemberLeaderboardEntry(activeProfile, data),
     rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
   };
-
-  const activeTierToneClass =
-    activeActivityEntry.tier.tone === 'amber'
-      ? 'text-amber-500'
-      : activeActivityEntry.tier.tone === 'emerald'
-        ? 'text-emerald-500'
-        : activeActivityEntry.tier.tone === 'burgundy'
-          ? 'news-accent'
-          : 'news-muted';
 
   const handleCopyProfileNta = async () => {
     if (!displayAnggota.nta || displayAnggota.nta === '-') return;
@@ -1902,2353 +1880,1525 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }, 40);
   };
 
-  const navItems: Array<EditorialNavItem<MemberTabId>> = [
-    { id: 'beranda', label: 'Berita', shortLabel: 'Berita', icon: Newspaper },
-    { id: 'agenda', label: 'Agenda', shortLabel: 'Agenda', icon: CalendarDays },
-    {
-      id: 'notifikasi',
-      label: 'Notifikasi',
-      shortLabel: 'Notif',
-      icon: Bell,
-      badgeCount: totalUnreadNotifCount,
-    },
-    { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Peringkat', icon: Trophy },
-    { id: 'profil', label: 'Profil & Akun', shortLabel: 'Profil', icon: UserIcon },
+  const headerActionButtons = (
+    <div className="flex items-center gap-2 shrink-0 no-print">
+      <button
+        type="button"
+        onClick={() => setIsDownloadModalOpen(true)}
+        className="mref-icon-btn w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer lg:hidden"
+        title="Unduh Aplikasi SIPRAM"
+        aria-label="Unduh Aplikasi SIPRAM"
+      >
+        <Download className="w-4 h-4 mref-accent" />
+      </button>
+
+      <button
+        type="button"
+        onClick={toggleMemberTheme}
+        className="mref-icon-btn w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer lg:hidden"
+        aria-label={isLight ? 'Aktifkan Mode Gelap' : 'Aktifkan Mode Terang'}
+        title={isLight ? 'Mode Gelap' : 'Mode Terang'}
+      >
+        {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+      </button>
+
+      {isPreviewMode && (
+        <button
+          type="button"
+          onClick={onExitToAdminLogin}
+          className="mref-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer lg:hidden"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 mref-accent shrink-0" />
+          <span>Kembali</span>
+        </button>
+      )}
+    </div>
+  );
+
+  const memberRoleLabel = matchedPengurus ? matchedPengurus.jabatan : 'Anggota Pramuka';
+  const memberRankValue = leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
+    ? activeActivityEntry.rank
+    : '-';
+  const memberKegiatanCount = Math.max(
+    matchedAgendaHistory.length,
+    activeActivityEntry.checkInCount
+  );
+
+  const upcomingAgendas = data.agenda.filter((a) => a.status !== 'Selesai').slice(0, 4);
+  const agendaStatusTabs: Array<'Semua' | Agenda['status']> = [
+    'Semua',
+    'Pendaftaran Dibuka',
+    'Akan Datang',
+    'Berlangsung',
+    'Selesai',
   ];
 
-  const activeSearchValue =
-    activeTab === 'agenda'
-      ? agendaSearch
-      : activeTab === 'leaderboard'
-        ? leaderboardSearch
-        : activeTab === 'profil' && isGuestPreview
-          ? accountSearch
-          : newsSearch;
+  const profileSubViewPanel = (
+    <div className="space-y-4">
+      {/* Sub-page Navigation Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setIsEditingProfile(false);
+            setProfileSubView('menu');
+          }}
+          className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 mref-accent" />
+          <span>Menu Profil</span>
+        </button>
 
-  const activeSearchPlaceholder =
-    activeTab === 'agenda'
-      ? 'Cari nama agenda atau lokasi...'
-      : activeTab === 'leaderboard'
-        ? 'Cari nama anggota, NTA, atau ambalan...'
-        : activeTab === 'profil' && isGuestPreview
-          ? 'Cari nama, email Google, NTA...'
-          : 'Cari judul berita atau penulis...';
-
-  const handleActiveSearchChange = (value: string) => {
-    if (activeTab === 'agenda') {
-      setAgendaSearch(value);
-    } else if (activeTab === 'leaderboard') {
-      setLeaderboardSearch(value);
-    } else if (activeTab === 'profil' && isGuestPreview) {
-      setAccountSearch(value);
-    } else {
-      setNewsSearch(value);
-      if (activeTab !== 'beranda') {
-        setActiveTab('beranda');
-      }
-    }
-  };
-
-  const upcomingAgendas = data.agenda.filter((a) => a.status !== 'Selesai').slice(0, 3);
-
-  return (
-    <div className="news-editorial relative h-[100dvh] w-full app-glass-canvas flex flex-col overflow-hidden print:h-auto print:overflow-visible">
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print" aria-hidden="true">
-        <div className="glass-orb glass-orb-1" />
-        <div className="glass-orb glass-orb-2" />
+        <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
+          {(
+            [
+              { id: 'data-anggota', label: 'Data Diri' },
+              { id: 'kta', label: 'KTA' },
+              { id: 'pengaturan', label: 'Pengaturan' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setIsEditingProfile(false);
+                setProfileSubView(item.id);
+              }}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+                profileSubView === item.id ? 'mref-pill-active' : 'mref-pill'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Main Content matching KelolaAplikasiView (.news-editorial + mobile zoom-out) */}
-      <main className="relative z-10 flex-1 w-full overflow-y-auto overscroll-y-contain">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 lg:pb-10 space-y-5">
-          {/* Desktop: Submenu Horizontal di Atas Tampilan Aplikasi Anggota (Ikon + Nama) */}
-          <EditorialTopNav
-            items={navItems}
-            activeId={activeTab}
-            onSelect={setActiveTab}
-            layoutId="member-top-pill"
-            ariaLabel="Menu Anggota"
-          />
+      {/* SUB-HALAMAN 1: DATA DIRI / DATA ANGGOTA */}
+      {profileSubView === 'data-anggota' && (
+        <section className="mref-card rounded-3xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 mref-divider flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base sm:text-lg font-extrabold mref-ink">Data Diri Anggota</h3>
+              <p className="text-xs mref-muted">
+                Informasi identitas, data pribadi, alamat, dan keaktifan anggota
+              </p>
+            </div>
+            {!isGuestPreview && !isEditingProfile && (
+              <button
+                type="button"
+                onClick={() => setIsEditingProfile(true)}
+                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Ubah Data</span>
+              </button>
+            )}
+          </div>
 
-          <div className="kelola-mobile-zoom grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-            {/* PRIMARY EDITORIAL COLUMN */}
-            <div className="lg:col-span-8 min-w-0 space-y-5">
-              {/* Top Action Bar (Identical layout to KelolaAplikasiView) */}
-              <header className="flex items-center justify-between lg:justify-end gap-3 px-1">
-                <div className="flex lg:hidden items-center gap-2.5 min-w-0">
-                  <RamyaLogo
-                    alt="Logo Ramya Ratgata Selaawi"
-                    className="h-9 w-auto object-contain shrink-0"
+          <div className="p-5 sm:p-6 space-y-5">
+            {isEditingProfile && !isGuestPreview ? (
+              <form onSubmit={handleSaveOnboardingOrProfile} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Nama Lengkap
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={nama}
+                      onChange={(e) => setNama(e.target.value)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      No. HP / WhatsApp
+                    </label>
+                    <input
+                      type="tel"
+                      value={noTelepon}
+                      onChange={(e) => setNoTelepon(e.target.value)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Gender
+                    </label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as GenderCode)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    >
+                      <option value="Pa">Putra (Pa)</option>
+                      <option value="Pi">Putri (Pi)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Golongan
+                    </label>
+                    <select
+                      value={golongan}
+                      onChange={(e) =>
+                        setGolongan(
+                          e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+                        )
+                      }
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    >
+                      <option value="Siaga">Siaga</option>
+                      <option value="Penggalang">Penggalang</option>
+                      <option value="Penegak">Penegak</option>
+                      <option value="Pandega">Pandega</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Tingkatan SKU
+                    </label>
+                    <select
+                      value={tingkatan}
+                      onChange={(e) =>
+                        setTingkatan(
+                          e.target.value as 'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
+                        )
+                      }
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    >
+                      <option value="Calon">Calon</option>
+                      <option value="Bantara">Bantara</option>
+                      <option value="Laksana">Laksana</option>
+                      <option value="Garuda">Garuda</option>
+                      <option value="-">-</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Ambalan / Satuan
+                    </label>
+                    <select
+                      value={ambalan}
+                      onChange={(e) => setAmbalan(e.target.value)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    >
+                      {organisasiOptions.map((orgName) => (
+                        <option key={orgName} value={orgName}>
+                          {orgName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Pangkalan
+                    </label>
+                    <input
+                      type="text"
+                      value={pangkalan}
+                      onChange={(e) => setPangkalan(e.target.value)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      No. NTA
+                    </label>
+                    <input
+                      type="text"
+                      value={nta}
+                      onChange={(e) => setNta(e.target.value)}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                    Alamat Lengkap
+                  </label>
+                  <input
+                    type="text"
+                    value={alamatLengkap}
+                    onChange={(e) => setAlamatLengkap(e.target.value)}
+                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
                   />
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-sm font-extrabold tracking-tight news-ink truncate">
-                      SIPRAM
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2 pt-3 border-t mref-hairline">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingProfile(false)}
+                    className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] mref-muted">No. NTA</div>
+                      <div className="text-sm font-extrabold mref-ink mt-0.5 truncate tabular-nums">
+                        {displayAnggota.nta || '-'}
+                      </div>
                     </div>
-                    <div className="text-[11px] font-medium news-muted truncate">
-                      {isPreviewMode ? 'Pratinjau Aplikasi' : 'Aplikasi Anggota'}
+                    {displayAnggota.nta && displayAnggota.nta !== '-' && (
+                      <button
+                        type="button"
+                        onClick={handleCopyProfileNta}
+                        title="Salin No. NTA"
+                        aria-label="Salin No. NTA"
+                        className="mref-icon-btn p-1.5 rounded-full shrink-0 cursor-pointer"
+                      >
+                        {copiedNta ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Golongan</div>
+                    <div className="text-sm font-extrabold mref-ink mt-0.5">
+                      {displayAnggota.golongan}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Tingkatan SKU</div>
+                    <div className="text-sm font-extrabold mref-accent mt-0.5">
+                      {displayAnggota.tingkatan}
                     </div>
                   </div>
                 </div>
 
-                {isPreviewMode && (
-                  <span className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold news-accent-soft news-accent border news-hairline whitespace-nowrap mr-auto">
-                    Pratinjau Tanpa Login
-                  </span>
-                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Telepon</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
+                      {displayAnggota.noTelepon || '-'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Email</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
+                      {displayAnggota.email || '-'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Jenis Kelamin</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5">
+                      {displayAnggota.gender === 'Pa' ? 'Putra (Laki-laki)' : 'Putri (Perempuan)'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Tanggal Lahir</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
+                      {formatIndonesianDateLong(displayAnggota.tanggalLahir)}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Ambalan / Satuan</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
+                      {displayAnggota.ambalan || '-'}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                    <div className="text-[11px] mref-muted">Pangkalan</div>
+                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
+                      {displayAnggota.pangkalan || '-'}
+                    </div>
+                  </div>
+                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="text-[11px] mref-muted">Alamat Lengkap</div>
+                  <div className="text-sm font-bold mref-ink mt-0.5 leading-relaxed">
+                    {fullAddressDisplay}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl mref-surface-muted px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-extrabold mref-ink">
+                      {matchedPengurus ? `Pengurus · ${matchedPengurus.jabatan}` : 'Anggota Aktif'}
+                    </span>
+                    <span className="mref-muted">
+                      {' '}
+                      · {matchedKarier.length} SKU/TKK · {matchedAgendaHistory.length} kegiatan
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setIsDownloadModalOpen(true)}
-                    className="news-pill-filter inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[40px]"
-                    title="Unduh SIPRAM"
+                    onClick={() => setActiveTab('leaderboard')}
+                    className="font-bold mref-accent cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5 news-accent shrink-0" />
-                    <span className="hidden sm:inline">Unduh SIPRAM</span>
+                    Lihat Peringkat →
                   </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
-                  <button
-                    type="button"
-                    onClick={() => onToggleTheme(isLight ? 'dark' : 'light')}
-                    className="news-pill-filter inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0"
-                    aria-label={isLight ? 'Aktifkan Mode Gelap' : 'Aktifkan Mode Terang'}
-                    title={isLight ? 'Mode Gelap' : 'Mode Terang'}
+      {/* SUB-HALAMAN 2: KTA DIGITAL */}
+      {profileSubView === 'kta' && (
+        <section className="mref-card rounded-3xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 mref-divider flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base sm:text-lg font-extrabold mref-ink">
+                Kartu Tanda Anggota (KTA)
+              </h3>
+              <p className="text-xs mref-muted">KTA Digital resmi {displayAnggota.nama}</p>
+            </div>
+            <span className="mref-crimson-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold">
+              <IdCard className="w-3.5 h-3.5" />
+              <span>KTA DIGITAL</span>
+            </span>
+          </div>
+
+          <div className="p-5 sm:p-6">
+            <div className="max-w-md mx-auto space-y-4">
+              <div className="rounded-2xl mref-surface-muted p-3">
+                <KartuAnggotaVirtual
+                  cardRef={ktaCardRef}
+                  nama={displayAnggota.nama}
+                  nta={displayNta}
+                  organisasi={ktaOrganisasi}
+                  gugusDepan={data.pengaturanAgenda.namaGugusDepan}
+                  foto={displayAnggota.foto}
+                  fotoAdjust={displayAnggota.ktaFotoAdjust}
+                  isEditingPhoto={false}
+                  orgLogo={matchedOrgLogo}
+                  qrValue={ktaQrValue}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 no-print">
+                <button
+                  type="button"
+                  disabled={downloadingKta}
+                  onClick={async () => {
+                    setDownloadingKta(true);
+                    try {
+                      await downloadKartuAnggotaPng({
+                        cardElement: ktaCardRef.current,
+                        nama: displayAnggota.nama,
+                        nta: displayNta,
+                        organisasi: ktaOrganisasi,
+                        gugusDepan: data.pengaturanAgenda.namaGugusDepan,
+                        foto: displayAnggota.foto,
+                        fotoAdjust: displayAnggota.ktaFotoAdjust,
+                        orgLogo: matchedOrgLogo,
+                      });
+                      onNotify(`KTA ${displayAnggota.nama} berhasil diunduh.`, 'success');
+                    } catch {
+                      onNotify('Gagal mengunduh gambar KTA.', 'error');
+                    } finally {
+                      setDownloadingKta(false);
+                    }
+                  }}
+                  className="mref-crimson-btn inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span>{downloadingKta ? 'Proses...' : 'Unduh PNG'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="mref-pill inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-full text-xs font-bold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cetak</span>
+                </button>
+              </div>
+
+              {onPreviewQrScan && displayNta && displayNta !== '-' && (
+                <button
+                  type="button"
+                  onClick={() => onPreviewQrScan(displayNta)}
+                  className="mref-pill w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer no-print"
+                >
+                  <QrCode className="w-4 h-4 shrink-0 mref-accent" />
+                  <span>Pratinjau Hasil Scan QR</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* SUB-HALAMAN 3: PENGATURAN AKUN */}
+      {profileSubView === 'pengaturan' && (
+        <div className="space-y-4">
+          {/* Foto Profil */}
+          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div>
+              <h3 className="text-base font-extrabold mref-ink">Foto Profil</h3>
+              <p className="text-xs mref-muted mt-0.5">
+                Foto profil tampil pada halaman profil, leaderboard, dan KTA Digital.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              {profilePhotoSrc ? (
+                <img
+                  src={profilePhotoSrc}
+                  alt={displayAnggota.nama}
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-20 rounded-full object-cover object-top border-2 mref-hairline shrink-0"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-xl font-extrabold shrink-0">
+                  {getInitials(displayAnggota.nama)}
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="text-sm font-extrabold mref-ink truncate">{displayAnggota.nama}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    className={`mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                      uploadingProfilePhoto ? 'opacity-60 pointer-events-none' : ''
+                    }`}
                   >
-                    {isLight ? (
-                      <Moon className="w-4 h-4 news-ink" />
-                    ) : (
-                      <Sun className="w-4 h-4 news-ink" />
-                    )}
-                  </button>
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingProfilePhoto ? 'Memproses...' : 'Unggah Foto'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingProfilePhoto}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (!file.type.startsWith('image/')) {
+                          onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
+                          return;
+                        }
+                        if (isGuestPreview && !authUser) {
+                          onNotify(
+                            'Masuk sebagai pengguna terdaftar untuk mengubah foto profil.',
+                            'info'
+                          );
+                          e.target.value = '';
+                          return;
+                        }
+                        setUploadingProfilePhoto(true);
+                        try {
+                          const reader = new FileReader();
+                          const rawDataUrl = await new Promise<string>((resolve, reject) => {
+                            reader.onload = () => resolve(String(reader.result || ''));
+                            reader.onerror = () => reject(new Error('Gagal membaca file'));
+                            reader.readAsDataURL(file);
+                          });
+                          const compressed = await compressImageDataUrlForFirestore(rawDataUrl);
+                          if (effectiveMatchedAnggota) {
+                            onUpdateAnggota(effectiveMatchedAnggota.id, { foto: compressed });
+                          }
+                          const targetAcc = isGuestPreview
+                            ? resolvedPreviewSelection.account
+                            : memberProfile;
+                          if (targetAcc) {
+                            const nextAcc: MemberAccountProfile = {
+                              ...targetAcc,
+                              photoURL: compressed,
+                              updatedAt: new Date().toISOString(),
+                            };
+                            await saveMemberAccount(nextAcc);
+                            if (!isGuestPreview) {
+                              onProfileSaved(nextAcc);
+                            }
+                          }
+                          onNotify('Foto profil berhasil diperbarui.', 'success');
+                        } catch {
+                          onNotify('Gagal memproses foto profil.', 'error');
+                        } finally {
+                          setUploadingProfilePhoto(false);
+                          e.target.value = '';
+                        }
+                      }}
+                      className="hidden"
+                    />
+                  </label>
 
-                  {isPreviewMode && (
+                  {profilePhotoSrc && (!isGuestPreview || Boolean(authUser)) && (
                     <button
                       type="button"
-                      onClick={onExitToAdminLogin}
-                      className="news-pill-filter inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[40px]"
+                      disabled={uploadingProfilePhoto}
+                      onClick={async () => {
+                        setUploadingProfilePhoto(true);
+                        try {
+                          if (effectiveMatchedAnggota) {
+                            onUpdateAnggota(effectiveMatchedAnggota.id, { foto: '' });
+                          }
+                          const targetAcc = isGuestPreview
+                            ? resolvedPreviewSelection.account
+                            : memberProfile;
+                          if (targetAcc) {
+                            const nextAcc: MemberAccountProfile = {
+                              ...targetAcc,
+                              photoURL: '',
+                              updatedAt: new Date().toISOString(),
+                            };
+                            await saveMemberAccount(nextAcc);
+                            if (!isGuestPreview) {
+                              onProfileSaved(nextAcc);
+                            }
+                          }
+                          onNotify('Foto profil dihapus.', 'info');
+                        } catch {
+                          onNotify('Gagal menghapus foto profil.', 'error');
+                        } finally {
+                          setUploadingProfilePhoto(false);
+                        }
+                      }}
+                      className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold mref-accent cursor-pointer"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5 news-accent shrink-0" />
-                      <span>Kembali</span>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus Foto</span>
                     </button>
                   )}
                 </div>
-              </header>
+              </div>
+            </div>
+          </section>
 
-              {/* Live Maintenance Notice during Preview when memberAppAktif is toggled OFF in Kelola Aplikasi */}
-              {isPreviewMode && !memberAppAktif && (
-                <div className="rounded-3xl p-4 flex items-start gap-3 border border-rose-500/40 bg-rose-500/10">
-                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-rose-500">
-                      Aplikasi Anggota Dalam Mode Pemeliharaan
+          {/* Kredensial Login */}
+          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold mref-ink">Keamanan &amp; Kata Sandi</h3>
+                  <p className="text-xs mref-muted">
+                    {isGuestPreview ||
+                    memberProfile?.authProvider === 'credentials' ||
+                    Boolean(memberAuthToken)
+                      ? 'Perbarui username dan kata sandi masuk akun SIPRAM.'
+                      : 'Kelola nama profil & keamanan login Google Anda.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {isGuestPreview ? (
+              authUser?.isEnvAdmin ? (
+                <div className="rounded-2xl mref-surface-muted p-4 text-xs mref-ink-secondary leading-relaxed">
+                  Anda masuk menggunakan kredensial Environment Variables (
+                  <code className="font-mono">ADMIN_USERNAME</code> /{' '}
+                  <code className="font-mono">ADMIN_PASSCODE</code>). Gunakan akun database reguler
+                  untuk mengubah username dan kata sandi langsung.
+                </div>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!onUpdateAuthAccount || !authUser) {
+                      onNotify('Masuk dengan akun dashboard untuk mengubah kredensial login.', 'info');
+                      return;
+                    }
+                    if (!settingsCurrentPassword) {
+                      onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                      return;
+                    }
+                    if (settingsNewPassword && settingsNewPassword.length < 6) {
+                      onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                      return;
+                    }
+                    if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
+                      onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                      return;
+                    }
+                    const isAdminUtama = authUser.accountType === 'admin_utama';
+                    const trimmedUser = settingsUsername.trim();
+                    if ((!isAdminUtama || trimmedUser === authUser.username) && !settingsNewPassword) {
+                      onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
+                      return;
+                    }
+                    setSavingAuthSettings(true);
+                    const res = await onUpdateAuthAccount({
+                      currentPassword: settingsCurrentPassword,
+                      newUsername: isAdminUtama && trimmedUser ? trimmedUser : undefined,
+                      newPassword: settingsNewPassword || undefined,
+                    });
+                    setSavingAuthSettings(false);
+                    if (res.ok) {
+                      setSettingsCurrentPassword('');
+                      setSettingsNewPassword('');
+                      setSettingsConfirmPassword('');
+                      onNotify('Username dan kata sandi login berhasil diperbarui.', 'success');
+                    } else {
+                      onNotify(res.error || 'Gagal memperbarui kredensial login.', 'error');
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                        Username Login
+                      </label>
+                      <input
+                        type="text"
+                        value={settingsUsername}
+                        disabled={authUser?.accountType !== 'admin_utama'}
+                        onChange={(e) => setSettingsUsername(e.target.value)}
+                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm disabled:opacity-60"
+                      />
                     </div>
-                    <p className="text-xs news-ink-secondary mt-0.5 leading-relaxed">
-                      Pengaturan &ldquo;Aktifkan Aplikasi Anggota&rdquo; sedang dimatikan di Kelola
-                      Aplikasi. Anggota yang membuka tautan langsung akan melihat layar pemeliharaan.
-                    </p>
+                    <div>
+                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                        Kata Sandi Saat Ini
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showSettingsPasswords ? 'text' : 'password'}
+                          required
+                          value={settingsCurrentPassword}
+                          onChange={(e) => setSettingsCurrentPassword(e.target.value)}
+                          placeholder="Kata sandi saat ini"
+                          className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowSettingsPasswords((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 mref-muted hover:mref-ink cursor-pointer"
+                        >
+                          {showSettingsPasswords ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                        Kata Sandi Baru
+                      </label>
+                      <input
+                        type={showSettingsPasswords ? 'text' : 'password'}
+                        value={settingsNewPassword}
+                        onChange={(e) => setSettingsNewPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                        Konfirmasi Kata Sandi
+                      </label>
+                      <input
+                        type={showSettingsPasswords ? 'text' : 'password'}
+                        value={settingsConfirmPassword}
+                        onChange={(e) => setSettingsConfirmPassword(e.target.value)}
+                        placeholder="Ulangi kata sandi baru"
+                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingAuthSettings}
+                      className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                    </button>
+                  </div>
+                </form>
+              )
+            ) : memberProfile?.authProvider === 'credentials' || Boolean(memberAuthToken) ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!onUpdateMemberAuthAccount || !memberAuthToken) {
+                    onNotify(
+                      'Masuk ulang menggunakan username & kata sandi untuk memperbarui kredensial.',
+                      'info'
+                    );
+                    return;
+                  }
+                  if (!settingsCurrentPassword) {
+                    onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                    return;
+                  }
+                  const trimmedUser = settingsUsername.trim().toLowerCase();
+                  if (trimmedUser && !/^[a-z0-9._-]{4,32}$/.test(trimmedUser)) {
+                    onNotify('Username harus 4-32 karakter valid.', 'error');
+                    return;
+                  }
+                  if (settingsNewPassword && settingsNewPassword.length < 6) {
+                    onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                    return;
+                  }
+                  if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
+                    onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                    return;
+                  }
+                  const currentUsername = (memberProfile?.username || '').toLowerCase();
+                  if (trimmedUser === currentUsername && !settingsNewPassword) {
+                    onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
+                    return;
+                  }
+                  setSavingAuthSettings(true);
+                  const res = await onUpdateMemberAuthAccount({
+                    currentPassword: settingsCurrentPassword,
+                    newUsername:
+                      trimmedUser && trimmedUser !== currentUsername ? trimmedUser : undefined,
+                    newPassword: settingsNewPassword || undefined,
+                  });
+                  setSavingAuthSettings(false);
+                  if (res.ok) {
+                    setSettingsCurrentPassword('');
+                    setSettingsNewPassword('');
+                    setSettingsConfirmPassword('');
+                    onNotify('Username dan kata sandi anggota berhasil diperbarui.', 'success');
+                  } else {
+                    onNotify(res.error || 'Gagal memperbarui kredensial anggota.', 'error');
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Username Anggota
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsUsername}
+                      onChange={(e) => setSettingsUsername(e.target.value)}
+                      placeholder={memberProfile?.username || 'username.anggota'}
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Kata Sandi Saat Ini
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showSettingsPasswords ? 'text' : 'password'}
+                        required
+                        value={settingsCurrentPassword}
+                        onChange={(e) => setSettingsCurrentPassword(e.target.value)}
+                        placeholder="Kata sandi saat ini"
+                        className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSettingsPasswords((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 mref-muted hover:mref-ink cursor-pointer"
+                      >
+                        {showSettingsPasswords ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Kata Sandi Baru
+                    </label>
+                    <input
+                      type={showSettingsPasswords ? 'text' : 'password'}
+                      value={settingsNewPassword}
+                      onChange={(e) => setSettingsNewPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                      Konfirmasi Kata Sandi
+                    </label>
+                    <input
+                      type={showSettingsPasswords ? 'text' : 'password'}
+                      value={settingsConfirmPassword}
+                      onChange={(e) => setSettingsConfirmPassword(e.target.value)}
+                      placeholder="Ulangi kata sandi baru"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    />
                   </div>
                 </div>
-              )}
-
-              {/* Desktop / Tablet Inline Search Bar (Hidden on Mobile; tablet uses floating bottom dock) */}
-              <div className="hidden md:flex items-center justify-between gap-3">
-                {(activeTab === 'beranda' ||
-                  activeTab === 'agenda' ||
-                  activeTab === 'leaderboard' ||
-                  (activeTab === 'profil' && isGuestPreview)) && (
-                  <EditorialSearchInput
-                    value={activeSearchValue}
-                    onChange={handleActiveSearchChange}
-                    placeholder={activeSearchPlaceholder}
-                    className="flex-1 lg:max-w-sm"
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingAuthSettings}
+                    className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingAuthSettings ? 'Menyimpan...' : 'Simpan Kredensial'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!memberProfile) return;
+                  const nextName = settingsMemberName.trim();
+                  if (!nextName) {
+                    onNotify('Nama profil wajib diisi.', 'error');
+                    return;
+                  }
+                  setSavingAuthSettings(true);
+                  try {
+                    const updatedProfile: MemberAccountProfile = {
+                      ...memberProfile,
+                      nama: nextName,
+                      updatedAt: new Date().toISOString(),
+                    };
+                    await saveMemberAccount(updatedProfile);
+                    onProfileSaved(updatedProfile);
+                    if (effectiveMatchedAnggota) {
+                      onUpdateAnggota(effectiveMatchedAnggota.id, { nama: nextName });
+                    }
+                    onNotify('Nama profil berhasil diperbarui.', 'success');
+                  } catch {
+                    onNotify('Gagal memperbarui nama profil.', 'error');
+                  } finally {
+                    setSavingAuthSettings(false);
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                    Nama Tampilan Profil
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={settingsMemberName}
+                    onChange={(e) => setSettingsMemberName(e.target.value)}
+                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
                   />
-                )}
+                </div>
+                <div className="rounded-2xl mref-surface-muted p-3.5 text-xs mref-muted leading-relaxed">
+                  Akun masuk menggunakan Google (
+                  <strong className="mref-ink">
+                    {firebaseUser?.email || memberProfile?.email}
+                  </strong>
+                  ). Kata sandi dikelola melalui keamanan Google Anda.
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingAuthSettings}
+                    className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      data-member-theme={memberTheme}
+      className="member-ref-shell relative h-[100dvh] w-full flex overflow-hidden print:h-auto print:overflow-visible"
+    >
+      {/* Desktop Left Sidebar Rail */}
+      <MemberDesktopSidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        unreadCount={totalUnreadNotifCount}
+        isPreviewMode={isPreviewMode}
+        isLight={isLight}
+        onToggleTheme={toggleMemberTheme}
+        onOpenDownload={() => setIsDownloadModalOpen(true)}
+        onCopyAppUrl={() => void handleCopyMemberAppUrl()}
+        copiedUrl={copiedUrl}
+        onExitToAdmin={onExitToAdminLogin}
+        totalPoints={activeActivityEntry.totalPoints}
+        rankLabel={memberRankValue === '-' ? '-' : `#${memberRankValue}`}
+        tierLabel={activeActivityEntry.tier.label}
+        memberName={displayAnggota.nama}
+        memberSubtitle={data.pengaturanAgenda.namaGugusDepan}
+        photoURL={profilePhotoSrc}
+      />
+
+      {/* Main Content Area */}
+      <main className="mref-canvas relative flex-1 min-w-0 h-full overflow-y-auto overscroll-y-contain">
+        <div className="w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28 lg:pb-10 space-y-5">
+          {/* Preview Maintenance Notice */}
+          {isPreviewMode && !memberAppAktif && (
+            <div className="mref-card rounded-2xl p-4 flex items-start gap-3 border-rose-500/40">
+              <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-rose-500">
+                  Aplikasi Anggota Dalam Mode Pemeliharaan
+                </div>
+                <p className="text-xs mref-muted mt-0.5 leading-relaxed">
+                  Pengaturan &ldquo;Aktifkan Aplikasi Anggota&rdquo; sedang dimatikan di Kelola
+                  Aplikasi.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 1. BERITA */}
+          {activeTab === 'beranda' && (
+            <MemberBeritaView
+              newsItems={newsItems}
+              filteredNews={filteredNews}
+              selectedCategory={newsCategory}
+              onSelectCategory={setNewsCategory}
+              search={newsSearch}
+              onChangeSearch={setNewsSearch}
+              announcementText={memberAppPengumuman}
+              upcomingAgendas={upcomingAgendas}
+              gugusDepanName={data.pengaturanAgenda.namaGugusDepan}
+              onOpenArticle={handleOpenArticle}
+              onShareArticle={(art) => void handleShareArticle(art)}
+              onFocusAgenda={handleFocusAgenda}
+              onOpenAgendaTab={() => setActiveTab('agenda')}
+              headerRight={headerActionButtons}
+            />
+          )}
+
+          {/* 2. AGENDA */}
+          {activeTab === 'agenda' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
+                    Agenda
+                  </h1>
+                  <p className="text-xs mref-muted mt-0.5 hidden sm:block tabular-nums">
+                    {filteredAgendas.length} dari {data.agenda.length} kegiatan Pramuka
+                  </p>
+                </div>
+                {headerActionButtons}
               </div>
 
-              {/* =========================================================
-                  1. BERITA (UNIFIED SHARED COMPONENT)
-                 ========================================================= */}
-              {activeTab === 'beranda' && (
-                <BeritaSection
-                  selectedCategory={newsCategory}
-                  onSelectCategory={setNewsCategory}
-                  kategoriCounts={kategoriCounts}
-                  heroBerita={heroBerita}
-                  secondaryBerita={secondaryBerita}
-                  subtitle={`${filteredNews.length} berita aktif tayang untuk anggota ${data.pengaturanAgenda.namaGugusDepan}`}
-                  mobileSearch={{
-                    value: newsSearch,
-                    onChange: setNewsSearch,
-                  }}
-                  topBanner={
-                    memberAppPengumuman ? (
-                      <div className="rounded-3xl p-4 sm:p-5 flex items-start gap-3 news-accent-soft border news-hairline">
-                        <Megaphone className="w-5 h-5 news-accent shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold news-accent">Pengumuman Pengurus</div>
-                          <p className="text-xs sm:text-sm news-ink mt-1 leading-relaxed">
-                            {memberAppPengumuman}
-                          </p>
-                        </div>
-                      </div>
-                    ) : undefined
-                  }
-                  emptyDescription="Ubah kata kunci pencarian atau pilih kategori Semua untuk melihat kabar terbaru."
-                  onOpenArticle={handleOpenArticle}
-                  renderHeroFooter={(hero) => (
-                    <>
-                      <span className="text-xs font-bold news-accent">Baca selengkapnya →</span>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleShareArticle(hero);
-                        }}
-                        className="news-pill-filter inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                      >
-                        <Share2 className="w-3.5 h-3.5" />
-                        <span>Bagikan</span>
-                      </button>
-                    </>
-                  )}
-                  renderSecondaryFooter={(item) => (
-                    <>
-                      <div className="flex items-center gap-2 news-muted tabular-nums min-w-0">
-                        <span>{item.tanggal}</span>
-                        {item.unggulan && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 font-bold news-accent">
-                              <Star className="w-3 h-3 fill-current" />
-                              <span>Utama</span>
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <span className="font-bold news-accent shrink-0">Baca →</span>
-                    </>
-                  )}
-                />
-              )}
-
-              {/* =========================================================
-                  2. AGENDA (UNIFIED SHARED COMPONENT)
-                 ========================================================= */}
-              {activeTab === 'agenda' && (
-                <AgendaSection
-                  selectedStatus={agendaStatusFilter}
-                  onSelectStatus={setAgendaStatusFilter}
-                  filteredAgendas={filteredAgendas}
-                  totalAgendasCount={data.agenda.length}
-                  highlightedAgendaId={highlightedAgendaId}
-                  agendaCardRefs={agendaCardRefs}
-                  mobileSearch={{
-                    value: agendaSearch,
-                    onChange: setAgendaSearch,
-                  }}
-                  emptyDescription="Agenda kegiatan baru dari pembina dan dewan kerja akan tampil otomatis di sini."
-                  renderCardFooter={(ev) => {
-                    const ticket = findMemberTicketForAgenda(ev);
-                    if (ticket) {
-                      return (
-                        <>
-                          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-500">
-                            <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span>
-                              {ticket.checkin
-                                ? `Sudah Cek-In (${ticket.waktuCheckin})`
-                                : `Tiket ${ticket.kodeTiket}`}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedTicketModal({ agenda: ev, peserta: ticket })}
-                            className="news-pill-filter inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
-                          >
-                            <QrCode className="w-3.5 h-3.5 news-accent" />
-                            <span>Lihat Tiket QR</span>
-                          </button>
-                        </>
-                      );
-                    }
-                    if (ev.status === 'Selesai') {
-                      return (
-                        <span className="text-xs font-medium news-muted">
-                          Kegiatan telah selesai
-                        </span>
-                      );
-                    }
-                    if (!memberAgendaSelfRegister) {
-                      return (
-                        <span className="text-xs font-medium news-muted">
-                          Pendaftaran mandiri ditutup pengurus
-                        </span>
-                      );
-                    }
-                    return (
-                      <>
-                        <span className="text-xs font-medium news-muted">
-                          {ev.terdaftar >= ev.kuota ? 'Kuota penuh' : 'Terbuka untuk anggota'}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={ev.terdaftar >= ev.kuota}
-                          onClick={() => handleRegisterToAgenda(ev)}
-                          className="news-btn-accent inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold disabled:opacity-50"
-                        >
-                          <Ticket className="w-3.5 h-3.5" />
-                          <span>Daftar Kegiatan</span>
-                        </button>
-                      </>
-                    );
-                  }}
-                />
-              )}
-
-              {/* =========================================================
-                  3. NOTIFIKASI (MIRRORS KELOLA APLIKASI NOTIFIKASI & LIVE STATUS)
-                 ========================================================= */}
-              {activeTab === 'notifikasi' && (
-                <div className="space-y-4 max-w-[560px]">
-                  {/* iOS 27 Notification Center Top Row */}
-                  <div className="flex items-center justify-between gap-3 px-1">
-                    <div className="min-w-0">
-                      <h2 className="text-[22px] leading-tight font-bold tracking-[-0.02em] news-ink">
-                        Notifikasi
-                      </h2>
-                      <p className="text-[12px] news-muted tabular-nums mt-0.5">
-                        {openAgendaItems.length + pengumumanFeed.length} pemberitahuan
-                        {totalUnreadNotifCount > 0 ? ` · ${totalUnreadNotifCount} belum dibaca` : ''}
-                      </p>
-                    </div>
-                    {totalUnreadNotifCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleMarkAllNotifRead}
-                        className="px-3 py-1.5 rounded-full text-[12px] font-semibold news-pill-filter whitespace-nowrap shrink-0"
-                      >
-                        Tandai Dibaca
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Status Aplikasi Anggota — Single Compact iOS 27 Banner */}
-                  <div className="ios27-notif-card px-3.5 py-3 flex items-center gap-3">
-                    <div
-                      className={
-                        memberAppAktif ? 'ios27-notif-icon-status-on' : 'ios27-notif-icon-status-off'
-                      }
-                      aria-hidden="true"
+              {/* Status Filter Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
+                {agendaStatusTabs.map((st) => {
+                  const active = agendaStatusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setAgendaStatusFilter(st)}
+                      className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer ${
+                        active ? 'mref-pill-active' : 'mref-pill'
+                      }`}
                     >
-                      <Bell className="w-[18px] h-[18px]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[13.5px] font-semibold tracking-[-0.01em] news-ink truncate">
-                          Aplikasi Anggota
-                        </span>
-                        <span
-                          className={`text-[11px] font-semibold shrink-0 ${
-                            memberAppAktif ? 'text-emerald-400' : 'text-rose-400'
-                          }`}
-                        >
-                          {memberAppAktif ? 'Aktif' : 'Nonaktif'}
-                        </span>
-                      </div>
-                      <p className="text-[12.5px] news-ink-secondary leading-[1.35] line-clamp-2 mt-0.5">
-                        {memberAppAktif
-                          ? 'Dapat diakses normal oleh seluruh anggota terdaftar.'
-                          : 'Sedang dinonaktifkan (mode pemeliharaan) oleh pengurus.'}
-                      </p>
-                    </div>
-                  </div>
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
 
-                  {/* Pengumuman Pengurus — Live iOS 27 Banner */}
-                  <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center justify-between gap-2 px-1.5">
-                      <span className="text-[12px] font-semibold news-muted">
-                        Pengumuman Pengurus
-                      </span>
-                      {hasUnreadAnnouncement && (
-                        <span className="text-[11px] font-semibold news-accent">Baru</span>
-                      )}
-                    </div>
-
-                    {memberAppPengumuman ? (
-                      <div
-                        onClick={() => {
-                          setSeenAnnouncement(memberAppPengumuman);
-                          saveSeenAnnouncement(memberAppPengumuman);
-                        }}
-                        className="ios27-notif-card ios27-notif-card-interactive cursor-pointer px-3.5 py-3 flex items-start gap-3"
-                      >
-                        <div className="ios27-notif-icon-logo" aria-hidden="true">
-                          <RamyaLogo
-                            alt="SIPRAM"
-                            className="h-7 w-7 object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[13.5px] font-semibold tracking-[-0.01em] news-ink truncate">
-                              SIPRAM
-                            </span>
-                            <span className="text-[11px] news-muted shrink-0">
-                              {hasUnreadAnnouncement ? 'baru' : 'disematkan'}
-                            </span>
-                          </div>
-                          <p className="text-[13px] news-ink-secondary leading-[1.35] mt-0.5 break-words">
-                            {memberAppPengumuman}
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="ios27-notif-card px-4 py-3.5 flex items-center gap-3">
-                        <div className="ios27-notif-icon-status-off" aria-hidden="true">
-                          <Megaphone className="w-[18px] h-[18px]" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13.5px] font-semibold news-ink">
-                            Belum Ada Banner
-                          </div>
-                          <p className="text-[12.5px] news-muted mt-0.5">
-                            Belum ada banner pengumuman aktif dari pengurus.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Agenda Kegiatan Aktif — Stacked iOS 27 Notification Banners */}
-                  <div className="space-y-2.5 pt-2">
-                    <div className="flex items-center justify-between gap-2 px-1.5">
-                      <span className="text-[12px] font-semibold news-muted">
-                        Agenda Kegiatan
-                      </span>
-                      {unreadAgendaCount > 0 && (
-                        <span className="text-[11px] font-semibold news-accent tabular-nums">
-                          {unreadAgendaCount} baru
-                        </span>
-                      )}
-                    </div>
-
-                    {openAgendaItems.length === 0 ? (
-                      <div className="ios27-notif-card px-4 py-4 flex items-center gap-3">
-                        <div className="ios27-notif-icon-status-off" aria-hidden="true">
-                          <CalendarDays className="w-[18px] h-[18px]" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13.5px] font-semibold news-ink">
-                            Tidak Ada Agenda Baru
-                          </div>
-                          <p className="text-[12.5px] news-muted mt-0.5">
-                            Belum ada agenda kegiatan aktif saat ini.
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="space-y-2.5">
-                          {openAgendaItems.map((ev) => {
-                            const isUnread = !seenAgendaIds.includes(ev.id);
-                            return (
-                              <button
-                                key={ev.id}
-                                type="button"
-                                onClick={() => handleFocusAgenda(ev.id)}
-                                className="w-full text-left ios27-notif-card ios27-notif-card-interactive px-3.5 py-3 flex items-start gap-3"
-                              >
-                                <div className="ios27-notif-icon-broadcast" aria-hidden="true">
-                                  <CalendarDays className="w-[18px] h-[18px]" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <span className="text-[13.5px] font-semibold tracking-[-0.01em] news-ink truncate">
-                                      {ev.nama}
-                                    </span>
-                                    <span className="text-[11px] news-muted shrink-0 tabular-nums">
-                                      {isUnread ? 'baru' : ev.tanggal}
-                                    </span>
-                                  </div>
-                                  <p className="text-[12.5px] news-ink-secondary leading-[1.35] line-clamp-2 mt-0.5">
-                                    {ev.tanggal}
-                                    {ev.waktu ? ` · ${ev.waktu}` : ''} · {ev.lokasi}
-                                  </p>
-                                  <div className="text-[11px] font-medium news-muted mt-1 tabular-nums">
-                                    {ev.status} · {ev.terdaftar}/{ev.kuota} peserta
-                                  </div>
-                                </div>
-                                <ChevronRight className="w-4 h-4 news-muted shrink-0 self-center" />
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {openAgendaItems.length > 1 && (
-                          <div className="ios27-notif-stack-hint" aria-hidden="true" />
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Siaran Pengumuman — Stacked Individual iOS 27 Notification Banners */}
-                  <div className="space-y-2.5 pt-2">
-                    <div className="flex items-center justify-between gap-2 px-1.5">
-                      <span className="text-[12px] font-semibold news-muted">
-                        Siaran Pengumuman
-                      </span>
-                      <span className="text-[11px] news-muted tabular-nums">
-                        {pengumumanFeed.length} pesan
-                      </span>
-                    </div>
-
-                    {pengumumanFeed.length === 0 ? (
-                      <div className="ios27-notif-card px-4 py-4 flex items-center gap-3">
-                        <div className="ios27-notif-icon-status-off" aria-hidden="true">
-                          <Bell className="w-[18px] h-[18px]" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13.5px] font-semibold news-ink">
-                            Tidak Ada Pengumuman
-                          </div>
-                          <p className="text-[12.5px] news-muted mt-0.5">
-                            Belum ada postingan berkategori Pengumuman.
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="space-y-2.5">
-                          {pengumumanFeed.map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => handleOpenArticle(item)}
-                              className="w-full text-left ios27-notif-card ios27-notif-card-interactive px-3.5 py-3 flex items-start gap-3"
-                            >
-                              <div className="ios27-notif-icon-broadcast" aria-hidden="true">
-                                <Bell className="w-[18px] h-[18px]" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-baseline justify-between gap-2">
-                                  <span className="text-[13.5px] font-semibold tracking-[-0.01em] news-ink truncate">
-                                    {item.judul}
-                                  </span>
-                                  <span className="text-[11px] news-muted shrink-0 tabular-nums">
-                                    {item.tanggal}
-                                  </span>
-                                </div>
-                                <p className="text-[12.5px] news-ink-secondary leading-[1.35] line-clamp-2 mt-0.5">
-                                  {item.ringkasan}
-                                </p>
-                                <div className="text-[11px] news-muted mt-1 truncate">
-                                  {item.penulis}
-                                </div>
-                              </div>
-                              <ChevronRight className="w-4 h-4 news-muted shrink-0 self-center" />
-                            </button>
-                          ))}
-                        </div>
-                        {pengumumanFeed.length > 1 && (
-                          <div className="ios27-notif-stack-hint" aria-hidden="true" />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* =========================================================
-                  4. LEADERBOARD KEAKTIFAN & POIN AKTIVITAS ANGGOTA
-                 ========================================================= */}
-              {activeTab === 'leaderboard' && (
-                <LeaderboardSection
-                  leaderboardEntries={leaderboardEntries}
-                  filteredLeaderboard={filteredLeaderboard}
-                  accountsLoading={accountsLoading}
-                  search={leaderboardSearch}
-                  onChangeSearch={setLeaderboardSearch}
-                  sortMode={leaderboardSort}
-                  onChangeSort={setLeaderboardSort}
-                  subtitle={`Peringkat ${leaderboardSummary.count} akun aplikasi anggota berdasarkan poin aktivitas dan keikutsertaan`}
-                  fallbackAmbalan={data.pengaturanAgenda.namaGugusDepan}
-                  highlightUid={activeProfile.uid}
-                  summarySlot={
-                    <section className="news-card rounded-3xl p-5 sm:p-6 space-y-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
-                            <h3 className="text-base sm:text-lg font-extrabold news-ink">
-                              Poin Aktivitas Saya
-                            </h3>
-                          </div>
-                          <p className="text-xs news-muted mt-0.5">
-                            Keaktifan dihitung dari penggunaan aplikasi dan partisipasi kegiatan
-                          </p>
-                        </div>
-                        <div className="text-right tabular-nums">
-                          <div className="text-2xl sm:text-3xl font-extrabold news-accent leading-none">
-                            {activeActivityEntry.totalPoints.toLocaleString('id-ID')}
-                          </div>
-                          <div className="text-[11px] font-bold news-muted mt-1">
-                            Tingkat{' '}
-                            <span className={activeTierToneClass}>
-                              {activeActivityEntry.tier.label}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {activeActivityEntry.tier.nextTierLabel &&
-                      activeActivityEntry.tier.nextTierPoints ? (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-xs tabular-nums">
-                            <span className="news-muted font-medium">
-                              Menuju tingkat{' '}
-                              <span className="font-bold news-ink">
-                                {activeActivityEntry.tier.nextTierLabel}
-                              </span>
-                            </span>
-                            <span className="font-bold news-ink">
-                              {activeActivityEntry.totalPoints} /{' '}
-                              {activeActivityEntry.tier.nextTierPoints} poin
-                            </span>
-                          </div>
-                          <div className="w-full h-2 rounded-full bg-slate-500/20 overflow-hidden">
-                            <div
-                              style={{
-                                width: `${Math.min(
-                                  100,
-                                  Math.round(
-                                    ((activeActivityEntry.totalPoints -
-                                      activeActivityEntry.tier.minPoints) /
-                                      Math.max(
-                                        1,
-                                        activeActivityEntry.tier.nextTierPoints -
-                                          activeActivityEntry.tier.minPoints
-                                      )) *
-                                      100
-                                  )
-                                )}%`,
-                              }}
-                              className="h-full rounded-full news-accent-bg transition-all duration-300"
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-xs font-bold text-amber-500 flex items-center gap-1.5">
-                          <Medal className="w-4 h-4 shrink-0" />
-                          <span>Anda berada di tingkat keaktifan tertinggi (Pelopor)!</span>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-                        <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                          <div className="text-[11px] news-muted">Peringkat</div>
-                          <div className="text-base font-extrabold text-amber-500 mt-0.5">
-                            {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
-                              ? `#${activeActivityEntry.rank}`
-                              : '-'}
-                            <span className="text-[11px] font-medium news-muted">
-                              {leaderboardEntries.length > 0
-                                ? ` / ${leaderboardEntries.length}`
-                                : ''}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                          <div className="text-[11px] news-muted">Streak Harian</div>
-                          <div className="text-base font-extrabold news-ink mt-0.5 inline-flex items-center gap-1">
-                            <Flame className="w-4 h-4 text-amber-500 shrink-0" />
-                            <span>{activeActivityEntry.streak} hari</span>
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                          <div className="text-[11px] news-muted">Poin Aplikasi</div>
-                          <div className="text-base font-extrabold news-accent mt-0.5">
-                            {activeActivityEntry.appPoints}
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                          <div className="text-[11px] news-muted">Kegiatan &amp; SKU</div>
-                          <div className="text-base font-extrabold text-emerald-500 mt-0.5">
-                            {activeActivityEntry.checkInPoints + activeActivityEntry.karierPoints}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  }
-                  historySlot={
-                    <section className="news-card rounded-3xl overflow-hidden">
-                      <div className="px-5 sm:px-6 py-4 border-b news-hairline flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <History className="w-4 h-4 news-accent shrink-0" />
-                          <h3 className="text-sm sm:text-base font-extrabold news-ink">
-                            Riwayat Aktivitas Saya
-                          </h3>
-                        </div>
-                        <span className="text-xs news-muted tabular-nums">
-                          {activeActivityEntry.recentActivities.length} catatan
-                        </span>
-                      </div>
-
-                      {activeActivityEntry.recentActivities.length === 0 ? (
-                        <div className="p-6 text-center space-y-1.5">
-                          <Activity className="w-6 h-6 mx-auto news-muted" />
-                          <div className="text-xs font-bold news-ink">
-                            Belum ada catatan poin aplikasi
-                          </div>
-                          <p className="text-xs news-muted max-w-sm mx-auto">
-                            Baca berita, bagikan informasi, atau daftar agenda untuk mulai mengumpulkan poin aktivitas.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="news-divide">
-                          {activeActivityEntry.recentActivities.slice(0, 8).map((log) => (
-                            <div
-                              key={log.id}
-                              className="px-5 sm:px-6 py-3 flex items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs sm:text-sm font-semibold news-ink truncate">
-                                  {log.label}
-                                </div>
-                                <div className="text-[11px] news-muted mt-0.5 tabular-nums">
-                                  {formatBeritaDate(log.timestamp)}
-                                </div>
-                              </div>
-                              <span
-                                className={`text-xs sm:text-sm font-extrabold tabular-nums shrink-0 ${
-                                  log.points >= 0 ? 'text-emerald-500' : 'news-accent'
-                                }`}
-                              >
-                                {log.points >= 0 ? `+${log.points}` : log.points} poin
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  }
+              {/* Search */}
+              <div className="relative max-w-md">
+                <input
+                  type="text"
+                  value={agendaSearch}
+                  onChange={(e) => setAgendaSearch(e.target.value)}
+                  placeholder="Cari nama agenda atau lokasi..."
+                  className="mref-input w-full px-4 py-2.5 rounded-full text-xs font-medium"
                 />
-              )}
+              </div>
 
-              {/* =========================================================
-                  5. PROFIL (SOCIAL BANNER + MEMBER PICKER + DETAIL ANGGOTA & KTA)
-                 ========================================================= */}
-              {activeTab === 'profil' && (
-                <div ref={profileTopRef} className="space-y-5 scroll-mt-4">
-                  {/* Mobile Search for Profil Switcher in Preview */}
-                  {isGuestPreview && profilePickerOptions.length > 1 && (
-                    <EditorialSearchInput
-                      value={accountSearch}
-                      onChange={setAccountSearch}
-                      placeholder="Cari nama, email Google, NTA..."
-                      className="md:hidden"
-                    />
-                  )}
-
-                  {/* 1. SOCIAL-MEDIA STYLE PROFILE BANNER & AVATAR */}
-                  <section className="news-card rounded-3xl overflow-hidden">
-                    <div className="relative h-40 sm:h-52 lg:h-56 w-full overflow-hidden">
-                      <div className="news-banner-fade-mask absolute inset-0 bg-gradient-to-br from-[#4C0519] via-[#800020] to-[#1A070D]">
-                        <EditorialCoverImage
-                          src={profileBannerSrc}
-                          alt="Banner Profil Anggota"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div
-                        aria-hidden="true"
-                        className="news-banner-bottom-gradient pointer-events-none absolute inset-0"
-                      />
-                      {isGuestPreview && profilePickerOptions.length > 1 && (
-                        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 max-w-[230px]">
-                          <select
-                            value={resolvedPreviewSelection.activeKey}
-                            onChange={(e) => {
-                              setSelectedPreviewKey(e.target.value);
-                              setCopiedNta(false);
-                            }}
-                            aria-label="Pilih profil anggota yang ditampilkan"
-                            className="w-full px-3 py-1.5 rounded-full text-xs font-bold bg-black/55 backdrop-blur-md text-white border border-white/25 focus:outline-none"
-                          >
-                            {(filteredProfilePickerOptions.length > 0
-                              ? filteredProfilePickerOptions
-                              : profilePickerOptions
-                            ).map((opt) => (
-                              <option
-                                key={opt.key}
-                                value={opt.key}
-                                className="text-slate-900 bg-white"
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="px-5 sm:px-6 pb-6">
-                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14 relative z-10">
-                        <div className="flex flex-col sm:flex-row sm:items-end gap-4 min-w-0">
-                          {profilePhotoSrc ? (
-                            <img
-                              src={profilePhotoSrc}
-                              alt={displayAnggota.nama}
-                              referrerPolicy="no-referrer"
-                              className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover object-top border-4 border-[var(--news-surface-strong)] bg-slate-900/20 shadow-lg shrink-0"
-                            />
-                          ) : (
-                            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full news-accent-bg border-4 border-[var(--news-surface-strong)] flex items-center justify-center text-2xl sm:text-3xl font-extrabold shadow-lg shrink-0">
-                              {getInitials(displayAnggota.nama)}
+              {filteredAgendas.length === 0 ? (
+                <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+                  <CalendarDays className="w-8 h-8 mx-auto mref-muted opacity-70" />
+                  <div className="text-sm font-extrabold mref-ink">Tidak ada agenda ditemukan</div>
+                  <p className="text-xs mref-muted max-w-sm mx-auto">
+                    Agenda kegiatan baru dari pembina dan dewan kerja akan tampil otomatis di sini.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredAgendas.map((ev) => {
+                    const pct =
+                      ev.kuota > 0 ? Math.min(100, Math.round((ev.terdaftar / ev.kuota) * 100)) : 0;
+                    const ticket = findMemberTicketForAgenda(ev);
+                    const isHighlighted = highlightedAgendaId === ev.id;
+                    return (
+                      <article
+                        key={ev.id}
+                        ref={(el) => {
+                          agendaCardRefs.current[ev.id] = el;
+                        }}
+                        className={`mref-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 scroll-mt-24 ${
+                          isHighlighted ? 'ring-2 ring-[#940822]' : ''
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                                <span
+                                  className={
+                                    ev.status === 'Pendaftaran Dibuka'
+                                      ? 'text-emerald-600'
+                                      : ev.status === 'Selesai'
+                                        ? 'mref-muted'
+                                        : 'mref-accent'
+                                  }
+                                >
+                                  {ev.status}
+                                </span>
+                                {ev.kode && (
+                                  <>
+                                    <span className="mref-muted">·</span>
+                                    <span className="mref-muted tabular-nums">{ev.kode}</span>
+                                  </>
+                                )}
+                              </div>
+                              <h3 className="text-base font-extrabold mref-ink leading-snug">
+                                {ev.nama}
+                              </h3>
                             </div>
+                            <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                              <CalendarDays className="w-5 h-5" />
+                            </div>
+                          </div>
+
+                          <div className="space-y-1 text-xs mref-muted">
+                            <div className="tabular-nums">
+                              {ev.tanggal}
+                              {ev.waktu ? ` · ${ev.waktu}` : ''}
+                            </div>
+                            <div className="truncate">{ev.lokasi}</div>
+                          </div>
+
+                          {ev.catatan && (
+                            <p className="text-xs mref-ink-secondary leading-relaxed rounded-2xl mref-surface-muted p-3">
+                              {ev.catatan}
+                            </p>
                           )}
 
-                          <div className="min-w-0 pb-0.5 space-y-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <h2 className="text-lg sm:text-2xl font-extrabold uppercase tracking-tight news-ink leading-tight truncate">
-                                {displayAnggota.nama}
-                              </h2>
-                              {displayAnggota.status === 'Aktif' && (
-                                <CheckCircle2
-                                  className="w-5 h-5 text-emerald-500 shrink-0"
-                                  aria-label="Anggota Aktif Terverifikasi"
-                                />
-                              )}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px] mref-muted tabular-nums">
+                              <span>Kuota Peserta</span>
+                              <span className="font-bold mref-ink">
+                                {ev.terdaftar}/{ev.kuota} ({pct}%)
+                              </span>
                             </div>
-                            <p className="text-xs sm:text-sm news-muted truncate">
-                              {displayAnggota.email || displayAnggota.noTelepon || ktaOrganisasi} ·{' '}
-                              {displayAnggota.status}
-                            </p>
-                            {displayAnggota.nta && displayAnggota.nta !== '-' && (
-                              <div className="text-xs font-bold news-accent tabular-nums">
-                                NTA {displayAnggota.nta} · {displayAnggota.golongan}{' '}
-                                {displayAnggota.tingkatan}
-                              </div>
-                            )}
+                            <div className="w-full h-2 rounded-full mref-surface-muted overflow-hidden">
+                              <div
+                                style={{
+                                  width: `${pct}%`,
+                                  background: 'var(--mref-accent-gradient)',
+                                }}
+                                className="h-full rounded-full transition-all duration-300"
+                              />
+                            </div>
                           </div>
                         </div>
 
-                        {!isGuestPreview && (
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => setIsEditingProfile((prev) => !prev)}
-                              className="news-pill-filter inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>{isEditingProfile ? 'Batal Edit' : 'Edit Profil'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={handleMemberSignOut}
-                              className="news-pill-filter inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-rose-500 whitespace-nowrap"
-                            >
-                              <LogOut className="w-3.5 h-3.5" />
-                              <span>Keluar</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-2 sm:gap-4 pt-5 mt-5 border-t news-hairline text-center tabular-nums">
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('leaderboard')}
-                          className="rounded-xl py-1 hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="text-lg sm:text-xl font-extrabold news-accent">
-                            {activeActivityEntry.totalPoints}
-                          </div>
-                          <div className="text-[11px] font-semibold news-muted">Poin</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('leaderboard')}
-                          className="rounded-xl py-1 hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="text-lg sm:text-xl font-extrabold text-amber-500">
-                            {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
-                              ? `#${activeActivityEntry.rank}`
-                              : '-'}
-                          </div>
-                          <div className="text-[11px] font-semibold news-muted">Peringkat</div>
-                        </button>
-                        <div className="py-1">
-                          <div className="text-lg sm:text-xl font-extrabold news-ink">
-                            {data.agenda.length}
-                          </div>
-                          <div className="text-[11px] font-semibold news-muted">Agenda</div>
-                        </div>
-                        <div className="py-1">
-                          <div className="text-lg sm:text-xl font-extrabold news-ink">
-                            {newsItems.length}
-                          </div>
-                          <div className="text-[11px] font-semibold news-muted">Berita</div>
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  {/* 2. MENU PROFIL & HALAMAN TURUNAN (PROFIL SAYA / KTA / PENGATURAN) */}
-                  {profileSubView === 'menu' ? (
-                    <section className="news-card rounded-3xl overflow-hidden">
-                      <div className="news-divide">
-                        <button
-                          type="button"
-                          onClick={() => setProfileSubView('data-anggota')}
-                          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <UserIcon className="w-5 h-5 news-accent shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-sm sm:text-base font-extrabold news-ink">
-                                Profil Saya
-                              </div>
-                              <p className="text-xs news-muted truncate">
-                                Lihat dan kelola halaman data anggota
-                              </p>
-                            </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 news-muted shrink-0" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setProfileSubView('kta')}
-                          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <IdCard className="w-5 h-5 news-accent shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-sm sm:text-base font-extrabold news-ink">
-                                KTA
-                              </div>
-                              <p className="text-xs news-muted truncate">
-                                Tampilkan Kartu Tanda Anggota Digital &amp; QR
-                              </p>
-                            </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 news-muted shrink-0" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setProfileSubView('pengaturan')}
-                          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-500/5 transition-colors"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <Settings className="w-5 h-5 news-accent shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-sm sm:text-base font-extrabold news-ink">
-                                Pengaturan
-                              </div>
-                              <p className="text-xs news-muted truncate">
-                                Ubah username, foto profil, dan kata sandi login
-                              </p>
-                            </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 news-muted shrink-0" />
-                        </button>
-                      </div>
-                    </section>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* Sub-page Navigation Strip */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsEditingProfile(false);
-                            setProfileSubView('menu');
-                          }}
-                          className="news-pill-filter inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
-                        >
-                          <ArrowLeft className="w-3.5 h-3.5 news-accent" />
-                          <span>Menu Profil</span>
-                        </button>
-
-                        <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
-                          {(
-                            [
-                              { id: 'data-anggota', label: 'Profil Saya' },
-                              { id: 'kta', label: 'KTA' },
-                              { id: 'pengaturan', label: 'Pengaturan' },
-                            ] as const
-                          ).map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setIsEditingProfile(false);
-                                setProfileSubView(item.id);
-                              }}
-                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
-                                profileSubView === item.id
-                                  ? 'news-pill-filter-active'
-                                  : 'news-pill-filter'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* SUB-HALAMAN 1: PROFIL SAYA -> DATA ANGGOTA */}
-                      {profileSubView === 'data-anggota' && (
-                        <section className="news-card rounded-3xl overflow-hidden">
-                          <div className="px-5 sm:px-6 py-4 border-b news-hairline flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-base sm:text-lg font-extrabold news-ink">
-                                Data Anggota
-                              </h3>
-                              <p className="text-xs news-muted">
-                                Informasi identitas, data pribadi, alamat, dan keaktifan anggota
-                              </p>
-                            </div>
-                            <span
-                              className={`text-xs ${
-                                resolvedPreviewSelection.account || !isGuestPreview
-                                  ? 'font-bold news-accent'
-                                  : 'font-medium news-muted'
-                              }`}
-                            >
-                              {(isGuestPreview ? resolvedPreviewSelection.account : memberProfile)
-                                ? (isGuestPreview
-                                    ? resolvedPreviewSelection.account?.authProvider
-                                    : memberProfile?.authProvider) === 'credentials'
-                                  ? 'Akun Anggota Terdaftar'
-                                  : 'Akun Google Terhubung'
-                                : 'Data dari Kelola Anggota'}
-                            </span>
-                          </div>
-
-                          <div className="p-5 sm:p-6 space-y-5">
-                            {isEditingProfile && !isGuestPreview ? (
-                              <form onSubmit={handleSaveOnboardingOrProfile} className="space-y-4">
-                                <h4 className="text-base font-extrabold news-ink">
-                                  Perbarui Data Anggota
-                                </h4>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Nama Lengkap
-                                    </label>
-                                    <input
-                                      type="text"
-                                      required
-                                      value={nama}
-                                      onChange={(e) => setNama(e.target.value)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      No. HP / WhatsApp
-                                    </label>
-                                    <input
-                                      type="tel"
-                                      value={noTelepon}
-                                      onChange={(e) => setNoTelepon(e.target.value)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Gender
-                                    </label>
-                                    <select
-                                      value={gender}
-                                      onChange={(e) => setGender(e.target.value as GenderCode)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    >
-                                      <option value="Pa">Putra (Pa)</option>
-                                      <option value="Pi">Putri (Pi)</option>
-                                    </select>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Golongan
-                                    </label>
-                                    <select
-                                      value={golongan}
-                                      onChange={(e) =>
-                                        setGolongan(
-                                          e.target.value as
-                                            | 'Siaga'
-                                            | 'Penggalang'
-                                            | 'Penegak'
-                                            | 'Pandega'
-                                        )
-                                      }
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    >
-                                      <option value="Siaga">Siaga</option>
-                                      <option value="Penggalang">Penggalang</option>
-                                      <option value="Penegak">Penegak</option>
-                                      <option value="Pandega">Pandega</option>
-                                    </select>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Tingkatan
-                                    </label>
-                                    <select
-                                      value={tingkatan}
-                                      onChange={(e) =>
-                                        setTingkatan(
-                                          e.target.value as
-                                            | 'Calon'
-                                            | 'Bantara'
-                                            | 'Laksana'
-                                            | 'Garuda'
-                                            | '-'
-                                        )
-                                      }
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    >
-                                      <option value="Calon">Calon</option>
-                                      <option value="Bantara">Bantara</option>
-                                      <option value="Laksana">Laksana</option>
-                                      <option value="Garuda">Garuda</option>
-                                      <option value="-">-</option>
-                                    </select>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Ambalan / Satuan
-                                    </label>
-                                    <select
-                                      value={ambalan}
-                                      onChange={(e) => setAmbalan(e.target.value)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    >
-                                      {organisasiOptions.map((orgName) => (
-                                        <option key={orgName} value={orgName}>
-                                          {orgName}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Pangkalan
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={pangkalan}
-                                      onChange={(e) => setPangkalan(e.target.value)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      No. NTA
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={nta}
-                                      onChange={(e) => setNta(e.target.value)}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                    Alamat Lengkap
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={alamatLengkap}
-                                    onChange={(e) => setAlamatLengkap(e.target.value)}
-                                    className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                  />
-                                </div>
-
-                                <div className="flex flex-wrap justify-end gap-2 pt-3 border-t news-hairline">
-                                  <button
-                                    type="button"
-                                    onClick={() => setIsEditingProfile(false)}
-                                    className="news-pill-filter px-4 py-2 rounded-full text-xs font-bold"
-                                  >
-                                    Batal
-                                  </button>
-                                  <button
-                                    type="submit"
-                                    disabled={savingProfile}
-                                    className="news-btn-accent px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60"
-                                  >
-                                    {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
-                                  </button>
-                                </div>
-                              </form>
-                            ) : (
-                              <>
-                                {/* IDENTITAS */}
-                                <div>
-                                  <h4 className="text-[11px] font-extrabold tracking-wider news-muted mb-2.5">
-                                    IDENTITAS
-                                  </h4>
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5 flex items-center justify-between gap-2">
-                                      <div className="min-w-0">
-                                        <div className="text-[11px] news-muted">No. NTA</div>
-                                        <div className="text-sm font-bold news-ink mt-0.5 truncate tabular-nums">
-                                          {displayAnggota.nta || '-'}
-                                        </div>
-                                      </div>
-                                      {displayAnggota.nta && displayAnggota.nta !== '-' && (
-                                        <button
-                                          type="button"
-                                          onClick={handleCopyProfileNta}
-                                          title="Salin No. NTA"
-                                          aria-label="Salin No. NTA"
-                                          className="news-pill-filter p-1.5 rounded-full shrink-0 no-print"
-                                        >
-                                          {copiedNta ? (
-                                            <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                          ) : (
-                                            <Copy className="w-3.5 h-3.5" />
-                                          )}
-                                        </button>
-                                      )}
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Golongan</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5">
-                                        {displayAnggota.golongan}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Tingkatan SKU</div>
-                                      <div className="text-sm font-bold news-accent mt-0.5">
-                                        {displayAnggota.tingkatan}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* DATA PRIBADI */}
-                                <div>
-                                  <h4 className="text-[11px] font-extrabold tracking-wider news-muted mb-2.5">
-                                    DATA PRIBADI
-                                  </h4>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Telepon</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 tabular-nums">
-                                        {displayAnggota.noTelepon || '-'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Jenis Kelamin</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5">
-                                        {displayAnggota.gender === 'Pa'
-                                          ? 'Laki-laki'
-                                          : 'Perempuan'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Tanggal Lahir</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 tabular-nums">
-                                        {formatIndonesianDateLong(displayAnggota.tanggalLahir)}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Tempat Lahir</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5">
-                                        {displayAnggota.kotaKelahiran || '-'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Ambalan / Satuan</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 truncate">
-                                        {displayAnggota.ambalan || '-'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Pangkalan</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 truncate">
-                                        {displayAnggota.pangkalan || '-'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Ambacana</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 truncate">
-                                        {displayAnggota.ambacana || '-'}
-                                      </div>
-                                    </div>
-
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">
-                                        Status Keanggotaan
-                                      </div>
-                                      <div className="text-sm font-bold news-ink mt-0.5">
-                                        {displayAnggota.status}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* ALAMAT */}
-                                <div>
-                                  <h4 className="text-[11px] font-extrabold tracking-wider news-muted mb-2.5">
-                                    ALAMAT
-                                  </h4>
-                                  <div className="space-y-2.5">
-                                    <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                      <div className="text-[11px] news-muted">Alamat Lengkap</div>
-                                      <div className="text-sm font-bold news-ink mt-0.5 leading-relaxed">
-                                        {fullAddressDisplay}
-                                      </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                      <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                        <div className="text-[11px] news-muted">Provinsi</div>
-                                        <div className="text-sm font-bold news-ink mt-0.5">
-                                          {displayAnggota.provinsi || '-'}
-                                        </div>
-                                      </div>
-
-                                      <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                        <div className="text-[11px] news-muted">Kab/Kota</div>
-                                        <div className="text-sm font-bold news-ink mt-0.5">
-                                          {displayAnggota.kabupaten || '-'}
-                                        </div>
-                                      </div>
-
-                                      <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                        <div className="text-[11px] news-muted">Kecamatan</div>
-                                        <div className="text-sm font-bold news-ink mt-0.5">
-                                          {displayAnggota.kecamatan || '-'}
-                                        </div>
-                                      </div>
-
-                                      <div className="rounded-2xl border news-hairline px-3.5 py-2.5">
-                                        <div className="text-[11px] news-muted">Kelurahan</div>
-                                        <div className="text-sm font-bold news-ink mt-0.5">
-                                          {displayAnggota.kelurahan || '-'}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* KEAKTIFAN & KEPENGURUSAN */}
-                                <div>
-                                  <h4 className="text-[11px] font-extrabold tracking-wider news-muted mb-2.5">
-                                    KEAKTIFAN &amp; KEPENGURUSAN
-                                  </h4>
-                                  <div className="rounded-2xl border news-hairline px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                      <Award className="w-5 h-5 news-accent shrink-0" />
-                                      <div className="min-w-0 space-y-0.5">
-                                        <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold news-ink">
-                                          <span>
-                                            {matchedPengurus
-                                              ? `Pengurus · ${matchedPengurus.jabatan}`
-                                              : 'Anggota Terdaftar'}
-                                          </span>
-                                          <span className="news-muted" aria-hidden="true">
-                                            ·
-                                          </span>
-                                          <span className={`tabular-nums ${activeTierToneClass}`}>
-                                            {activeActivityEntry.totalPoints} Poin ({activeActivityEntry.tier.label})
-                                          </span>
-                                          {displayAnggota.rujukanNta && (
-                                            <>
-                                              <span className="news-muted" aria-hidden="true">
-                                                ·
-                                              </span>
-                                              <span className="font-mono font-medium news-muted">
-                                                Rujukan: {displayAnggota.rujukanNta}
-                                              </span>
-                                            </>
-                                          )}
-                                        </div>
-                                        <p className="text-xs news-muted truncate tabular-nums">
-                                          {[
-                                            matchedPengurus
-                                              ? `${matchedPengurus.unit} (${matchedPengurus.masaBakti})`
-                                              : ktaOrganisasi,
-                                            `${matchedKarier.length} program SKU/TKK`,
-                                            `${matchedAgendaHistory.length} agenda kegiatan`,
-                                          ].join(' · ')}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
-                                      <button
-                                        type="button"
-                                        onClick={() => setActiveTab('leaderboard')}
-                                        className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
-                                      >
-                                        <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                                        <span>Leaderboard</span>
-                                      </button>
-                                      {!isGuestPreview && (
-                                        <button
-                                          type="button"
-                                          onClick={() => setIsEditingProfile(true)}
-                                          className="news-pill-filter inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold"
-                                        >
-                                          <Pencil className="w-3.5 h-3.5" />
-                                          <span>Edit Anggota</span>
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        </section>
-                      )}
-
-                      {/* SUB-HALAMAN 2: KTA (KARTU TANDA ANGGOTA DIGITAL) */}
-                      {profileSubView === 'kta' && (
-                        <section className="news-card rounded-3xl overflow-hidden">
-                          <div className="px-5 sm:px-6 py-4 border-b news-hairline flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-base sm:text-lg font-extrabold news-ink">
-                                Kartu Tanda Anggota (KTA)
-                              </h3>
-                              <p className="text-xs news-muted">
-                                KTA Digital resmi {displayAnggota.nama}
-                              </p>
-                            </div>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider news-accent">
-                              <IdCard className="w-3.5 h-3.5" />
-                              <span>KTA DIGITAL</span>
-                            </span>
-                          </div>
-
-                          <div className="p-5 sm:p-6">
-                            <div className="max-w-md mx-auto space-y-4">
-                              <div className="rounded-2xl border news-hairline bg-black/5 p-3">
-                                <KartuAnggotaVirtual
-                                  cardRef={ktaCardRef}
-                                  nama={displayAnggota.nama}
-                                  nta={displayNta}
-                                  organisasi={ktaOrganisasi}
-                                  gugusDepan={data.pengaturanAgenda.namaGugusDepan}
-                                  foto={displayAnggota.foto}
-                                  fotoAdjust={displayAnggota.ktaFotoAdjust}
-                                  isEditingPhoto={false}
-                                  orgLogo={matchedOrgLogo}
-                                  qrValue={ktaQrValue}
-                                />
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2 no-print">
-                                <button
-                                  type="button"
-                                  disabled={downloadingKta}
-                                  onClick={async () => {
-                                    setDownloadingKta(true);
-                                    try {
-                                      await downloadKartuAnggotaPng({
-                                        cardElement: ktaCardRef.current,
-                                        nama: displayAnggota.nama,
-                                        nta: displayNta,
-                                        organisasi: ktaOrganisasi,
-                                        gugusDepan: data.pengaturanAgenda.namaGugusDepan,
-                                        foto: displayAnggota.foto,
-                                        fotoAdjust: displayAnggota.ktaFotoAdjust,
-                                        orgLogo: matchedOrgLogo,
-                                      });
-                                      onNotify(
-                                        `KTA ${displayAnggota.nama} berhasil diunduh.`,
-                                        'success'
-                                      );
-                                    } catch {
-                                      onNotify('Gagal mengunduh gambar KTA.', 'error');
-                                    } finally {
-                                      setDownloadingKta(false);
-                                    }
-                                  }}
-                                  className="news-pill-filter inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60"
-                                >
-                                  <Download className="w-3.5 h-3.5 shrink-0" />
-                                  <span className="truncate">
-                                    {downloadingKta ? 'Proses...' : 'Unduh'}
-                                  </span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => window.print()}
-                                  className="news-pill-filter inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-full text-xs font-bold"
-                                >
-                                  <Printer className="w-3.5 h-3.5 shrink-0" />
-                                  <span className="truncate">Cetak</span>
-                                </button>
-                              </div>
-
-                              {onPreviewQrScan && displayNta && displayNta !== '-' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onPreviewQrScan(displayNta)}
-                                  className="news-pill-filter w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold no-print"
-                                >
-                                  <QrCode className="w-4 h-4 shrink-0 news-accent" />
-                                  <span>Pratinjau Pop-up Hasil Scan QR</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </section>
-                      )}
-
-                      {/* SUB-HALAMAN 3: PENGATURAN (USERNAME, FOTO PROFIL & KATA SANDI LOGIN) */}
-                      {profileSubView === 'pengaturan' && (
-                        <div className="space-y-4">
-                          {/* Kartu 1: Ubah Foto Profil */}
-                          <section className="news-card rounded-3xl p-5 sm:p-6 space-y-4">
-                            <div>
-                              <h3 className="text-base font-extrabold news-ink">Foto Profil</h3>
-                              <p className="text-xs news-muted mt-0.5">
-                                Foto profil ini juga tampil di kartu profil dan KTA Digital.
-                              </p>
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                              {profilePhotoSrc ? (
-                                <img
-                                  src={profilePhotoSrc}
-                                  alt={displayAnggota.nama}
-                                  referrerPolicy="no-referrer"
-                                  className="w-20 h-20 rounded-full object-cover object-top border-2 news-hairline shrink-0"
-                                />
-                              ) : (
-                                <div className="w-20 h-20 rounded-full news-accent-bg flex items-center justify-center text-xl font-extrabold shrink-0">
-                                  {getInitials(displayAnggota.nama)}
-                                </div>
-                              )}
-
-                              <div className="flex-1 min-w-0 space-y-2.5">
-                                <div className="text-xs font-bold news-ink truncate">
-                                  {displayAnggota.nama}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <label
-                                    className={`news-btn-accent inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-                                      uploadingProfilePhoto ? 'opacity-60 pointer-events-none' : ''
-                                    }`}
-                                  >
-                                    <Upload className="w-3.5 h-3.5" />
-                                    <span>
-                                      {uploadingProfilePhoto
-                                        ? 'Memproses...'
-                                        : 'Unggah Foto Profil'}
-                                    </span>
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      disabled={uploadingProfilePhoto}
-                                      onChange={async (e) => {
-                                        const file = e.target.files?.[0];
-                                        if (!file) return;
-                                        if (!file.type.startsWith('image/')) {
-                                          onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
-                                          return;
-                                        }
-                                        if (isGuestPreview && !authUser) {
-                                          onNotify(
-                                            'Masuk sebagai pengguna terdaftar untuk mengubah foto profil.',
-                                            'info'
-                                          );
-                                          e.target.value = '';
-                                          return;
-                                        }
-                                        setUploadingProfilePhoto(true);
-                                        try {
-                                          const reader = new FileReader();
-                                          const rawDataUrl = await new Promise<string>(
-                                            (resolve, reject) => {
-                                              reader.onload = () =>
-                                                resolve(String(reader.result || ''));
-                                              reader.onerror = () =>
-                                                reject(new Error('Gagal membaca file'));
-                                              reader.readAsDataURL(file);
-                                            }
-                                          );
-                                          const compressed =
-                                            await compressImageDataUrlForFirestore(rawDataUrl);
-                                          if (effectiveMatchedAnggota) {
-                                            onUpdateAnggota(effectiveMatchedAnggota.id, {
-                                              foto: compressed,
-                                            });
-                                          }
-                                          const targetAcc = isGuestPreview
-                                            ? resolvedPreviewSelection.account
-                                            : memberProfile;
-                                          if (targetAcc) {
-                                            const nextAcc: MemberAccountProfile = {
-                                              ...targetAcc,
-                                              photoURL: compressed,
-                                              updatedAt: new Date().toISOString(),
-                                            };
-                                            await saveMemberAccount(nextAcc);
-                                            if (!isGuestPreview) {
-                                              onProfileSaved(nextAcc);
-                                            }
-                                          }
-                                          onNotify('Foto profil berhasil diperbarui.', 'success');
-                                        } catch {
-                                          onNotify('Gagal memproses foto profil.', 'error');
-                                        } finally {
-                                          setUploadingProfilePhoto(false);
-                                          e.target.value = '';
-                                        }
-                                      }}
-                                      className="hidden"
-                                    />
-                                  </label>
-
-                                  {profilePhotoSrc && (!isGuestPreview || Boolean(authUser)) && (
-                                    <button
-                                      type="button"
-                                      disabled={uploadingProfilePhoto}
-                                      onClick={async () => {
-                                        setUploadingProfilePhoto(true);
-                                        try {
-                                          if (effectiveMatchedAnggota) {
-                                            onUpdateAnggota(effectiveMatchedAnggota.id, {
-                                              foto: '',
-                                            });
-                                          }
-                                          const targetAcc = isGuestPreview
-                                            ? resolvedPreviewSelection.account
-                                            : memberProfile;
-                                          if (targetAcc) {
-                                            const nextAcc: MemberAccountProfile = {
-                                              ...targetAcc,
-                                              photoURL: '',
-                                              updatedAt: new Date().toISOString(),
-                                            };
-                                            await saveMemberAccount(nextAcc);
-                                            if (!isGuestPreview) {
-                                              onProfileSaved(nextAcc);
-                                            }
-                                          }
-                                          onNotify('Foto profil dihapus.', 'info');
-                                        } catch {
-                                          onNotify('Gagal menghapus foto profil.', 'error');
-                                        } finally {
-                                          setUploadingProfilePhoto(false);
-                                        }
-                                      }}
-                                      className="news-pill-filter inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold text-rose-500"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>Hapus Foto</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </section>
-
-                          {/* Kartu 2: Username & Kata Sandi Login */}
-                          <section className="news-card rounded-3xl p-5 sm:p-6 space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2.5">
-                                <div className="w-9 h-9 rounded-2xl news-accent-soft flex items-center justify-center shrink-0">
-                                  <KeyRound className="w-4 h-4 news-accent" />
-                                </div>
-                                <div>
-                                  <h3 className="text-base font-extrabold news-ink">
-                                    Username &amp; Kata Sandi Login
-                                  </h3>
-                                  <p className="text-xs news-muted">
-                                    {isGuestPreview ||
-                                    memberProfile?.authProvider === 'credentials' ||
-                                    Boolean(memberAuthToken)
-                                      ? 'Perbarui username dan kata sandi masuk akun SIPRAM.'
-                                      : 'Kelola nama tampilan profil & keamanan login Google Anda.'}
-                                  </p>
-                                </div>
-                              </div>
-                              {(authUser?.username ||
-                                memberProfile?.username ||
-                                memberProfile?.email) && (
-                                <span className="text-xs font-bold news-accent truncate max-w-[180px]">
-                                  {isGuestPreview
-                                    ? authUser?.username
-                                    : memberProfile?.username
-                                      ? `@${memberProfile.username}`
-                                      : memberProfile?.email || displayAnggota.nama}
+                        <div className="pt-3 border-t mref-hairline flex flex-wrap items-center justify-between gap-2.5">
+                          {ticket ? (
+                            <>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
+                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                <span>
+                                  {ticket.checkin
+                                    ? `Hadir (${ticket.waktuCheckin})`
+                                    : `Tiket ${ticket.kodeTiket}`}
                                 </span>
-                              )}
-                            </div>
-
-                            {isGuestPreview ? (
-                              authUser?.isEnvAdmin ? (
-                                <div className="rounded-2xl border news-hairline p-4 text-xs news-ink-secondary leading-relaxed">
-                                  Anda masuk menggunakan kredensial Environment Variables (
-                                  <code className="font-mono">ADMIN_USERNAME</code> /{' '}
-                                  <code className="font-mono">ADMIN_PASSCODE</code>). Gunakan akun
-                                  database reguler untuk mengubah username dan kata sandi langsung
-                                  dari pengaturan ini.
-                                </div>
-                              ) : (
-                                <form
-                                  onSubmit={async (e) => {
-                                    e.preventDefault();
-                                    if (!onUpdateAuthAccount || !authUser) {
-                                      onNotify(
-                                        'Masuk dengan akun dashboard untuk mengubah kredensial login.',
-                                        'info'
-                                      );
-                                      return;
-                                    }
-                                    if (!settingsCurrentPassword) {
-                                      onNotify(
-                                        'Masukkan kata sandi saat ini untuk konfirmasi.',
-                                        'error'
-                                      );
-                                      return;
-                                    }
-                                    if (settingsNewPassword && settingsNewPassword.length < 6) {
-                                      onNotify('Kata sandi baru minimal 6 karakter.', 'error');
-                                      return;
-                                    }
-                                    if (
-                                      settingsNewPassword &&
-                                      settingsNewPassword !== settingsConfirmPassword
-                                    ) {
-                                      onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                                      return;
-                                    }
-                                    const isAdminUtama = authUser.accountType === 'admin_utama';
-                                    const trimmedUser = settingsUsername.trim();
-                                    if (
-                                      (!isAdminUtama || trimmedUser === authUser.username) &&
-                                      !settingsNewPassword
-                                    ) {
-                                      onNotify(
-                                        'Ubah username atau isi kata sandi baru terlebih dahulu.',
-                                        'info'
-                                      );
-                                      return;
-                                    }
-                                    setSavingAuthSettings(true);
-                                    const res = await onUpdateAuthAccount({
-                                      currentPassword: settingsCurrentPassword,
-                                      newUsername:
-                                        isAdminUtama && trimmedUser ? trimmedUser : undefined,
-                                      newPassword: settingsNewPassword || undefined,
-                                    });
-                                    setSavingAuthSettings(false);
-                                    if (res.ok) {
-                                      setSettingsCurrentPassword('');
-                                      setSettingsNewPassword('');
-                                      setSettingsConfirmPassword('');
-                                      onNotify(
-                                        'Username dan kata sandi login berhasil diperbarui.',
-                                        'success'
-                                      );
-                                    } else {
-                                      onNotify(
-                                        res.error || 'Gagal memperbarui kredensial login.',
-                                        'error'
-                                      );
-                                    }
-                                  }}
-                                  className="space-y-4"
-                                >
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                    <div>
-                                      <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                        Username Login
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={settingsUsername}
-                                        disabled={authUser?.accountType !== 'admin_utama'}
-                                        onChange={(e) => setSettingsUsername(e.target.value)}
-                                        placeholder={authUser?.username || 'Username'}
-                                        className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm disabled:opacity-60"
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                        Kata Sandi Saat Ini <span className="news-accent">*</span>
-                                      </label>
-                                      <div className="relative">
-                                        <input
-                                          type={showSettingsPasswords ? 'text' : 'password'}
-                                          required
-                                          value={settingsCurrentPassword}
-                                          onChange={(e) =>
-                                            setSettingsCurrentPassword(e.target.value)
-                                          }
-                                          placeholder="Masukkan kata sandi saat ini"
-                                          className="news-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => setShowSettingsPasswords((v) => !v)}
-                                          aria-label={
-                                            showSettingsPasswords
-                                              ? 'Sembunyikan sandi'
-                                              : 'Tampilkan sandi'
-                                          }
-                                          className="absolute right-3 top-1/2 -translate-y-1/2 news-muted hover:news-ink"
-                                        >
-                                          {showSettingsPasswords ? (
-                                            <EyeOff className="w-4 h-4" />
-                                          ) : (
-                                            <Eye className="w-4 h-4" />
-                                          )}
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                        Kata Sandi Baru
-                                      </label>
-                                      <input
-                                        type={showSettingsPasswords ? 'text' : 'password'}
-                                        value={settingsNewPassword}
-                                        onChange={(e) => setSettingsNewPassword(e.target.value)}
-                                        placeholder="Minimal 6 karakter (opsional)"
-                                        className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                        Konfirmasi Kata Sandi Baru
-                                      </label>
-                                      <input
-                                        type={showSettingsPasswords ? 'text' : 'password'}
-                                        value={settingsConfirmPassword}
-                                        onChange={(e) => setSettingsConfirmPassword(e.target.value)}
-                                        placeholder="Ulangi kata sandi baru"
-                                        className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div className="flex justify-end pt-2 border-t news-hairline">
-                                    <button
-                                      type="submit"
-                                      disabled={savingAuthSettings}
-                                      className="news-btn-accent px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60"
-                                    >
-                                      {savingAuthSettings
-                                        ? 'Menyimpan...'
-                                        : 'Simpan Pengaturan Akun'}
-                                    </button>
-                                  </div>
-                                </form>
-                              )
-                            ) : memberProfile?.authProvider === 'credentials' ||
-                              Boolean(memberAuthToken) ? (
-                              <form
-                                onSubmit={async (e) => {
-                                  e.preventDefault();
-                                  if (!onUpdateMemberAuthAccount || !memberAuthToken) {
-                                    onNotify(
-                                      'Masuk ulang menggunakan username & kata sandi untuk memperbarui kredensial.',
-                                      'info'
-                                    );
-                                    return;
-                                  }
-                                  if (!settingsCurrentPassword) {
-                                    onNotify(
-                                      'Masukkan kata sandi saat ini untuk konfirmasi.',
-                                      'error'
-                                    );
-                                    return;
-                                  }
-                                  const trimmedUser = settingsUsername.trim().toLowerCase();
-                                  if (trimmedUser && !/^[a-z0-9._-]{4,32}$/.test(trimmedUser)) {
-                                    onNotify(
-                                      'Username harus 4-32 karakter (huruf kecil, angka, titik, garis bawah, atau hubung).',
-                                      'error'
-                                    );
-                                    return;
-                                  }
-                                  if (settingsNewPassword && settingsNewPassword.length < 6) {
-                                    onNotify('Kata sandi baru minimal 6 karakter.', 'error');
-                                    return;
-                                  }
-                                  if (
-                                    settingsNewPassword &&
-                                    settingsNewPassword !== settingsConfirmPassword
-                                  ) {
-                                    onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                                    return;
-                                  }
-                                  const currentUsername = (
-                                    memberProfile?.username || ''
-                                  ).toLowerCase();
-                                  if (trimmedUser === currentUsername && !settingsNewPassword) {
-                                    onNotify(
-                                      'Ubah username atau isi kata sandi baru terlebih dahulu.',
-                                      'info'
-                                    );
-                                    return;
-                                  }
-
-                                  setSavingAuthSettings(true);
-                                  const res = await onUpdateMemberAuthAccount({
-                                    currentPassword: settingsCurrentPassword,
-                                    newUsername:
-                                      trimmedUser && trimmedUser !== currentUsername
-                                        ? trimmedUser
-                                        : undefined,
-                                    newPassword: settingsNewPassword || undefined,
-                                  });
-                                  setSavingAuthSettings(false);
-                                  if (res.ok) {
-                                    setSettingsCurrentPassword('');
-                                    setSettingsNewPassword('');
-                                    setSettingsConfirmPassword('');
-                                    onNotify(
-                                      'Username dan kata sandi anggota berhasil diperbarui.',
-                                      'success'
-                                    );
-                                  } else {
-                                    onNotify(
-                                      res.error || 'Gagal memperbarui kredensial anggota.',
-                                      'error'
-                                    );
-                                  }
-                                }}
-                                className="space-y-4"
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTicketModal({ agenda: ev, peserta: ticket })}
+                                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
                               >
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Username Login Anggota
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={settingsUsername}
-                                      onChange={(e) => setSettingsUsername(e.target.value)}
-                                      placeholder={memberProfile?.username || 'username.anggota'}
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Kata Sandi Saat Ini <span className="news-accent">*</span>
-                                    </label>
-                                    <div className="relative">
-                                      <input
-                                        type={showSettingsPasswords ? 'text' : 'password'}
-                                        required
-                                        value={settingsCurrentPassword}
-                                        onChange={(e) =>
-                                          setSettingsCurrentPassword(e.target.value)
-                                        }
-                                        placeholder="Masukkan kata sandi saat ini"
-                                        className="news-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => setShowSettingsPasswords((v) => !v)}
-                                        aria-label={
-                                          showSettingsPasswords
-                                            ? 'Sembunyikan sandi'
-                                            : 'Tampilkan sandi'
-                                        }
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 news-muted hover:news-ink"
-                                      >
-                                        {showSettingsPasswords ? (
-                                          <EyeOff className="w-4 h-4" />
-                                        ) : (
-                                          <Eye className="w-4 h-4" />
-                                        )}
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Kata Sandi Baru
-                                    </label>
-                                    <input
-                                      type={showSettingsPasswords ? 'text' : 'password'}
-                                      value={settingsNewPassword}
-                                      onChange={(e) => setSettingsNewPassword(e.target.value)}
-                                      placeholder="Minimal 6 karakter (opsional)"
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                      Konfirmasi Kata Sandi Baru
-                                    </label>
-                                    <input
-                                      type={showSettingsPasswords ? 'text' : 'password'}
-                                      value={settingsConfirmPassword}
-                                      onChange={(e) => setSettingsConfirmPassword(e.target.value)}
-                                      placeholder="Ulangi kata sandi baru"
-                                      className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                    />
-                                  </div>
-                                </div>
-
-                                <div className="flex justify-end pt-2 border-t news-hairline">
-                                  <button
-                                    type="submit"
-                                    disabled={savingAuthSettings}
-                                    className="news-btn-accent px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60"
-                                  >
-                                    {savingAuthSettings
-                                      ? 'Menyimpan...'
-                                      : 'Simpan Kredensial Anggota'}
-                                  </button>
-                                </div>
-                              </form>
-                            ) : (
-                              <form
-                                onSubmit={async (e) => {
-                                  e.preventDefault();
-                                  if (!memberProfile) return;
-                                  const nextName = settingsMemberName.trim();
-                                  if (!nextName) {
-                                    onNotify('Nama / username profil wajib diisi.', 'error');
-                                    return;
-                                  }
-                                  setSavingAuthSettings(true);
-                                  try {
-                                    const updatedProfile: MemberAccountProfile = {
-                                      ...memberProfile,
-                                      nama: nextName,
-                                      updatedAt: new Date().toISOString(),
-                                    };
-                                    await saveMemberAccount(updatedProfile);
-                                    onProfileSaved(updatedProfile);
-                                    if (effectiveMatchedAnggota) {
-                                      onUpdateAnggota(effectiveMatchedAnggota.id, {
-                                        nama: nextName,
-                                      });
-                                    }
-                                    onNotify('Nama profil berhasil diperbarui.', 'success');
-                                  } catch {
-                                    onNotify('Gagal memperbarui nama profil.', 'error');
-                                  } finally {
-                                    setSavingAuthSettings(false);
-                                  }
-                                }}
-                                className="space-y-4"
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>Tiket QR</span>
+                              </button>
+                            </>
+                          ) : ev.status === 'Selesai' ? (
+                            <span className="text-xs font-medium mref-muted">
+                              Kegiatan telah selesai
+                            </span>
+                          ) : !memberAgendaSelfRegister ? (
+                            <span className="text-xs font-medium mref-muted">
+                              Pendaftaran mandiri ditutup
+                            </span>
+                          ) : (
+                            <>
+                              <span className="text-xs font-medium mref-muted">
+                                {ev.terdaftar >= ev.kuota ? 'Kuota penuh' : 'Terbuka untuk anggota'}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={ev.terdaftar >= ev.kuota}
+                                onClick={() => handleRegisterToAgenda(ev)}
+                                className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold disabled:opacity-50 cursor-pointer"
                               >
-                                <div>
-                                  <label className="block text-xs font-bold news-ink-secondary mb-1.5">
-                                    Username / Nama Profil
-                                  </label>
-                                  <input
-                                    type="text"
-                                    required
-                                    value={settingsMemberName}
-                                    onChange={(e) => setSettingsMemberName(e.target.value)}
-                                    className="news-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
-                                  />
-                                </div>
-
-                                <div className="rounded-2xl border news-hairline p-3.5 text-xs news-muted leading-relaxed">
-                                  Akun anggota masuk menggunakan autentikasi Google (
-                                  <span className="font-semibold news-ink">
-                                    {firebaseUser?.email || memberProfile?.email}
-                                  </span>
-                                  ). Pengaturan kata sandi login dikelola melalui keamanan akun
-                                  Google Anda.
-                                </div>
-
-                                <div className="flex justify-end pt-2 border-t news-hairline">
-                                  <button
-                                    type="submit"
-                                    disabled={savingAuthSettings}
-                                    className="news-btn-accent px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60"
-                                  >
-                                    {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                                  </button>
-                                </div>
-                              </form>
-                            )}
-                          </section>
+                                <Ticket className="w-3.5 h-3.5" />
+                                <span>Daftar Kegiatan</span>
+                              </button>
+                            </>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  )}
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>
+          )}
 
-            {/* =========================================================
-                DESKTOP STICKY LEFT RAIL (IDENTICAL TO KELOLA APLIKASI)
-               ========================================================= */}
-            <aside className="hidden lg:block lg:col-span-4 lg:order-first sticky top-4 space-y-5">
-              <div className="news-card rounded-xl p-4 space-y-5">
-                {/* Brand Header (Identical to KelolaAplikasiView) */}
-                <div className="flex items-center gap-3 pb-3 border-b news-hairline">
-                  <RamyaLogo
-                    alt="Logo Ramya Ratgata Selaawi"
-                    className="h-10 w-auto object-contain shrink-0"
-                  />
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-sm font-extrabold tracking-tight news-ink truncate">
-                      SIPRAM
-                    </div>
-                    <div className="text-[11px] font-medium news-muted truncate">
-                      {isPreviewMode ? 'Pratinjau Aplikasi' : 'Aplikasi Anggota'}
-                    </div>
-                  </div>
+          {/* 3. NOTIFIKASI */}
+          {activeTab === 'notifikasi' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
+                    Notifikasi
+                  </h1>
+                  <p className="text-xs mref-muted mt-0.5 tabular-nums">
+                    {openAgendaItems.length + pengumumanFeed.length} pemberitahuan
+                    {totalUnreadNotifCount > 0 ? ` · ${totalUnreadNotifCount} belum dibaca` : ''}
+                  </p>
                 </div>
-
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={handleCopyMemberAppUrl}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
-                  >
-                    {copiedUrl ? (
-                      <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                    ) : (
-                      <Copy className="w-4 h-4 news-muted shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {copiedUrl ? 'Tautan Tersalin' : 'Salin Tautan Aplikasi'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsDownloadModalOpen(true)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold news-ink-secondary hover:news-ink hover:bg-slate-500/10 transition-colors cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 news-accent shrink-0" />
-                    <span className="truncate">Unduh Aplikasi SIPRAM</span>
-                  </button>
-                </div>
-
-                {/* Collapsible Akun Terbaru in Preview Mode or Ringkasan Poin Saya (Identical to KelolaAplikasiView) */}
-                {isGuestPreview ? (
-                  <div className="pt-4 border-t news-hairline space-y-2.5">
+                <div className="flex items-center gap-2">
+                  {totalUnreadNotifCount > 0 && (
                     <button
                       type="button"
-                      onClick={() => setRailFavoritesOpen((prev) => !prev)}
-                      className="w-full flex items-center justify-between text-xs font-extrabold news-muted hover:news-ink transition-colors"
+                      onClick={handleMarkAllNotifRead}
+                      className="mref-crimson-btn px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer"
                     >
-                      <span>Akun Terbaru</span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          railFavoritesOpen ? 'rotate-0' : '-rotate-90'
-                        }`}
-                      />
+                      Tandai Dibaca
                     </button>
+                  )}
+                  {headerActionButtons}
+                </div>
+              </div>
 
-                    {railFavoritesOpen && (
-                      <div className="space-y-2">
-                        {accountsLoading ? (
-                          <div className="text-xs news-muted py-1">Memuat akun...</div>
-                        ) : memberAccounts.length === 0 ? (
-                          <div className="text-xs news-muted py-1">
-                            Belum ada akun Google terdaftar.
-                          </div>
-                        ) : (
-                          <>
-                            {memberAccounts.slice(0, 4).map((acc) => {
-                              const entry = leaderboardEntries.find((item) => item.uid === acc.uid);
-                              return (
-                                <button
-                                  key={acc.uid}
-                                  type="button"
-                                  onClick={() => selectPreviewProfileAndScroll(`acc:${acc.uid}`)}
-                                  className="w-full flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
-                                >
-                                  <MemberAvatar
-                                    photoURL={acc.photoURL}
-                                    name={acc.nama}
-                                    sizeClass="w-8 h-8"
-                                    textClass="text-[10px]"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="text-xs font-bold news-ink truncate">
-                                      {acc.nama}
-                                    </div>
-                                    <div className="text-[11px] news-muted truncate">
-                                      {acc.ambalan || acc.email}
-                                    </div>
-                                  </div>
-                                  {entry && (
-                                    <span className="text-[11px] font-extrabold news-accent tabular-nums shrink-0">
-                                      {entry.totalPoints} pts
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('leaderboard')}
-                              className="w-full pt-1.5 text-left px-2 text-xs font-bold news-accent hover:opacity-80 transition-opacity cursor-pointer"
-                            >
-                              Lihat Leaderboard →
-                            </button>
-                          </>
-                        )}
-                      </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* Pengumuman & Agenda */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-xs font-extrabold mref-muted">Pengumuman &amp; Status</h2>
+                    {hasUnreadAnnouncement && (
+                      <span className="text-[11px] font-bold mref-accent">Baru</span>
                     )}
                   </div>
-                ) : (
-                  <div className="pt-4 border-t news-hairline space-y-2">
-                    <div className="flex items-center justify-between text-xs font-extrabold news-muted">
-                      <span>Keaktifan Saya</span>
-                      <span className={`tabular-nums ${activeTierToneClass}`}>
-                        {activeActivityEntry.tier.label}
-                      </span>
-                    </div>
+
+                  {memberAppPengumuman ? (
                     <button
                       type="button"
-                      onClick={() => setActiveTab('leaderboard')}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-500/10 transition-colors text-left cursor-pointer"
+                      onClick={() => {
+                        setSeenAnnouncement(memberAppPengumuman);
+                        saveSeenAnnouncement(memberAppPengumuman);
+                      }}
+                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="text-xs font-bold news-ink truncate tabular-nums">
-                          {activeActivityEntry.totalPoints.toLocaleString('id-ID')} poin
-                        </span>
+                      <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                        <Megaphone className="w-5 h-5" />
                       </div>
-                      <span className="text-[11px] font-extrabold news-accent shrink-0 tabular-nums">
-                        {leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
-                          ? `#${activeActivityEntry.rank}`
-                          : 'Leaderboard →'}
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold mref-ink">
+                            Pengumuman Pengurus
+                          </span>
+                          <span className="text-[11px] mref-muted shrink-0">
+                            {hasUnreadAnnouncement ? 'Baru' : 'Disematkan'}
+                          </span>
+                        </div>
+                        <p className="text-xs mref-ink-secondary leading-relaxed mt-1">
+                          {memberAppPengumuman}
+                        </p>
+                      </div>
                     </button>
-                  </div>
-                )}
-
-                {/* Collapsible Kategori Berita (Identical to KelolaAplikasiView) */}
-                <div className="pt-4 border-t news-hairline space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setRailSectionsOpen((prev) => !prev)}
-                    className="w-full flex items-center justify-between text-xs font-extrabold news-muted hover:news-ink transition-colors"
-                  >
-                    <span>Kategori Berita</span>
-                    <ChevronDown
-                      className={`w-4 h-4 transition-transform duration-200 ${
-                        railSectionsOpen ? 'rotate-0' : '-rotate-90'
-                      }`}
-                    />
-                  </button>
-
-                  {railSectionsOpen && (
-                    <div className="space-y-1">
-                      {(
-                        ['Kegiatan', 'Pengumuman', 'Prestasi', 'Bakti Sosial'] as BeritaKategori[]
-                      ).map((cat) => {
-                        const active = activeTab === 'beranda' && newsCategory === cat;
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => {
-                              setNewsCategory(cat);
-                              setActiveTab('beranda');
-                            }}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                              active
-                                ? 'news-nav-active'
-                                : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10 border border-transparent'
-                            }`}
-                          >
-                            <span>{cat}</span>
-                            <span className={`tabular-nums ${active ? 'text-white/90' : 'news-muted'}`}>
-                              {kategoriCounts[cat]}
-                            </span>
-                          </button>
-                        );
-                      })}
+                  ) : (
+                    <div className="mref-card rounded-2xl p-4 flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl mref-surface-muted flex items-center justify-center mref-muted shrink-0">
+                        <Bell className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold mref-ink">Belum Ada Banner</div>
+                        <p className="text-xs mref-muted">
+                          Belum ada pengumuman disematkan oleh pengurus.
+                        </p>
+                      </div>
                     </div>
                   )}
+
+                  {pengumumanFeed.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleOpenArticle(item)}
+                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                        <Bell className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold mref-ink truncate">
+                            {item.judul}
+                          </span>
+                          <span className="text-[11px] mref-muted shrink-0 tabular-nums">
+                            {item.tanggal}
+                          </span>
+                        </div>
+                        <p className="text-xs mref-muted line-clamp-2 mt-1 leading-relaxed">
+                          {item.ringkasan}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
+                    </button>
+                  ))}
                 </div>
 
-                {/* Agenda Mendatang Shortcuts */}
-                <div className="pt-4 border-t news-hairline space-y-2.5">
-                  <div className="px-1 text-xs font-extrabold news-muted">Agenda Mendatang</div>
-                  {upcomingAgendas.length === 0 ? (
-                    <div className="text-xs news-muted px-1">Belum ada agenda mendatang.</div>
+                {/* Agenda Kegiatan Aktif */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-xs font-extrabold mref-muted">Agenda Kegiatan Aktif</h2>
+                    {unreadAgendaCount > 0 && (
+                      <span className="text-[11px] font-bold mref-accent tabular-nums">
+                        {unreadAgendaCount} baru
+                      </span>
+                    )}
+                  </div>
+
+                  {openAgendaItems.length === 0 ? (
+                    <div className="mref-card rounded-2xl p-4 flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl mref-surface-muted flex items-center justify-center mref-muted shrink-0">
+                        <CalendarDays className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-extrabold mref-ink">Tidak Ada Agenda Baru</div>
+                        <p className="text-xs mref-muted">Belum ada agenda kegiatan aktif saat ini.</p>
+                      </div>
+                    </div>
                   ) : (
-                    <div className="space-y-1.5">
-                      {upcomingAgendas.map((ev) => (
+                    openAgendaItems.map((ev) => {
+                      const isUnread = !seenAgendaIds.includes(ev.id);
+                      return (
                         <button
                           key={ev.id}
                           type="button"
                           onClick={() => handleFocusAgenda(ev.id)}
-                          className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-slate-500/10 transition-colors text-left"
+                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
                         >
-                          <div className="w-8 h-8 rounded-lg news-accent-soft flex items-center justify-center shrink-0">
-                            <CalendarDays className="w-4 h-4 news-accent" />
+                          <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                            <CalendarDays className="w-5 h-5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold news-ink truncate">{ev.nama}</div>
-                            <div className="text-[11px] news-muted truncate tabular-nums">
-                              {ev.tanggal} · {ev.terdaftar}/{ev.kuota}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-extrabold mref-ink truncate">
+                                {ev.nama}
+                              </span>
+                              <span
+                                className={`text-[11px] shrink-0 tabular-nums ${
+                                  isUnread ? 'font-bold mref-accent' : 'mref-muted'
+                                }`}
+                              >
+                                {isUnread ? 'Baru' : ev.tanggal}
+                              </span>
+                            </div>
+                            <p className="text-xs mref-muted mt-0.5 truncate">
+                              {ev.tanggal}
+                              {ev.waktu ? ` · ${ev.waktu}` : ''} · {ev.lokasi}
+                            </p>
+                            <div className="text-[11px] font-semibold mref-ink-secondary mt-1 tabular-nums">
+                              {ev.status} · {ev.terdaftar}/{ev.kuota} peserta
                             </div>
                           </div>
+                          <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })
                   )}
                 </div>
-
-                {/* Footer Portal Switch */}
-                <div className="pt-4 border-t news-hairline">
-                  <button
-                    type="button"
-                    onClick={onExitToAdminLogin}
-                    className="news-pill-filter w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold"
-                  >
-                    <Shield className="w-3.5 h-3.5 news-accent shrink-0" />
-                    <span>
-                      {isPreviewMode ? 'Kembali ke Dashboard' : 'Masuk Portal Pengurus'}
-                    </span>
-                  </button>
-                </div>
               </div>
-            </aside>
-          </div>
+            </div>
+          )}
+
+          {/* 4. LEADERBOARD */}
+          {activeTab === 'leaderboard' && (
+            <MemberLeaderboardView
+              leaderboardEntries={leaderboardEntries}
+              filteredLeaderboard={filteredLeaderboard}
+              accountsLoading={accountsLoading}
+              search={leaderboardSearch}
+              onChangeSearch={setLeaderboardSearch}
+              sortMode={leaderboardSort}
+              onChangeSort={setLeaderboardSort}
+              fallbackAmbalan={data.pengaturanAgenda.namaGugusDepan}
+              highlightUid={activeProfile.uid}
+              activeEntry={activeActivityEntry}
+              onSelectEntry={(entry) => {
+                if (isGuestPreview) {
+                  selectPreviewProfileAndScroll(`acc:${entry.uid}`);
+                } else {
+                  onNotify(
+                    `${entry.account.nama} · Peringkat #${entry.rank} (${entry.totalPoints.toLocaleString('id-ID')} Poin)`,
+                    'info'
+                  );
+                }
+              }}
+              headerRight={headerActionButtons}
+            />
+          )}
+
+          {/* 5. PROFIL */}
+          {activeTab === 'profil' && (
+            <div ref={profileTopRef} className="scroll-mt-4">
+              <MemberProfileView
+                name={displayAnggota.nama}
+                roleBadgeLabel={memberRoleLabel}
+                subtitle={data.pengaturanAgenda.namaGugusDepan}
+                photoURL={profilePhotoSrc}
+                totalPoints={activeActivityEntry.totalPoints}
+                rank={memberRankValue}
+                kegiatanCount={memberKegiatanCount}
+                isGuestPreview={isGuestPreview}
+                headerRight={headerActionButtons}
+                subView={profileSubView}
+                subViewContent={profileSubViewPanel}
+                previewPickerSlot={
+                  isGuestPreview && profilePickerOptions.length > 1 ? (
+                    <div className="w-full space-y-1.5 text-left">
+                      <label className="text-[11px] font-bold mref-muted px-1">
+                        Pratinjau Profil Anggota
+                      </label>
+                      <select
+                        value={resolvedPreviewSelection.activeKey}
+                        onChange={(e) => {
+                          setSelectedPreviewKey(e.target.value);
+                          setCopiedNta(false);
+                        }}
+                        aria-label="Pilih profil anggota yang ditampilkan"
+                        className="mref-input w-full px-3.5 py-2 rounded-2xl text-xs font-bold"
+                      >
+                        {(filteredProfilePickerOptions.length > 0
+                          ? filteredProfilePickerOptions
+                          : profilePickerOptions
+                        ).map((opt) => (
+                          <option key={opt.key} value={opt.key}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : undefined
+                }
+                onEditAvatar={() => {
+                  setProfileSubView('pengaturan');
+                }}
+                onOpenDataDiri={() => {
+                  setIsEditingProfile(false);
+                  setProfileSubView('data-anggota');
+                }}
+                onOpenKta={() => setProfileSubView('kta')}
+                onOpenLeaderboard={() => setActiveTab('leaderboard')}
+                onOpenRiwayatKegiatan={() => setActiveTab('agenda')}
+                onOpenPengaturan={() => setProfileSubView('pengaturan')}
+                onOpenTentang={() => setIsAboutModalOpen(true)}
+                onSignOutOrBack={() => {
+                  if (isGuestPreview) {
+                    onExitToAdminLogin();
+                  } else {
+                    void handleMemberSignOut();
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
       </main>
 
-      {/* =========================================================
-          MOBILE & TABLET: FLOATING LIQUID GLASS DOCK (FROZEN / FIXED)
-         ========================================================= */}
-      <EditorialBottomDock
-        items={navItems}
-        activeId={activeTab}
-        onSelect={setActiveTab}
-        layoutId="member-dock-pill"
-        ariaLabel="Navigasi Bawah Aplikasi Anggota"
-        zIndexClass="z-40"
+      {/* Mobile & Tablet Labeled Floating Bottom Dock */}
+      <MemberBottomDock
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        unreadCount={totalUnreadNotifCount}
       />
+
+      {/* Tentang Aplikasi Modal */}
+      <Modal
+        isOpen={isAboutModalOpen}
+        onClose={() => setIsAboutModalOpen(false)}
+        title="Tentang SIPRAM"
+        subtitle="Aplikasi Anggota Gerakan Pramuka"
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4 text-center">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#800020]/15 border border-[#800020]/30 flex items-center justify-center p-2.5">
+            <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-lg font-extrabold text-white">SIPRAM Digital</h3>
+            <p className="text-xs text-[#B894A1] leading-relaxed">
+              Sistem Informasi Manajemen Organisasi Gerakan Pramuka untuk{' '}
+              {data.pengaturanAgenda.namaGugusDepan}.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#16070C] border border-[#331520] p-3.5 text-left text-xs space-y-1.5">
+            <div className="flex justify-between gap-2">
+              <span className="text-[#9C7683]">Organisasi</span>
+              <span className="font-semibold text-white text-right truncate">
+                {data.pengaturanAgenda.namaGugusDepan}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#9C7683]">Total Berita</span>
+              <span className="font-semibold text-white tabular-nums">{newsItems.length}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#9C7683]">Total Agenda</span>
+              <span className="font-semibold text-white tabular-nums">{data.agenda.length}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#9C7683]">Semboyan</span>
+              <span className="font-semibold text-rose-300">Satyaku Kudarmakan</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIsAboutModalOpen(false);
+                setIsDownloadModalOpen(true);
+              }}
+              className="py-2.5 px-3 rounded-xl bg-[#16070C] border border-[#4E2231] text-white text-xs font-semibold cursor-pointer"
+            >
+              Unduh Aplikasi
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAboutModalOpen(false)}
+              className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      </Modal>
 
 
       {/* Article Reader Modal */}

@@ -1,0 +1,301 @@
+import React, { useState } from 'react';
+import {
+  Award,
+  CalendarDays,
+  ChevronRight,
+  IdCard,
+  Info,
+  LogOut,
+  Pencil,
+  Settings,
+  Shield,
+  Trophy,
+  User as UserIcon,
+  Users,
+} from 'lucide-react';
+import { getInitials } from '../shared/EditorialChrome';
+
+interface MemberProfileViewProps {
+  name: string;
+  roleBadgeLabel: string;
+  subtitle: string;
+  photoURL?: string;
+  totalPoints: number;
+  rank: number | string;
+  kegiatanCount: number;
+  isGuestPreview: boolean;
+  previewPickerSlot?: React.ReactNode;
+  headerRight?: React.ReactNode;
+  subView: 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
+  subViewContent?: React.ReactNode;
+  onEditAvatar: () => void;
+  onOpenDataDiri: () => void;
+  onOpenKta: () => void;
+  onOpenLeaderboard: () => void;
+  onOpenRiwayatKegiatan: () => void;
+  onOpenPengaturan: () => void;
+  onOpenTentang: () => void;
+  onSignOutOrBack: () => void;
+}
+
+const ProfileAvatarHero: React.FC<{
+  photoURL?: string;
+  name: string;
+  onEdit: () => void;
+}> = ({ photoURL, name, onEdit }) => {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="relative inline-flex items-center justify-center">
+      <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-full p-2.5 mref-avatar-ring border-[4px] flex items-center justify-center">
+        {photoURL && !failed ? (
+          <div className="w-full h-full rounded-full overflow-hidden mref-avatar-crimson-bg shadow-inner">
+            <img
+              src={photoURL}
+              alt={name}
+              referrerPolicy="no-referrer"
+              onError={() => setFailed(true)}
+              className="w-full h-full object-cover object-top"
+            />
+          </div>
+        ) : (
+          <div className="w-full h-full rounded-full mref-avatar-crimson-bg flex items-center justify-center text-4xl font-extrabold shadow-inner">
+            {getInitials(name)}
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label="Ubah foto atau profil"
+        title="Ubah foto atau profil"
+        className="w-10 h-10 rounded-full mref-crimson-btn flex items-center justify-center absolute bottom-1 right-1 border-[2.5px] border-white cursor-pointer"
+      >
+        <Pencil className="w-4 h-4" />
+      </button>
+    </div>
+  );
+};
+
+export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
+  name,
+  roleBadgeLabel,
+  subtitle,
+  photoURL,
+  totalPoints,
+  rank,
+  kegiatanCount,
+  isGuestPreview,
+  previewPickerSlot,
+  headerRight,
+  subView,
+  subViewContent,
+  onEditAvatar,
+  onOpenDataDiri,
+  onOpenKta,
+  onOpenLeaderboard,
+  onOpenRiwayatKegiatan,
+  onOpenPengaturan,
+  onOpenTentang,
+  onSignOutOrBack,
+}) => {
+  const menuItems = [
+    {
+      id: 'data-diri',
+      title: 'Data Diri',
+      desc: 'Lihat dan ubah data profil Anda',
+      icon: UserIcon,
+      onClick: onOpenDataDiri,
+    },
+    {
+      id: 'kta',
+      title: 'Kartu Tanda Anggota',
+      desc: 'Lihat & unduh KTA Digital serta QR',
+      icon: IdCard,
+      onClick: onOpenKta,
+    },
+    {
+      id: 'prestasi',
+      title: 'Prestasi & Pencapaian',
+      desc: 'Daftar prestasi dan pencapaian Anda',
+      icon: Award,
+      onClick: onOpenLeaderboard,
+    },
+    {
+      id: 'kegiatan',
+      title: 'Riwayat Kegiatan',
+      desc: 'Lihat riwayat kegiatan yang pernah diikuti',
+      icon: CalendarDays,
+      onClick: onOpenRiwayatKegiatan,
+    },
+    {
+      id: 'pengaturan',
+      title: 'Pengaturan Akun',
+      desc: 'Atur preferensi dan keamanan akun',
+      icon: Settings,
+      onClick: onOpenPengaturan,
+    },
+    {
+      id: 'tentang',
+      title: 'Tentang Aplikasi',
+      desc: 'Informasi aplikasi SIPRAM Digital',
+      icon: Info,
+      onClick: onOpenTentang,
+    },
+    {
+      id: 'keluar',
+      title: isGuestPreview ? 'Kembali ke Dashboard' : 'Keluar Akun',
+      desc: isGuestPreview ? 'Tutup mode pratinjau tanpa login' : 'Keluar dari akun ini',
+      icon: isGuestPreview ? Shield : LogOut,
+      onClick: onSignOutOrBack,
+    },
+  ];
+
+  const profileIdentityCard = (
+    <div className="flex flex-col items-center text-center space-y-3.5">
+      <ProfileAvatarHero photoURL={photoURL} name={name} onEdit={onEditAvatar} />
+
+      <div className="space-y-2 max-w-full">
+        <h2 className="text-[22px] sm:text-2xl font-extrabold tracking-tight mref-ink leading-tight break-words">
+          {name}
+        </h2>
+
+        <div>
+          <span className="mref-crimson-badge inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold">
+            <Award className="w-3.5 h-3.5 shrink-0" />
+            <span>{roleBadgeLabel}</span>
+          </span>
+        </div>
+
+        <p className="text-xs sm:text-[13px] font-medium mref-muted">{subtitle}</p>
+      </div>
+
+      {/* 3-Column KPI Stat Card (exact Screen 3 proportions) */}
+      <div className="w-full mref-card rounded-[22px] px-2 py-4 grid grid-cols-3 divide-x mref-hairline tabular-nums">
+        <button
+          type="button"
+          onClick={onOpenLeaderboard}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+        >
+          <Users className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
+          <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+            {totalPoints.toLocaleString('id-ID')}
+          </span>
+          <span className="text-[11px] font-medium mref-muted">Poin</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenLeaderboard}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+        >
+          <Trophy className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
+          <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+            {rank}
+          </span>
+          <span className="text-[11px] font-medium mref-muted">Peringkat</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenRiwayatKegiatan}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+        >
+          <CalendarDays className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
+          <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+            {kegiatanCount}
+          </span>
+          <span className="text-[11px] font-medium mref-muted">Kegiatan</span>
+        </button>
+      </div>
+
+      {/* Optional Guest Preview Member Picker */}
+      {previewPickerSlot && <div className="w-full">{previewPickerSlot}</div>}
+
+      {/* Desktop Scout Motto Footer */}
+      <div className="w-full pt-2 space-y-2 hidden lg:block">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-px bg-[#9b0923]/30" />
+          <div className="w-6 h-6 rounded-full mref-crimson-icon flex items-center justify-center shrink-0">
+            <Award className="w-3.5 h-3.5" />
+          </div>
+          <div className="flex-1 h-px bg-[#9b0923]/30" />
+        </div>
+        <p className="text-[11px] font-bold mref-accent tracking-tight">
+          Satyaku Kudarmakan, Darmaku Kubaktikan
+        </p>
+      </div>
+    </div>
+  );
+
+  const menuStack = (
+    <div className="space-y-2.5">
+      {menuItems.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={item.onClick}
+            className="w-full text-left mref-card-interactive rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-3.5 cursor-pointer"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <div className="w-11 h-11 rounded-[14px] mref-crimson-icon flex items-center justify-center shrink-0">
+                <Icon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] sm:text-[15px] font-extrabold mref-ink leading-tight truncate">
+                  {item.title}
+                </div>
+                <p className="text-[11.5px] mref-muted truncate mt-0.5">{item.desc}</p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 mref-accent shrink-0" strokeWidth={2.6} />
+          </button>
+        );
+      })}
+
+      {/* Mobile / Tablet Scout Motto Footer (exact Screen 3 bottom divider) */}
+      <div className="pt-3 pb-1 space-y-1.5 text-center lg:hidden">
+        <div className="flex items-center gap-3 px-6">
+          <div className="flex-1 h-px bg-[#9b0923]/35" />
+          <div className="w-6 h-6 rounded-full mref-crimson-icon flex items-center justify-center shrink-0">
+            <Award className="w-3.5 h-3.5" />
+          </div>
+          <div className="flex-1 h-px bg-[#9b0923]/35" />
+        </div>
+        <p className="text-[11px] font-bold mref-accent tracking-tight">
+          Satyaku Kudarmakan, Darmaku Kubaktikan
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Header matching Screen 3 */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight mref-ink truncate leading-none">
+          {subView === 'menu' ? name : 'Profil Anggota'}
+        </h1>
+        {headerRight && <div className="flex items-center gap-2 shrink-0">{headerRight}</div>}
+      </div>
+
+      {/* Responsive Layout: 1-col Mobile, 2-col Tablet & Desktop */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-start">
+        <div
+          className={`md:col-span-5 lg:col-span-4 ${
+            subView !== 'menu' ? 'hidden md:block' : ''
+          } md:sticky md:top-6`}
+        >
+          {profileIdentityCard}
+        </div>
+
+        <div className="md:col-span-7 lg:col-span-8 min-w-0">
+          {subView === 'menu' ? menuStack : subViewContent}
+        </div>
+      </div>
+    </div>
+  );
+};
