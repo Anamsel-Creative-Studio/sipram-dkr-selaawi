@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
-import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
+import type { Analytics } from 'firebase/analytics';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
@@ -34,8 +34,9 @@ export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfi
 export let analytics: Analytics | null = null;
 export const analyticsReady: Promise<Analytics | null> =
   typeof window !== 'undefined' && Boolean(readEnv(firebaseConfig.measurementId))
-    ? isSupported()
-        .then((supported) => {
+    ? import('firebase/analytics')
+        .then(async ({ getAnalytics, isSupported }) => {
+          const supported = await isSupported();
           if (!supported) return null;
           analytics = getAnalytics(app);
           return analytics;

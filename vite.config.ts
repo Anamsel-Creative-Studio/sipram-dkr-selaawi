@@ -31,17 +31,43 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: [
-            '**/*.{js,css,html,svg,woff2}',
+            'index.html',
+            'manifest.json',
+            'icon.svg',
             'icon-*.png',
             'pwa-*.png',
             'apple-touch-icon.png',
-            'manifest.json',
+            'assets/index-*.{js,css}',
+            'assets/vendor-react-*.js',
+            'assets/inter-latin-wght-normal-*.woff2',
           ],
           globIgnores: ['**/assets/aistudio/**', '**/*.wasm', '**/*.onnx', '**/ort*.js', '**/ort*.mjs'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'app-lazy-chunks',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+            {
+              urlPattern: /\/assets\/.*\.woff2$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'app-local-fonts',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'StaleWhileRevalidate',

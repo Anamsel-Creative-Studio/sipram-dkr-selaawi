@@ -6,16 +6,53 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { Header } from './components/Header';
 import { ShinyAppLogo } from './components/RamyaLogo';
-import { Sidebar } from './components/Sidebar';
-import { shouldShowSubmenuRail, SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
 import type { UpdateAuthAccountPayload } from './components/views/AgendaView';
 import type { AuthSession, LoginRole } from './components/views/LoginView';
+import { MENU_STRUCTURE } from './data/seedData';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { ALLOWED_UIDS, auth, db, FIRESTORE_COLLECTIONS } from './lib/firebase';
 import { useSipramukaStore } from './store/useSipramukaStore';
+
+const Header = lazy(() =>
+  import('./components/Header').then((m) => ({ default: m.Header }))
+);
+const Sidebar = lazy(() =>
+  import('./components/Sidebar').then((m) => ({ default: m.Sidebar }))
+);
+const SubmenuTabs = lazy(() =>
+  import('./components/SubmenuTabs').then((m) => ({ default: m.SubmenuTabs }))
+);
+
+function shouldShowSubmenuRail(activeMenu: MenuId, activeSubmenu: SubmenuId): boolean {
+  if (activeMenu === 'agenda' && activeSubmenu === 'pengaturan') return false;
+  const menu = MENU_STRUCTURE.find((item) => item.id === activeMenu);
+  return Boolean(menu && menu.submenus.length > 1);
+}
+
+function getInitialShouldLoadCollections(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isPublicRegistrationRoute()) return false;
+  if (isMemberAppQueryRoute() || isOrgAppQueryRoute()) return true;
+  const params = new URLSearchParams(window.location.search);
+  if (
+    params.get('kta') ||
+    params.get('checkin') ||
+    params.get('nta') ||
+    params.get('code') ||
+    params.get('token')
+  ) {
+    return true;
+  }
+  try {
+    const saved = localStorage.getItem('sipramuka_portal_mode');
+    if (saved === 'member' || saved === 'org') return true;
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
 
 const CommandSearchModal = lazy(() =>
   import('./components/CommandSearchModal').then((m) => ({ default: m.CommandSearchModal }))
@@ -103,6 +140,9 @@ import {
 } from './utils/publicRouteUtils';
 
 export default function App() {
+  const [shouldLoadCollections, setShouldLoadCollections] = useState<boolean>(
+    getInitialShouldLoadCollections
+  );
   const {
     data,
     toasts,
@@ -176,7 +216,7 @@ export default function App() {
     importFullBackup,
     resetToSeedData,
     syncWithGasEndpoint,
-  } = useSipramukaStore();
+  } = useSipramukaStore({ enableFullSync: shouldLoadCollections });
 
   // Session token kept strictly in React memory (never persisted in localStorage/sessionStorage)
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
@@ -217,19 +257,6 @@ export default function App() {
     | 'aspirasi'
     | 'pengaturan'
   >('menu');
-  const [launchSplashDone, setLaunchSplashDone] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    if (launchSplashDone) return;
-    const timer = window.setTimeout(() => setLaunchSplashDone(true), 850);
-    return () => window.clearTimeout(timer);
-  }, [launchSplashDone]);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [firebaseAuthChecking, setFirebaseAuthChecking] = useState(true);
   const [memberProfile, setMemberProfile] = useState<MemberAccountProfile | null>(null);
@@ -281,6 +308,34 @@ export default function App() {
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
     return isStandalone;
   });
+
+  useEffect(() => {
+    if (shouldLoadCollections) return;
+    if (
+      authSession ||
+      firebaseUser ||
+      isMemberAppMode ||
+      isOrgAppMode ||
+      isPreviewingMemberApp ||
+      isPreviewingOrgApp ||
+      pendingKtaLinkCode ||
+      pendingCheckInLinkCode ||
+      ktaPopupState
+    ) {
+      setShouldLoadCollections(true);
+    }
+  }, [
+    shouldLoadCollections,
+    authSession,
+    firebaseUser,
+    isMemberAppMode,
+    isOrgAppMode,
+    isPreviewingMemberApp,
+    isPreviewingOrgApp,
+    pendingKtaLinkCode,
+    pendingCheckInLinkCode,
+    ktaPopupState,
+  ]);
 
   // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau tautan ?app=anggota / ?app=organisasi langsung membuka halaman yang tepat
   useEffect(() => {
@@ -410,7 +465,7 @@ export default function App() {
       if (active) {
         setFirebaseAuthChecking(false);
       }
-    }, 2000);
+    }, 1200);
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (!active) return;
@@ -1547,7 +1602,7 @@ export default function App() {
         className={`relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden ${canvasClass}`}
       >
         <div
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden backdrop-blur-2xl no-print"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
           aria-hidden="true"
         >
           <div className="glass-orb glass-orb-1" />
@@ -1566,11 +1621,6 @@ export default function App() {
       </div>
     );
   };
-
-  // Show the gleaming logo splash briefly on initial launch
-  if (!launchSplashDone) {
-    return renderSplashFallback(isMemberAppMode || isPreviewingMemberApp);
-  }
 
   if (isPublicFormRoute || isPreviewingPublicForm) {
     return (
@@ -1925,39 +1975,43 @@ export default function App() {
         <div className="glass-orb glass-orb-3" />
       </div>
 
-      <Sidebar
-        activeMenu={activeMenu}
-        activeSubmenu={activeSubmenu}
-        expandedMenus={expandedMenus}
-        isOpenMobile={isMobileSidebarOpen}
-        isCollapsedDesktop={isDesktopSidebarCollapsed}
-        adminName={authSession.username || data.pengaturanAgenda.namaAdmin}
-        adminRole={authSession.role || data.pengaturanAgenda.jabatanAdmin}
-        accountType={authSession.accountType}
-        allowedMenus={authSession.allowedMenus}
-        onToggleSection={handleToggleSection}
-        onNavigate={handleNavigate}
-        onOpenSearch={() => setIsSearchOpen(true)}
-        onOpenHelp={() => setIsHelpOpen(true)}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onLogout={handleLogout}
-      />
-
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header
+      <Suspense fallback={<aside className="hidden lg:block w-64 shrink-0" />}>
+        <Sidebar
           activeMenu={activeMenu}
           activeSubmenu={activeSubmenu}
-          data={data}
-          isSyncing={isSyncing}
-          isNotificationsOpen={isNotificationsPageOpen}
+          expandedMenus={expandedMenus}
+          isOpenMobile={isMobileSidebarOpen}
+          isCollapsedDesktop={isDesktopSidebarCollapsed}
+          adminName={authSession.username || data.pengaturanAgenda.namaAdmin}
+          adminRole={authSession.role || data.pengaturanAgenda.jabatanAdmin}
           accountType={authSession.accountType}
           allowedMenus={authSession.allowedMenus}
-          onToggleSidebar={handleToggleSidebar}
-          onSync={() => syncWithGasEndpoint()}
+          onToggleSection={handleToggleSection}
           onNavigate={handleNavigate}
-          onOpenNotifications={() => setIsNotificationsPageOpen((v) => !v)}
+          onOpenSearch={() => setIsSearchOpen(true)}
           onOpenHelp={() => setIsHelpOpen(true)}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          onLogout={handleLogout}
         />
+      </Suspense>
+
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Suspense fallback={<header className="h-16 shrink-0" />}>
+          <Header
+            activeMenu={activeMenu}
+            activeSubmenu={activeSubmenu}
+            data={data}
+            isSyncing={isSyncing}
+            isNotificationsOpen={isNotificationsPageOpen}
+            accountType={authSession.accountType}
+            allowedMenus={authSession.allowedMenus}
+            onToggleSidebar={handleToggleSidebar}
+            onSync={() => syncWithGasEndpoint()}
+            onNavigate={handleNavigate}
+            onOpenNotifications={() => setIsNotificationsPageOpen((v) => !v)}
+            onOpenHelp={() => setIsHelpOpen(true)}
+          />
+        </Suspense>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-[1280px] mx-auto">
