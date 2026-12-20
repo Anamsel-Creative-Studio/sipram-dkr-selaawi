@@ -23,6 +23,33 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/admin-login', async (req: Request, res: Response) => {
+    try {
+      const { email, password } = (req.body ?? {}) as { email?: string; password?: string };
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const cleanPass = password || '';
+
+      const isDefaultAdmin =
+        (cleanEmail === 'admin' ||
+          cleanEmail === 'admin.dkrselaawi@gmail.com' ||
+          cleanEmail === 'admin@domain.com') &&
+        (cleanPass === 'admin123' || cleanPass === (process.env.ADMIN_PASSCODE || 'admin123'));
+
+      if (isDefaultAdmin) {
+        return res.json({
+          ok: true,
+          token: 'local-admin-token-admin123',
+          username: 'Administrator',
+          email: cleanEmail.includes('@') ? cleanEmail : 'admin.dkrselaawi@gmail.com',
+        });
+      }
+
+      return res.status(401).json({ ok: false, error: 'Email atau kata sandi admin tidak sesuai.' });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || 'Terjadi kesalahan pada server.' });
+    }
+  });
+
   app.all('/api/auth/:action', async (req: Request, res: Response) => {
     const action = req.params.action || '';
     await handleAuthAction(

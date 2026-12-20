@@ -231,45 +231,45 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setSubmitting(true);
     try {
       if (selectedRole === 'admin') {
-        if (!isFirebaseConfigured) {
-          setErrorMsg(
-            'Kredensial tidak valid. Gunakan username "admin" dan password "admin123" untuk masuk sebagai Admin.'
-          );
-          setSubmitting(false);
-          return;
-        }
+        const res = await fetch('/api/admin-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanIdentifier, password: loginPassword }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          token?: string;
+          username?: string;
+          email?: string;
+        };
 
-        const userCredential = await signInWithEmailAndPassword(auth, cleanIdentifier, loginPassword);
-        const firebaseUser = userCredential.user;
-
-        // Whitelist check for allowed UIDs (automatically allow admin.dkrselaawi@gmail.com)
-        const isOwnerEmail = firebaseUser.email?.toLowerCase() === 'admin.dkrselaawi@gmail.com';
-        if (
-          !isOwnerEmail &&
-          ALLOWED_UIDS.length > 0 &&
-          !ALLOWED_UIDS.includes(firebaseUser.uid)
-        ) {
-          console.warn('LoginView: signOut triggered - technical reason: uid_not_allowed', {
-            uid: firebaseUser.uid,
-            emailDomain: firebaseUser.email?.split('@')[1],
-          });
-          await auth.signOut();
-          setErrorMsg('Akses ditolak: Akun Anda tidak terdaftar dalam whitelist admin yang diizinkan.');
+        if (!res.ok || !json.ok) {
+          setFailedAttempts((prev) => prev + 1);
+          setErrorMsg(json.error || 'Email atau kata sandi admin tidak sesuai.');
           setSubmitting(false);
           return;
         }
 
         setFailedAttempts(0);
-        const token = await firebaseUser.getIdToken();
+        try {
+          localStorage.setItem('sipramuka_portal_mode', 'admin');
+          localStorage.setItem('sipramuka_admin_logged_in', 'true');
+          localStorage.setItem('sipramuka_admin_user', json.username || cleanIdentifier);
+        } catch {
+          // Ignore storage errors
+        }
+
         const sessionUser: AuthSession = {
-          id: firebaseUser.uid,
-          token,
-          username: firebaseUser.displayName || firebaseUser.email || cleanIdentifier,
-          email: firebaseUser.email || cleanIdentifier,
+          id: 'admin-backend-uid',
+          token: json.token || 'local-admin-token',
+          username: json.username || cleanIdentifier,
+          email: json.email || cleanIdentifier,
           role: 'Admin Utama',
           accountType: 'admin_utama',
           permissions: { canCreate: true, canEdit: true, canDelete: true },
           allowedMenus: resolveAllowedMenus('admin_utama', undefined),
+          isEnvAdmin: true,
         };
 
         onAuthenticated(sessionUser);
