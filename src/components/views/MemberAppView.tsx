@@ -594,8 +594,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   }, [isPreviewMode, memberProfile?.uid, memberProfile?.lastActiveDate]);
 
   const organisasiOptions = useMemo(() => {
-    const names = data.organisasi
-      .map((o) => o.nama.trim())
+    const names = (data.organisasi || [])
+      .map((o) => String(o?.nama || '').trim())
       .filter((val, idx, arr) => Boolean(val) && arr.indexOf(val) === idx);
     return names.length > 0
       ? names
@@ -603,14 +603,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   }, [data.organisasi]);
 
   const matchedAnggotaByUser = useMemo(() => {
-    const emailLower = (firebaseUser?.email || memberProfile?.email || '').trim().toLowerCase();
-    const ntaUpper = (memberProfile?.nta || '').trim().toUpperCase();
+    const emailLower = String(firebaseUser?.email || memberProfile?.email || '').trim().toLowerCase();
+    const ntaUpper = String(memberProfile?.nta || '').trim().toUpperCase();
     return (
-      data.anggota.find(
+      (data.anggota || []).find(
         (a) =>
           (memberProfile?.anggotaId && a.id === memberProfile.anggotaId) ||
-          (ntaUpper && a.nta.trim().toUpperCase() === ntaUpper) ||
-          (emailLower && (a.email || '').trim().toLowerCase() === emailLower)
+          (ntaUpper && String(a.nta || '').trim().toUpperCase() === ntaUpper) ||
+          (emailLower && String(a.email || '').trim().toLowerCase() === emailLower)
       ) || null
     );
   }, [data.anggota, firebaseUser?.email, memberProfile]);
@@ -660,7 +660,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     const q = accountSearch.trim().toLowerCase();
     if (!q) return profilePickerOptions;
     return profilePickerOptions.filter(
-      (opt) => opt.label.toLowerCase().includes(q) || opt.sublabel.toLowerCase().includes(q)
+      (opt) =>
+        String(opt.label || '').toLowerCase().includes(q) ||
+        String(opt.sublabel || '').toLowerCase().includes(q)
     );
   }, [profilePickerOptions, accountSearch]);
 
@@ -687,35 +689,41 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       const uid = activeKey.slice(4);
       account = memberAccounts.find((a) => a.uid === uid) ?? null;
       if (account) {
+        const accNtaLower = String(account.nta || '').trim().toLowerCase();
+        const accEmailLower = String(account.email || '').trim().toLowerCase();
+        const accNamaLower = String(account.nama || '').trim().toLowerCase();
         anggotaRecord =
           (account.anggotaId !== undefined
-            ? data.anggota.find((a) => a.id === account!.anggotaId)
+            ? (data.anggota || []).find((a) => a.id === account!.anggotaId)
             : undefined) ||
-          (account.nta
-            ? data.anggota.find(
-                (a) => a.nta.trim().toLowerCase() === account!.nta!.trim().toLowerCase()
+          (accNtaLower
+            ? (data.anggota || []).find(
+                (a) => String(a.nta || '').trim().toLowerCase() === accNtaLower
               )
             : undefined) ||
-          data.anggota.find(
-            (a) =>
-              Boolean(a.email) &&
-              a.email!.trim().toLowerCase() === account!.email.trim().toLowerCase()
-          ) ||
-          data.anggota.find(
-            (a) => a.nama.trim().toLowerCase() === account!.nama.trim().toLowerCase()
-          ) ||
+          (accEmailLower
+            ? (data.anggota || []).find(
+                (a) => String(a.email || '').trim().toLowerCase() === accEmailLower
+              )
+            : undefined) ||
+          (accNamaLower
+            ? (data.anggota || []).find(
+                (a) => String(a.nama || '').trim().toLowerCase() === accNamaLower
+              )
+            : undefined) ||
           null;
       }
     } else if (activeKey.startsWith('ang:')) {
       const id = Number(activeKey.slice(4));
-      anggotaRecord = data.anggota.find((a) => a.id === id) ?? null;
+      anggotaRecord = (data.anggota || []).find((a) => a.id === id) ?? null;
       if (anggotaRecord) {
+        const angNtaLower = String(anggotaRecord.nta || '').trim().toLowerCase();
         account =
           memberAccounts.find(
             (acc) =>
               acc.anggotaId === anggotaRecord!.id ||
-              (Boolean(acc.nta) &&
-                acc.nta!.trim().toLowerCase() === anggotaRecord!.nta.trim().toLowerCase())
+              (Boolean(angNtaLower) &&
+                String(acc.nta || '').trim().toLowerCase() === angNtaLower)
           ) ?? null;
       }
     }
@@ -848,7 +856,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       if (Boolean(a.unggulan) !== Boolean(b.unggulan)) {
         return a.unggulan ? -1 : 1;
       }
-      return b.tanggal.localeCompare(a.tanggal) || b.id - a.id;
+      return String(b.tanggal || '').localeCompare(String(a.tanggal || '')) || b.id - a.id;
     });
   }, [data.berita]);
 
@@ -858,9 +866,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       const catMatch = newsCategory === 'Semua' || item.kategori === newsCategory;
       const textMatch =
         !q ||
-        item.judul.toLowerCase().includes(q) ||
-        item.ringkasan.toLowerCase().includes(q) ||
-        item.penulis.toLowerCase().includes(q);
+        String(item.judul || '').toLowerCase().includes(q) ||
+        String(item.ringkasan || '').toLowerCase().includes(q) ||
+        String(item.penulis || '').toLowerCase().includes(q);
       return catMatch && textMatch;
     });
   }, [newsItems, newsCategory, newsSearch]);
@@ -872,22 +880,22 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const filteredAgendas = useMemo(() => {
     const q = agendaSearch.trim().toLowerCase();
-    return data.agenda.filter((ev) => {
+    return (data.agenda || []).filter((ev) => {
       const statusOk = agendaStatusFilter === 'Semua' || ev.status === agendaStatusFilter;
       const levelOk =
         agendaLevelFilter === 'Semua' || resolveAgendaLevel(ev) === agendaLevelFilter;
       const textOk =
         !q ||
-        ev.nama.toLowerCase().includes(q) ||
-        ev.lokasi.toLowerCase().includes(q) ||
-        (ev.kode ?? '').toLowerCase().includes(q);
+        String(ev.nama || '').toLowerCase().includes(q) ||
+        String(ev.lokasi || '').toLowerCase().includes(q) ||
+        String(ev.kode || '').toLowerCase().includes(q);
       return statusOk && levelOk && textOk;
     });
   }, [data.agenda, agendaSearch, agendaStatusFilter, agendaLevelFilter]);
 
   const openAgendaItems = useMemo(
     () =>
-      [...data.agenda]
+      [...(data.agenda || [])]
         .filter((ev) => ev.status !== 'Selesai')
         .sort((a, b) => b.id - a.id),
     [data.agenda]
@@ -913,10 +921,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     const list = leaderboardEntries.filter((entry) => {
       const textMatch =
         !q ||
-        entry.account.nama.toLowerCase().includes(q) ||
-        (entry.account.nta || '').toLowerCase().includes(q) ||
-        (entry.account.ambalan || '').toLowerCase().includes(q) ||
-        (entry.account.email || '').toLowerCase().includes(q);
+        String(entry.account?.nama || '').toLowerCase().includes(q) ||
+        String(entry.account?.nta || '').toLowerCase().includes(q) ||
+        String(entry.account?.ambalan || '').toLowerCase().includes(q) ||
+        String(entry.account?.email || '').toLowerCase().includes(q);
       return textMatch;
     });
     if (leaderboardSort === 'total') return list;
@@ -940,6 +948,105 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
     };
   }, [leaderboardEntries, effectiveProfile, data]);
+
+  // Keep offline vault synced unconditionally above all early return gates (Rules of Hooks)
+  useEffect(() => {
+    if (isGuestPreview || !effectiveProfile) return;
+
+    const vaultDisplayNta =
+      effectiveProfile.nta || effectiveMatchedAnggota?.nta || 'CALON-ANGGOTA';
+    const vaultDisplayAnggota: Anggota = effectiveMatchedAnggota
+      ? {
+          ...effectiveMatchedAnggota,
+          foto:
+            effectiveMatchedAnggota.foto ||
+            effectiveProfile.photoURL ||
+            firebaseUser?.photoURL ||
+            undefined,
+          email: effectiveMatchedAnggota.email || effectiveProfile.email,
+          noTelepon: effectiveMatchedAnggota.noTelepon || effectiveProfile.noTelepon,
+          alamatLengkap: effectiveMatchedAnggota.alamatLengkap || effectiveProfile.alamatLengkap,
+          nama: effectiveProfile.nama || effectiveMatchedAnggota.nama || 'Anggota Pramuka',
+          nta: effectiveProfile.nta || effectiveMatchedAnggota.nta || '-',
+          gender: effectiveProfile.gender || effectiveMatchedAnggota.gender,
+          golongan: effectiveProfile.golongan || effectiveMatchedAnggota.golongan,
+          tingkatan: effectiveProfile.tingkatan || effectiveMatchedAnggota.tingkatan,
+          ambalan: effectiveProfile.ambalan || effectiveMatchedAnggota.ambalan,
+          pangkalan: effectiveProfile.pangkalan || effectiveMatchedAnggota.pangkalan,
+        }
+      : {
+          id: effectiveProfile.anggotaId ?? -1,
+          nta: effectiveProfile.nta || '-',
+          nama: effectiveProfile.nama || 'Anggota Pramuka',
+          gender: effectiveProfile.gender || 'Pa',
+          golongan: effectiveProfile.golongan || 'Penegak',
+          tingkatan: effectiveProfile.tingkatan || 'Calon',
+          ambalan: effectiveProfile.ambalan || data.pengaturanAgenda.namaGugusDepan,
+          pangkalan: effectiveProfile.pangkalan || data.pengaturanAgenda.namaGugusDepan,
+          status: 'Aktif',
+          noTelepon: effectiveProfile.noTelepon,
+          email: effectiveProfile.email,
+          alamatLengkap: effectiveProfile.alamatLengkap,
+          foto: effectiveProfile.photoURL || firebaseUser?.photoURL || undefined,
+        };
+
+    const normVaultNta = String(vaultDisplayAnggota.nta || '').trim().toLowerCase();
+    const normVaultName = String(vaultDisplayAnggota.nama || '').trim().toLowerCase();
+    const hasVaultNta = Boolean(
+      normVaultNta && normVaultNta !== '-' && normVaultNta !== 'calon-anggota'
+    );
+    const vaultAgendaHistory = hasVaultNta
+      ? (data.pesertaAgenda || []).filter(
+          (a) => String(a.nta || '').trim().toLowerCase() === normVaultNta
+        )
+      : (data.pesertaAgenda || []).filter(
+          (a) => String(a.nama || '').trim().toLowerCase() === normVaultName
+        );
+
+    const myTickets: Array<{ agenda: Agenda; peserta: PesertaAgenda }> = [];
+    for (const p of vaultAgendaHistory) {
+      const pAcara = String(p.acara || '').trim().toLowerCase();
+      const ev = (data.agenda || []).find(
+        (a) => String(a.nama || '').trim().toLowerCase() === pAcara
+      );
+      if (ev) myTickets.push({ agenda: ev, peserta: p });
+    }
+    const existing = loadMemberOfflineVault(effectiveProfile.uid);
+    if (existing?.savedAt) {
+      setOfflineVaultSavedAt(existing.savedAt);
+    }
+    const nowIso = new Date().toISOString();
+    const ok = saveMemberOfflineVault({
+      savedAt: nowIso,
+      uid: effectiveProfile.uid,
+      gugusDepan: data.pengaturanAgenda.namaGugusDepan,
+      templateKartu: data.pengaturanAgenda.templateKartu,
+      anggota: {
+        id: vaultDisplayAnggota.id,
+        nta: vaultDisplayNta,
+        nama: vaultDisplayAnggota.nama,
+        gender: vaultDisplayAnggota.gender,
+        golongan: vaultDisplayAnggota.golongan,
+        tingkatan: vaultDisplayAnggota.tingkatan,
+        ambalan: vaultDisplayAnggota.ambalan,
+        pangkalan: vaultDisplayAnggota.pangkalan,
+        status: vaultDisplayAnggota.status,
+        foto: vaultDisplayAnggota.foto,
+        ktaFotoAdjust: vaultDisplayAnggota.ktaFotoAdjust,
+      },
+      tickets: myTickets,
+    });
+    if (ok) setOfflineVaultSavedAt(nowIso);
+  }, [
+    isGuestPreview,
+    effectiveProfile,
+    effectiveMatchedAnggota,
+    firebaseUser?.photoURL,
+    data.pengaturanAgenda.namaGugusDepan,
+    data.pengaturanAgenda.templateKartu,
+    data.pesertaAgenda,
+    data.agenda,
+  ]);
 
   const hasUnreadAnnouncement = Boolean(
     memberAppPengumuman && memberAppPengumuman !== seenAnnouncement
@@ -1189,19 +1296,19 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const findMemberTicketForAgenda = (ev: Agenda): PesertaAgenda | undefined => {
     if (!effectiveProfile || isGuestPreview) return undefined;
-    const memberNta = (effectiveProfile.nta || '').trim().toUpperCase();
-    const memberName = effectiveProfile.nama.trim().toLowerCase();
-    const agendaNameLower = ev.nama.trim().toLowerCase();
+    const memberNta = String(effectiveProfile.nta || '').trim().toUpperCase();
+    const memberName = String(effectiveProfile.nama || '').trim().toLowerCase();
+    const agendaNameLower = String(ev.nama || '').trim().toLowerCase();
 
-    return data.pesertaAgenda.find((p) => {
-      const pAcara = p.acara.trim().toLowerCase();
+    return (data.pesertaAgenda || []).find((p) => {
+      const pAcara = String(p.acara || '').trim().toLowerCase();
       const sameEvent =
         pAcara === agendaNameLower ||
         agendaNameLower.includes(pAcara) ||
         pAcara.includes(agendaNameLower);
       if (!sameEvent) return false;
-      const sameNta = Boolean(memberNta && p.nta.trim().toUpperCase() === memberNta);
-      const sameName = p.nama.trim().toLowerCase() === memberName;
+      const sameNta = Boolean(memberNta && String(p.nta || '').trim().toUpperCase() === memberNta);
+      const sameName = Boolean(memberName && String(p.nama || '').trim().toLowerCase() === memberName);
       return sameNta || sameName;
     });
   };
@@ -2001,7 +2108,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   }
 
   // Main Authenticated (or Preview) Member App: Synchronized with KelolaAplikasiView
-  const activeProfile = effectiveProfile!;
+  if (!effectiveProfile) {
+    return null;
+  }
+  const activeProfile = effectiveProfile;
   const displayNta = activeProfile.nta || effectiveMatchedAnggota?.nta || 'CALON-ANGGOTA';
   const ktaQrValue = buildKtaQrUrl(displayNta);
   const memberAppUrl =
@@ -2018,18 +2128,18 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         email: effectiveMatchedAnggota.email || activeProfile.email,
         noTelepon: effectiveMatchedAnggota.noTelepon || activeProfile.noTelepon,
         alamatLengkap: effectiveMatchedAnggota.alamatLengkap || activeProfile.alamatLengkap,
-        nama: activeProfile.nama || effectiveMatchedAnggota.nama,
-        nta: activeProfile.nta || effectiveMatchedAnggota.nta,
-        gender: activeProfile.gender || effectiveMatchedAnggota.gender,
-        golongan: activeProfile.golongan || effectiveMatchedAnggota.golongan,
-        tingkatan: activeProfile.tingkatan || effectiveMatchedAnggota.tingkatan,
+        nama: activeProfile.nama || effectiveMatchedAnggota.nama || 'Anggota Pramuka',
+        nta: activeProfile.nta || effectiveMatchedAnggota.nta || '-',
+        gender: effectiveProfile.gender || effectiveMatchedAnggota.gender,
+        golongan: effectiveProfile.golongan || effectiveMatchedAnggota.golongan,
+        tingkatan: effectiveProfile.tingkatan || effectiveMatchedAnggota.tingkatan,
         ambalan: activeProfile.ambalan || effectiveMatchedAnggota.ambalan,
         pangkalan: activeProfile.pangkalan || effectiveMatchedAnggota.pangkalan,
       }
     : {
         id: activeProfile.anggotaId ?? -1,
         nta: activeProfile.nta || '-',
-        nama: activeProfile.nama,
+        nama: activeProfile.nama || 'Anggota Pramuka',
         gender: activeProfile.gender || 'Pa',
         golongan: activeProfile.golongan || 'Penegak',
         tingkatan: activeProfile.tingkatan || 'Calon',
@@ -2042,94 +2152,61 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         foto: activeProfile.photoURL || firebaseUser?.photoURL || undefined,
       };
 
-  const normDisplayNta = (displayAnggota.nta || '').trim().toLowerCase();
-  const normDisplayName = displayAnggota.nama.trim().toLowerCase();
+  const normDisplayNta = String(displayAnggota.nta || '').trim().toLowerCase();
+  const normDisplayName = String(displayAnggota.nama || '').trim().toLowerCase();
   const hasValidNta = Boolean(normDisplayNta && normDisplayNta !== '-' && normDisplayNta !== 'calon-anggota');
 
   const matchedPengurus = hasValidNta
-    ? data.pengurus.find((p) => p.nta.trim().toLowerCase() === normDisplayNta)
+    ? (data.pengurus || []).find((p) => String(p.nta || '').trim().toLowerCase() === normDisplayNta)
     : undefined;
-  const matchedKarier = data.partisipanKarier.filter((k) =>
+  const matchedKarier = (data.partisipanKarier || []).filter((k) =>
     hasValidNta
-      ? k.nta.trim().toLowerCase() === normDisplayNta
-      : k.nama.trim().toLowerCase() === normDisplayName
+      ? String(k.nta || '').trim().toLowerCase() === normDisplayNta
+      : Boolean(normDisplayName && String(k.nama || '').trim().toLowerCase() === normDisplayName)
   );
-  const matchedDiklat = data.diklat.filter((d) =>
+  const matchedDiklat = (data.diklat || []).filter((d) =>
     hasValidNta
-      ? d.nta.trim().toLowerCase() === normDisplayNta
-      : d.namaPeserta.trim().toLowerCase() === normDisplayName
+      ? String(d.nta || '').trim().toLowerCase() === normDisplayNta
+      : Boolean(
+          normDisplayName &&
+            String(d.namaPeserta || '').trim().toLowerCase() === normDisplayName
+        )
   );
-  const matchedIuran = data.iuranAnggota.filter((ir) =>
+  const matchedIuran = (data.iuranAnggota || []).filter((ir) =>
     hasValidNta
-      ? ir.nta.trim().toLowerCase() === normDisplayNta
-      : ir.namaAnggota.trim().toLowerCase() === normDisplayName
+      ? String(ir.nta || '').trim().toLowerCase() === normDisplayNta
+      : Boolean(
+          normDisplayName &&
+            String(ir.namaAnggota || '').trim().toLowerCase() === normDisplayName
+        )
   );
   const unpaidIuranCount = matchedIuran.filter((ir) => ir.status === 'Belum Lunas').length;
 
   const matchedAgendaHistory = hasValidNta
-    ? data.pesertaAgenda.filter((a) => a.nta.trim().toLowerCase() === normDisplayNta)
-    : data.pesertaAgenda.filter((a) => a.nama.trim().toLowerCase() === normDisplayName);
-
-  const matchedOrgObj = displayAnggota.ambalan?.trim()
-    ? data.organisasi.find(
-        (o) =>
-          o.nama.toLowerCase().includes(displayAnggota.ambalan.trim().toLowerCase()) ||
-          displayAnggota.ambalan.trim().toLowerCase().includes(o.nama.toLowerCase())
+    ? (data.pesertaAgenda || []).filter(
+        (a) => String(a.nta || '').trim().toLowerCase() === normDisplayNta
       )
+    : (data.pesertaAgenda || []).filter((a) =>
+        Boolean(normDisplayName && String(a.nama || '').trim().toLowerCase() === normDisplayName)
+      );
+
+  const displayAmbalanTrimmed = String(displayAnggota.ambalan || '').trim();
+  const displayAmbalanLower = displayAmbalanTrimmed.toLowerCase();
+  const matchedOrgObj = displayAmbalanTrimmed
+    ? (data.organisasi || []).find((o) => {
+        const orgLower = String(o.nama || '').toLowerCase();
+        return Boolean(
+          orgLower &&
+            (orgLower.includes(displayAmbalanLower) || displayAmbalanLower.includes(orgLower))
+        );
+      })
     : undefined;
   const matchedOrgLogo = matchedOrgObj?.logo;
 
-  useEffect(() => {
-    if (isGuestPreview) return;
-    const myTickets: Array<{ agenda: Agenda; peserta: PesertaAgenda }> = [];
-    for (const p of matchedAgendaHistory) {
-      const ev = data.agenda.find(
-        (a) => a.nama.trim().toLowerCase() === p.acara.trim().toLowerCase()
-      );
-      if (ev) myTickets.push({ agenda: ev, peserta: p });
-    }
-    const existing = loadMemberOfflineVault(activeProfile.uid);
-    if (existing?.savedAt) {
-      setOfflineVaultSavedAt(existing.savedAt);
-    }
-    const nowIso = new Date().toISOString();
-    const ok = saveMemberOfflineVault({
-      savedAt: nowIso,
-      uid: activeProfile.uid,
-      gugusDepan: data.pengaturanAgenda.namaGugusDepan,
-      templateKartu: data.pengaturanAgenda.templateKartu,
-      anggota: {
-        id: displayAnggota.id,
-        nta: displayNta,
-        nama: displayAnggota.nama,
-        gender: displayAnggota.gender,
-        golongan: displayAnggota.golongan,
-        tingkatan: displayAnggota.tingkatan,
-        ambalan: displayAnggota.ambalan,
-        pangkalan: displayAnggota.pangkalan,
-        status: displayAnggota.status,
-        foto: displayAnggota.foto,
-        ktaFotoAdjust: displayAnggota.ktaFotoAdjust,
-      },
-      tickets: myTickets,
-    });
-    if (ok) setOfflineVaultSavedAt(nowIso);
-  }, [
-    isGuestPreview,
-    activeProfile.uid,
-    displayAnggota.id,
-    displayNta,
-    displayAnggota.nama,
-    displayAnggota.ambalan,
-    data.pengaturanAgenda.namaGugusDepan,
-    data.pengaturanAgenda.templateKartu,
-    matchedAgendaHistory.length,
-    data.agenda.length,
-  ]);
-  const ktaOrganisasi = displayAnggota.ambalan?.trim()
-    ? /^ambalan\b/i.test(displayAnggota.ambalan.trim())
-      ? displayAnggota.ambalan.trim()
-      : `Ambalan ${displayAnggota.ambalan.trim()}`
+  const ktaOrganisasi = displayAmbalanTrimmed
+    ? /^ambalan\b/i.test(displayAmbalanTrimmed)
+      ? displayAmbalanTrimmed
+      : `Ambalan ${displayAmbalanTrimmed}`
     : data.pengaturanAgenda.namaGugusDepan;
   const fullAddressDisplay =
     displayAnggota.alamatLengkap ||
@@ -4097,7 +4174,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             </h2>
 
             <div className="space-y-3 text-sm text-[#E5CDD5] leading-relaxed">
-              {selectedArticle.isi.split('\n\n').map((para, idx) => (
+              {String(selectedArticle.isi || '').split('\n\n').map((para, idx) => (
                 <p key={idx}>{para}</p>
               ))}
             </div>

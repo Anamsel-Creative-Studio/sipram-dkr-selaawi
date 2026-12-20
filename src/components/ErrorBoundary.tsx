@@ -32,13 +32,28 @@ export class ErrorBoundary extends React.Component<
             <p className="text-xs text-[#DFC7CF] leading-relaxed">
               Aplikasi mengalami kendala sementara saat memuat halaman. Silakan muat ulang halaman untuk melanjutkan.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold cursor-pointer"
-            >
-              Muat Ulang Halaman
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, errorMessage: '' });
+                  window.location.reload();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold cursor-pointer"
+              >
+                Muat Ulang Halaman
+              </button>
+              {this.state.errorMessage && (
+                <details className="text-left pt-1">
+                  <summary className="text-[11px] text-[#B894A1] cursor-pointer text-center select-none">
+                    Detail Teknis
+                  </summary>
+                  <p className="mt-2 p-2.5 rounded-lg bg-[#16070C] border border-[#331520] text-[10.5px] font-mono text-rose-200 break-words">
+                    {this.state.errorMessage}
+                  </p>
+                </details>
+              )}
+            </div>
           </div>
         </div>
       );
