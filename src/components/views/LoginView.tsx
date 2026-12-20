@@ -323,6 +323,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       }
       return;
     } catch (err: any) {
+      console.log('ACTIVE PROJECT:', auth.app.options.projectId, auth.app.options.apiKey);
       const code = err?.code || '';
       if (
         selectedRole === 'admin' &&
@@ -361,7 +362,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
       } else if (err?.message) {
         msg = err.message;
       }
-      setErrorMsg(msg);
+      const activeProjId = auth?.app?.options?.projectId || 'unknown';
+      setErrorMsg(`${msg} (Project ID: ${activeProjId})`);
     } finally {
       setSubmitting(false);
     }
