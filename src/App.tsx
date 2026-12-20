@@ -640,11 +640,18 @@ export default function App() {
     const token = authSession?.token;
     setAuthSession(null);
     setPreferredLoginRole('admin');
+    try {
+      localStorage.removeItem('sipramuka_admin_logged_in');
+      localStorage.removeItem('sipramuka_admin_user');
+      localStorage.setItem('sipramuka_portal_mode', 'admin');
+    } catch {
+      // Ignore storage errors
+    }
     if (auth.currentUser) {
       console.warn('Auth: signOut triggered - technical reason: manual_user_logout');
       await signOut(auth);
     }
-    if (token) {
+    if (token && !token.startsWith('local-admin-token')) {
       await fetch('/api/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -852,6 +859,18 @@ export default function App() {
       // Jika pengguna masuk dengan Firebase Auth, sesi dikelola oleh Firebase.
       // Jangan panggil endpoint legacy /api/auth/session dengan token Firebase agar tidak memicu 401 dan logout otomatis!
       if (auth.currentUser) return;
+
+      try {
+        if (
+          localStorage.getItem('sipramuka_admin_logged_in') === 'true' ||
+          authSession?.isEnvAdmin ||
+          authSession?.token?.startsWith('local-admin-token')
+        ) {
+          return;
+        }
+      } catch {
+        // Ignore storage errors
+      }
 
       try {
         const res = await fetch('/api/auth/session', {
