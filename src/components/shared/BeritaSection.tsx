@@ -146,7 +146,7 @@ export const BeritaSection: React.FC<BeritaSectionProps> = ({
 
       {/* News Content */}
       {!activeHero ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2.5">
+        <div className="mref-card rounded-[20px] p-10 text-center space-y-2.5">
           <Newspaper className="w-9 h-9 mx-auto mref-muted opacity-70" />
           <div className="text-sm font-extrabold mref-ink">Tidak ada berita yang sesuai</div>
           <p className="text-xs mref-muted max-w-sm mx-auto">{emptyDescription}</p>
@@ -157,7 +157,7 @@ export const BeritaSection: React.FC<BeritaSectionProps> = ({
           <div className="space-y-2.5">
             <article
               onClick={onOpenArticle ? () => onOpenArticle(activeHero) : undefined}
-              className={`group mref-card rounded-[24px] overflow-hidden flex flex-col ${
+              className={`group mref-card rounded-[20px] overflow-hidden flex flex-col ${
                 clickableCard ? 'cursor-pointer' : ''
               }`}
             >
@@ -252,7 +252,7 @@ export const BeritaSection: React.FC<BeritaSectionProps> = ({
                   <article
                     key={item.id}
                     onClick={onOpenArticle ? () => onOpenArticle(item) : undefined}
-                    className={`group mref-card-interactive rounded-[22px] p-2.5 sm:p-3 flex flex-col gap-2.5 ${
+                    className={`group mref-card-interactive rounded-[20px] p-2.5 sm:p-3 flex flex-col gap-2.5 ${
                       clickableCard ? 'cursor-pointer' : ''
                     }`}
                   >

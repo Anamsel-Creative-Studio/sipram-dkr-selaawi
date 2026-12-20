@@ -137,14 +137,14 @@ export const MemberIosModal: React.FC<MemberIosModalProps> = ({
         <form
           onSubmit={onSubmit}
           onClick={(e) => e.stopPropagation()}
-          className={`ios-sheet-card animate-os-sheet w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[85dvh] rounded-t-[28px] sm:rounded-[26px] overflow-hidden flex flex-col`}
+          className={`ios-sheet-card animate-os-sheet w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[85dvh] rounded-t-[20px] sm:rounded-[20px] overflow-hidden flex flex-col`}
         >
           {innerContent}
         </form>
       ) : (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`ios-sheet-card animate-os-sheet w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[85dvh] rounded-t-[28px] sm:rounded-[26px] overflow-hidden flex flex-col`}
+          className={`ios-sheet-card animate-os-sheet w-full ${maxWidthClass} max-h-[90dvh] sm:max-h-[85dvh] rounded-t-[20px] sm:rounded-[20px] overflow-hidden flex flex-col`}
         >
           {innerContent}
         </div>

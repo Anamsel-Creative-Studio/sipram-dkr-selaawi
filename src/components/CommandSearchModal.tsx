@@ -400,7 +400,7 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
       aria-modal="true"
       aria-label="Pencarian cepat"
     >
-      <div className="w-full max-w-xl bg-[#230C15] border border-[#4E2231] rounded-xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl bg-[#230C15] border border-[#4E2231] rounded-[20px] shadow-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-[#3D1A26] flex items-center gap-3">
           <Search className="w-4 h-4 text-[#B894A1] shrink-0" />
           <input

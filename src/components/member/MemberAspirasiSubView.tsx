@@ -288,7 +288,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Submission Form */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div>
           <h3 className="text-base sm:text-lg font-extrabold mref-ink">
             Izin, Surat &amp; Aspirasi
@@ -309,7 +309,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
                 key={key}
                 type="button"
                 onClick={() => setJenis(key)}
-                className={`rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`rounded-[20px] py-3 px-2 flex flex-col items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
                   active ? 'mref-pill-active shadow-sm' : 'mref-pill'
                 }`}
               >
@@ -331,7 +331,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
               <select
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
-                className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-xs font-semibold"
+                className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-xs font-semibold"
               >
                 {meta.categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -350,7 +350,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
                   type="date"
                   value={tanggalMulai}
                   onChange={(e) => setTanggalMulai(e.target.value)}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-xs"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-xs"
                 />
               </div>
             ) : (
@@ -361,7 +361,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
                 <select
                   value={agendaNama}
                   onChange={(e) => setAgendaNama(e.target.value)}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-xs"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-xs"
                 >
                   <option value="">— Tidak ada —</option>
                   {upcomingAgendas.map((ev) => (
@@ -382,7 +382,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
               <select
                 value={agendaNama}
                 onChange={(e) => setAgendaNama(e.target.value)}
-                className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-xs"
+                className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-xs"
               >
                 <option value="">— Pilih kegiatan atau kosongkan —</option>
                 {upcomingAgendas.map((ev) => (
@@ -411,7 +411,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
                     ? 'Contoh: Permohonan surat keterangan aktif Pramuka'
                     : 'Contoh: Usulan kegiatan bakti sosial desa'
               }
-              className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+              className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
             />
           </div>
 
@@ -426,7 +426,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
               value={isi}
               onChange={(e) => setIsi(e.target.value)}
               placeholder="Tuliskan alasan, detail kebutuhan surat, atau masukan Anda secara jelas..."
-              className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm resize-none"
+              className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm resize-none"
             />
           </div>
 
@@ -444,7 +444,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
       </section>
 
       {/* History List */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-3.5">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm sm:text-base font-extrabold mref-ink">Riwayat Pengajuan</h3>
           <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
@@ -473,7 +473,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
         {loadingList ? (
           <div className="py-8 text-center text-xs mref-muted">Memuat riwayat pengajuan...</div>
         ) : visibleItems.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-6 text-center space-y-1">
+          <div className="rounded-[20px] mref-surface-muted p-6 text-center space-y-1">
             <FileText className="w-7 h-7 mx-auto mref-muted opacity-65" />
             <div className="text-xs font-bold mref-ink">Belum ada riwayat pengajuan</div>
             <p className="text-[11px] mref-muted">
@@ -488,7 +488,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl mref-surface-muted border mref-hairline p-4 space-y-2"
+                  className="rounded-[20px] mref-surface-muted border mref-hairline p-4 space-y-2"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 space-y-0.5">

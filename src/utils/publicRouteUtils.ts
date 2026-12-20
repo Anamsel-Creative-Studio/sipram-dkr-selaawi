@@ -85,19 +85,18 @@ export function isPublicRegistrationRoute(): boolean {
     if (search) {
       const params = new URLSearchParams(search);
 
-      // Check ?formulir
+      // Check ?formulir (exclude ?formulir=organisasi / ?formulir=org which targets org registration)
       if (params.has('formulir')) {
         const val = (params.get('formulir') || '').trim().toLowerCase();
-        // Return true if present, unless explicitly disabled with val === 'false' or '0'
-        if (val !== 'false' && val !== '0' && val !== 'no') {
+        if (val !== 'false' && val !== '0' && val !== 'no' && val !== 'organisasi' && val !== 'org') {
           return true;
         }
       }
 
-      // Check ?daftar
+      // Check ?daftar (exclude ?daftar=organisasi / ?daftar=org)
       if (params.has('daftar')) {
         const val = (params.get('daftar') || '').trim().toLowerCase();
-        if (val !== 'false' && val !== '0' && val !== 'no') {
+        if (val !== 'false' && val !== '0' && val !== 'no' && val !== 'organisasi' && val !== 'org') {
           return true;
         }
       }
@@ -139,7 +138,7 @@ export function isPublicRegistrationRoute(): boolean {
  */
 export function isMemberAppQueryRoute(): boolean {
   if (typeof window === 'undefined') return false;
-  if (isPublicRegistrationRoute()) return false;
+  if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
   try {
     const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
     if (pathname === '/anggota' || pathname === '/member' || pathname === '/aplikasi-anggota') {
@@ -166,9 +165,24 @@ export function isMemberAppQueryRoute(): boolean {
  * Checks whether the current browser URL explicitly targets the Organization App portal
  * (e.g. ?app=organisasi, ?app=org, ?app=ambalan, or /organisasi).
  */
+export function isPublicOrgRegistrationRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+    if (pathname === '/daftar-organisasi' || pathname === '/formulir-organisasi') {
+      return true;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const fVal = (params.get('formulir') || params.get('daftar') || '').trim().toLowerCase();
+    return fVal === 'organisasi' || fVal === 'org';
+  } catch {
+    return false;
+  }
+}
+
 export function isOrgAppQueryRoute(): boolean {
   if (typeof window === 'undefined') return false;
-  if (isPublicRegistrationRoute()) return false;
+  if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
   try {
     const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
     if (

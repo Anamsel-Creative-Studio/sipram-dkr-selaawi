@@ -2,27 +2,39 @@ import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/a
 import type { Analytics } from 'firebase/analytics';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import appletConfig from '../firebase-applet-config.json';
 
 const readEnv = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';
 
+const measurementId =
+  readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) ||
+  readEnv(appletConfig.measurementId);
+
 export const firebaseConfig: FirebaseOptions = {
-  apiKey: readEnv(import.meta.env.VITE_FIREBASE_API_KEY),
-  authDomain: readEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
-  projectId: readEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID),
-  storageBucket: readEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
-  messagingSenderId: readEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
-  appId: readEnv(import.meta.env.VITE_FIREBASE_APP_ID),
-  ...(readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID)
-    ? { measurementId: readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) }
-    : {}),
+  apiKey:
+    readEnv(import.meta.env.VITE_FIREBASE_API_KEY) || readEnv(appletConfig.apiKey),
+  authDomain:
+    readEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || readEnv(appletConfig.authDomain),
+  projectId:
+    readEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || readEnv(appletConfig.projectId),
+  storageBucket:
+    readEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) ||
+    readEnv(appletConfig.storageBucket),
+  messagingSenderId:
+    readEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+    readEnv(appletConfig.messagingSenderId),
+  appId: readEnv(import.meta.env.VITE_FIREBASE_APP_ID) || readEnv(appletConfig.appId),
+  ...(measurementId ? { measurementId } : {}),
 };
 
 export const isFirebaseConfigured = Boolean(
   readEnv(firebaseConfig.apiKey) && readEnv(firebaseConfig.projectId)
 );
 
-const resolvedDatabaseId = readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID);
+const resolvedDatabaseId =
+  readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) ||
+  readEnv(appletConfig.firestoreDatabaseId);
 
 export const ALLOWED_UIDS = [
   readEnv(import.meta.env.VITE_UID_ORANG_1),

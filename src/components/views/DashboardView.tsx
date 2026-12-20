@@ -564,7 +564,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   if (activeSubmenu === 'pengurus') {
     return (
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
         <div className="px-6 py-4 border-b border-[#3D1A26] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-white">Daftar Pengurus Aktif</h2>
@@ -621,7 +621,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         : 'Satuan Karya (Saka) & Satuan Komunitas (Sako)';
 
     return (
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
         <div className="px-6 py-4 border-b border-[#3D1A26] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-white">{title}</h2>
@@ -692,7 +692,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center text-rose-300 shrink-0">
               <PieChartBrandLogo className="w-5 h-5" />
@@ -761,7 +761,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-6 space-y-4">
           <div>
             <h2 className="font-semibold text-white">Sebaran Tingkatan SKU Anggota</h2>
             <p className="text-xs text-[#B894A1] mt-0.5">
@@ -794,7 +794,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-5">
       {/* Hero Banner */}
       <section
-        className="relative overflow-hidden rounded-xl border border-white/20 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_34px_-12px_rgba(88,9,31,0.55)] px-6 py-6 sm:px-7 sm:py-7 flex items-center justify-between gap-6"
+        className="relative overflow-hidden rounded-[20px] border border-white/20 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_34px_-12px_rgba(88,9,31,0.55)] px-6 py-6 sm:px-7 sm:py-7 flex items-center justify-between gap-6"
         style={{
           background:
             'linear-gradient(110deg, rgba(128, 0, 32, 0.82) 0%, rgba(88, 9, 31, 0.76) 55%, rgba(45, 4, 16, 0.80) 100%)',
@@ -850,7 +850,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* 4-Column KPI Grid */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* 1. Kalkulasi Data Anggota */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center text-rose-300 shrink-0">
@@ -878,7 +878,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* 2. Kalkulasi Data Pengurus */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center text-rose-300 shrink-0">
@@ -906,7 +906,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* 3. Kalkulasi Data Organisasi */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center text-amber-300 shrink-0">
@@ -935,7 +935,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* 4. Chart Pie Persentase Putra / Putri */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center text-rose-300 shrink-0">
@@ -994,10 +994,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </section>
 
       {/* Kalender Kegiatan & Rincian Agenda */}
-      <section className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 sm:p-6">
+      <section className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 sm:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Kolom Kiri: Kalender Bulanan */}
-          <div className="lg:col-span-5 flex flex-col justify-between bg-[#16070C] rounded-xl border border-[#331520] p-4 sm:p-5 space-y-4">
+          <div className="lg:col-span-5 flex flex-col justify-between bg-[#16070C] rounded-[20px] border border-[#331520] p-4 sm:p-5 space-y-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1193,7 +1193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               {displayedAgendas.length === 0 ? (
-                <div className="bg-[#16070C] rounded-xl border border-[#331520] p-6 text-center space-y-3">
+                <div className="bg-[#16070C] rounded-[20px] border border-[#331520] p-6 text-center space-y-3">
                   <div className="text-sm font-medium text-[#FAF2F5]">
                     {selectedDateKey
                       ? `Tidak ada agenda pada ${formatDateKeyIndonesian(selectedDateKey)}`
@@ -1239,7 +1239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     return (
                       <div
                         key={ev.id}
-                        className={`bg-[#16070C] rounded-xl border p-4 space-y-3 transition-colors ${
+                        className={`bg-[#16070C] rounded-[20px] border p-4 space-y-3 transition-colors ${
                           isHighlightedInMonth || selectedDateKey
                             ? 'border-[#6E223A]'
                             : 'border-[#331520] hover:border-[#4E2231]'
@@ -1342,7 +1342,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </section>
 
       {/* Aktivitas Terbaru */}
-      <section className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+      <section className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
         <div className="px-6 py-4 border-b border-[#331520] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Activity className="w-4 h-4 text-[#B894A1]" />

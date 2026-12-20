@@ -811,7 +811,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
       {currentTab === 'iuran-anggota' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Iuran Terkumpul ({iuranTahunFilter})</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -821,7 +821,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Tunggakan / Menunggu</span>
                 <Clock className="w-4 h-4 text-amber-400" />
@@ -831,7 +831,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Tingkat Pelunasan</span>
                 <Users className="w-4 h-4 text-rose-300" />
@@ -844,7 +844,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Menunggu Verifikasi</span>
                 <Wallet className="w-4 h-4 text-amber-400" />
@@ -855,7 +855,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[200px] max-w-xs">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -931,7 +931,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
             {iuranMatrixRows.length === 0 ? (
               <div className="p-10 text-center space-y-2">
                 <Wallet className="w-9 h-9 text-[#9C7683] mx-auto" />
@@ -1096,7 +1096,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
       {currentTab === 'anggaran-kegiatan' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Pagu (RAB)</span>
                 <ClipboardList className="w-4 h-4 text-rose-300" />
@@ -1106,7 +1106,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Realisasi</span>
                 <ArrowUpRight className="w-4 h-4 text-amber-400" />
@@ -1116,7 +1116,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Sisa Anggaran</span>
                 <Wallet className="w-4 h-4 text-emerald-400" />
@@ -1130,7 +1130,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Kegiatan Dianggarkan</span>
                 <CalendarDays className="w-4 h-4 text-amber-400" />
@@ -1141,7 +1141,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1212,7 +1212,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-4 hover:border-[#5E283B] transition-colors"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-4 hover:border-[#5E283B] transition-colors"
                   >
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
@@ -1336,7 +1336,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
       {currentTab === 'kas-organisasi' && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#4E2231] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#4E2231] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Saldo Kas Bersih Total</span>
                 <Landmark className="w-4 h-4 text-rose-300" />
@@ -1353,7 +1353,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Pemasukan</span>
                 <ArrowDownLeft className="w-4 h-4 text-emerald-400" />
@@ -1367,7 +1367,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Pengeluaran</span>
                 <ArrowUpRight className="w-4 h-4 text-rose-400" />
@@ -1381,7 +1381,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Transaksi Kas Tercatat</span>
                 <Receipt className="w-4 h-4 text-amber-400" />
@@ -1397,7 +1397,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
 
           {/* Ringkasan per Pos Organisasi */}
           {kasOrganisasiStats.breakdownOrganisasi.length > 0 && (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 space-y-3">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#B894A1]">
                 <Building2 className="w-3.5 h-3.5 text-rose-300" />
                 <span>Ringkasan Kas per Organisasi / Unit</span>
@@ -1426,7 +1426,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             </div>
           )}
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[200px] max-w-xs">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1492,7 +1492,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
             {filteredTransaksi.length === 0 ? (
               <div className="p-10 text-center space-y-2">
                 <Landmark className="w-9 h-9 text-[#9C7683] mx-auto" />

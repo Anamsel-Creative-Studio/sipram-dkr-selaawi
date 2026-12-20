@@ -366,7 +366,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
       {currentTab === 'diklat' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Riwayat Diklat</span>
                 <GraduationCap className="w-4 h-4 text-rose-300" />
@@ -375,7 +375,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {diklatStats.total}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Lulus Kursus</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -384,7 +384,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {diklatStats.lulus}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Kursus Mahir (KMD/L/P)</span>
                 <BookOpenCheck className="w-4 h-4 text-amber-400" />
@@ -393,7 +393,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {diklatStats.kursusMahir}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Sertifikat Diarsipkan</span>
                 <FileBadge2 className="w-4 h-4 text-amber-400" />
@@ -404,7 +404,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -474,7 +474,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
@@ -608,7 +608,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
       {currentTab === 'karier-prestasi' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Pencatatan</span>
                 <Award className="w-4 h-4 text-rose-300" />
@@ -617,7 +617,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {karierStats.total}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>SKU / SKK</span>
                 <BookOpenCheck className="w-4 h-4 text-amber-400" />
@@ -626,7 +626,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {karierStats.sku}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Pramuka Garuda</span>
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -635,7 +635,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 {karierStats.garuda}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Tanda Jasa</span>
                 <Medal className="w-4 h-4 text-amber-400" />
@@ -646,7 +646,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -729,7 +729,7 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 return (
                   <div
                     key={p.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">

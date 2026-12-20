@@ -90,7 +90,7 @@ export const AgendaSection: React.FC<AgendaSectionProps> = ({
       </div>
 
       {filteredAgendas.length === 0 ? (
-        <div className="news-card rounded-3xl p-10 text-center space-y-2.5">
+        <div className="news-card rounded-[20px] p-10 text-center space-y-2.5">
           <CalendarDays className="w-9 h-9 mx-auto news-muted opacity-70" />
           <div className="text-sm font-bold news-ink">Tidak ada agenda pada filter ini</div>
           <p className="text-xs news-muted max-w-sm mx-auto">{emptyDescription}</p>
@@ -116,7 +116,7 @@ export const AgendaSection: React.FC<AgendaSectionProps> = ({
                     agendaCardRefs.current[ev.id] = el;
                   }
                 }}
-                className={`news-card news-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 scroll-mt-24 transition-shadow duration-300 ${
+                className={`news-card news-card-interactive rounded-[20px] p-5 flex flex-col justify-between gap-4 scroll-mt-24 transition-shadow duration-300 ${
                   isHighlighted ? 'ring-2 ring-rose-500 shadow-lg shadow-rose-500/20' : ''
                 }`}
               >
@@ -162,7 +162,7 @@ export const AgendaSection: React.FC<AgendaSectionProps> = ({
                   </div>
 
                   {showCatatan && ev.catatan && (
-                    <p className="text-xs news-muted leading-relaxed rounded-2xl border news-hairline p-3">
+                    <p className="text-xs news-muted leading-relaxed rounded-[20px] border news-hairline p-3">
                       {ev.catatan}
                     </p>
                   )}

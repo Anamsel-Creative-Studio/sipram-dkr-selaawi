@@ -132,7 +132,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Onboarding Actions */}
-      <div className="news-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="news-card rounded-[20px] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 news-accent shrink-0" />
@@ -188,7 +188,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="news-card rounded-2xl p-4 space-y-1.5">
+        <div className="news-card rounded-[20px] p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs news-muted font-medium">
             <span>Total Akun</span>
             <Users className="w-4 h-4 news-accent" />
@@ -199,7 +199,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
           <div className="text-[11px] news-muted">Terdaftar di Aplikasi Anggota</div>
         </div>
 
-        <div className="news-card rounded-2xl p-4 space-y-1.5">
+        <div className="news-card rounded-[20px] p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs news-muted font-medium">
             <span>Akun Anggota</span>
             <UserCheck className="w-4 h-4 text-sky-500" />
@@ -210,7 +210,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
           <div className="text-[11px] news-muted">Poin individu ambalan &amp; kwartir</div>
         </div>
 
-        <div className="news-card rounded-2xl p-4 space-y-1.5">
+        <div className="news-card rounded-[20px] p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs news-muted font-medium">
             <span>Akun Ambalan</span>
             <ShieldCheck className="w-4 h-4 text-amber-500" />
@@ -221,7 +221,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
           <div className="text-[11px] news-muted">Berhak menulis berita (+25 Poin)</div>
         </div>
 
-        <div className="news-card rounded-2xl p-4 space-y-1.5">
+        <div className="news-card rounded-[20px] p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs news-muted font-medium">
             <span>Akumulasi Poin</span>
             <Award className="w-4 h-4 text-emerald-500" />
@@ -234,7 +234,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="news-card rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="news-card rounded-[20px] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 news-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -277,7 +277,7 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
       </div>
 
       {/* Accounts Table / Responsive Cards */}
-      <div className="news-card rounded-2xl overflow-hidden">
+      <div className="news-card rounded-[20px] overflow-hidden">
         {accountsLoading ? (
           <div className="p-10 text-center space-y-2">
             <div className="w-7 h-7 mx-auto rounded-full border-2 border-[#800020]/30 border-t-[#800020] animate-spin" />

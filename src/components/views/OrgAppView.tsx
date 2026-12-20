@@ -655,7 +655,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       ? 'max-w-[390px] mx-auto rounded-[36px] shadow-2xl ring-[6px] ring-slate-900/15 dark:ring-white/10'
       : previewViewport === 'tablet'
         ? 'max-w-[768px] mx-auto rounded-[28px] shadow-xl ring-1 ring-black/10 dark:ring-white/10'
-        : 'w-full rounded-[26px] shadow-sm';
+        : 'w-full rounded-[20px] shadow-sm';
 
   const openCreateAgendaModal = () => {
     setEditingAgendaId(null);
@@ -901,42 +901,76 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
     </div>
   );
 
-  // Build Profile Menu Stack (concise, no duplicated directories)
-  const profileMenuItems = [
+  // Build Profile Menu Groups (AppleOS grouped inset layout matching MemberProfileView)
+  const orgGroupCardClass =
+    'rounded-[20px] overflow-hidden border-0 bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] shadow-[var(--mref-shadow-card)]';
+
+  const profileMenuGroups: Array<{
+    id: string;
+    title: string;
+    items: Array<{
+      id: string;
+      title: string;
+      desc: string;
+      icon: React.ComponentType<{ className?: string }>;
+      trailingText?: string;
+      onClick: () => void;
+    }>;
+  }> = [
     {
-      id: 'aspirasi',
-      title: 'Kotak Masuk Izin, Aspirasi & Uji SKU',
-      desc: 'Tanggapi izin kegiatan, surat, aspirasi & uji kecakapan anggota',
-      icon: Inbox,
-      onClick: () => setProfileSubView('aspirasi'),
+      id: 'layanan',
+      title: 'Layanan & Operasional',
+      items: [
+        {
+          id: 'aspirasi',
+          title: 'Kotak Masuk Izin, Aspirasi & Uji SKU',
+          desc: 'Tanggapi izin kegiatan, surat, aspirasi & uji kecakapan anggota',
+          icon: Inbox,
+          onClick: () => setProfileSubView('aspirasi'),
+        },
+        {
+          id: 'inventaris',
+          title: 'Inventaris & Peminjaman Unit',
+          desc: 'Pantau perlengkapan sanggar & pengembalian pinjaman anggota',
+          icon: Box,
+          onClick: () => setProfileSubView('inventaris'),
+        },
+      ],
     },
     {
-      id: 'inventaris',
-      title: 'Inventaris & Peminjaman Unit',
-      desc: 'Pantau perlengkapan sanggar & pengembalian pinjaman anggota',
-      icon: Box,
-      onClick: () => setProfileSubView('inventaris'),
+      id: 'organisasi',
+      title: 'Organisasi & Publikasi',
+      items: [
+        {
+          id: 'anggota',
+          title: 'Daftar Anggota Organisasi',
+          desc: 'Lihat & kelola seluruh anggota terdaftar',
+          icon: Users,
+          trailingText: String(orgMembers.length),
+          onClick: () => handleSelectOrgTab('anggota'),
+        },
+        {
+          id: 'berita',
+          title: 'Arsip Berita Ambalan',
+          desc: 'Riwayat publikasi & berita organisasi',
+          icon: Newspaper,
+          trailingText: String(orgBeritaList.length),
+          onClick: () => setProfileSubView('berita'),
+        },
+      ],
     },
     {
-      id: 'anggota',
-      title: 'Daftar Anggota Organisasi',
-      desc: `${orgMembers.length} anggota terdaftar · buka menu Anggota`,
-      icon: Users,
-      onClick: () => handleSelectOrgTab('anggota'),
-    },
-    {
-      id: 'berita',
-      title: 'Arsip Berita Ambalan',
-      desc: `${orgBeritaList.length} berita organisasi telah diterbitkan`,
-      icon: Newspaper,
-      onClick: () => setProfileSubView('berita'),
-    },
-    {
-      id: 'pengaturan',
-      title: 'Pengaturan Tampilan & Portal',
-      desc: 'Tema terang/gelap, salin tautan & akses akun',
-      icon: Settings,
-      onClick: () => setProfileSubView('pengaturan'),
+      id: 'aplikasi',
+      title: 'Aplikasi & Akun',
+      items: [
+        {
+          id: 'pengaturan',
+          title: 'Pengaturan Tampilan & Portal',
+          desc: 'Tema terang/gelap, salin tautan & akses akun',
+          icon: Settings,
+          onClick: () => setProfileSubView('pengaturan'),
+        },
+      ],
     },
   ];
 
@@ -1027,7 +1061,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
           return (
             <div
               key={p.id}
-              className="mref-surface-muted rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+              className="mref-surface-muted rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <div className="text-xs font-extrabold mref-ink truncate">{p.nama}</div>
@@ -1090,7 +1124,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
 
         {/* Desktop Left Sidebar Rail (Exact MemberDesktopSidebar parity with 5 Org items) */}
         {!forceShowDock && (
-          <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 relative z-10 m-3 mr-0 h-[calc(100%-24px)] rounded-[28px] mref-sidebar px-4 py-5 justify-between no-print">
+          <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 relative z-10 m-3 mr-0 h-[calc(100%-24px)] rounded-[20px] mref-sidebar px-4 py-5 justify-between no-print">
             <div className="space-y-6">
               {/* Brand Header */}
               <div className="flex items-center gap-3 px-2">
@@ -1169,7 +1203,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectOrgTab('profil')}
-                className="w-full text-left mref-card-interactive rounded-[22px] p-3.5 space-y-3 cursor-pointer"
+                className="w-full text-left mref-card-interactive rounded-[20px] p-3.5 space-y-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-xs font-extrabold shrink-0">
@@ -1403,7 +1437,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                         )}
 
                         {filteredAgendas.length === 0 ? (
-                          <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+                          <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
                             <CalendarDays className="w-8 h-8 mx-auto mref-muted opacity-70" />
                             <div className="text-sm font-extrabold mref-ink">
                               Tidak ada agenda ditemukan
@@ -1443,7 +1477,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   ref={(el) => {
                                     agendaCardRefs.current[ev.id] = el;
                                   }}
-                                  className={`mref-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 scroll-mt-24 ${
+                                  className={`mref-card-interactive rounded-[20px] p-5 flex flex-col justify-between gap-4 scroll-mt-24 ${
                                     isHighlighted ? 'ring-2 ring-[#940822]' : ''
                                   }`}
                                 >
@@ -1658,11 +1692,11 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                         <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
                           <form
                             onSubmit={handleSubmitBerita}
-                            className="mref-card rounded-3xl p-5 sm:p-6 lg:col-span-3 space-y-4"
+                            className="mref-card rounded-[20px] p-5 sm:p-6 lg:col-span-3 space-y-4"
                           >
                             <div className="flex items-center justify-between gap-2 pb-2 border-b mref-hairline">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-10 h-10 rounded-2xl mref-crimson-icon flex items-center justify-center shrink-0">
+                                <div className="w-10 h-10 rounded-[20px] mref-crimson-icon flex items-center justify-center shrink-0">
                                   <PlusSquare className="w-5 h-5" />
                                 </div>
                                 <div>
@@ -1695,7 +1729,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 value={judul}
                                 onChange={(e) => setJudul(e.target.value)}
                                 placeholder="Contoh: Pelantikan Bantara Angkatan XV Berjalan Khidmat"
-                                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
                               />
                             </div>
 
@@ -1707,7 +1741,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 <select
                                   value={kategori}
                                   onChange={(e) => setKategori(e.target.value as BeritaKategori)}
-                                  className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                                  className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
                                 >
                                   {BERITA_CATEGORIES.map((cat) => (
                                     <option key={cat} value={cat}>
@@ -1724,7 +1758,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   type="date"
                                   value={tanggal}
                                   onChange={(e) => setTanggal(e.target.value)}
-                                  className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                                  className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
                                 />
                               </div>
                             </div>
@@ -1739,7 +1773,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 value={ringkasan}
                                 onChange={(e) => setRingkasan(e.target.value)}
                                 placeholder="Tulis 1–2 kalimat menarik untuk tampil di kartu berita..."
-                                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+                                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
                               />
                             </div>
 
@@ -1753,7 +1787,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 value={isi}
                                 onChange={(e) => setIsi(e.target.value)}
                                 placeholder="Ceritakan kronologi, lokasi, peserta, dan hasil kegiatan..."
-                                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-y"
+                                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-y"
                               />
                             </div>
 
@@ -1767,10 +1801,10 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   value={penulis}
                                   onChange={(e) => setPenulis(e.target.value)}
                                   placeholder={activeOrgName}
-                                  className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                                  className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
                                 />
                               </div>
-                              <label className="mref-surface-muted rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold mref-ink cursor-pointer">
+                              <label className="mref-surface-muted rounded-[20px] px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold mref-ink cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={unggulan}
@@ -1817,7 +1851,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                       key={opt.url}
                                       type="button"
                                       onClick={() => setGambar(opt.url)}
-                                      className={`relative rounded-2xl overflow-hidden h-20 cursor-pointer border-2 transition-all ${
+                                      className={`relative rounded-[20px] overflow-hidden h-20 cursor-pointer border-2 transition-all ${
                                         selected
                                           ? 'border-[#9b0923] ring-2 ring-[#9b0923]/25'
                                           : 'border-transparent opacity-80 hover:opacity-100'
@@ -1856,7 +1890,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               <h2 className="text-xs font-extrabold mref-muted px-1">
                                 Pratinjau di Aplikasi Anggota
                               </h2>
-                              <article className="mref-card rounded-3xl overflow-hidden">
+                              <article className="mref-card rounded-[20px] overflow-hidden">
                                 <div className="relative h-48 bg-slate-900">
                                   {gambar ? (
                                     <img
@@ -1906,7 +1940,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                             Riwayat Berita {activeOrgName} ({orgBeritaList.length})
                           </h2>
                           {orgBeritaList.length === 0 ? (
-                            <div className="mref-card rounded-3xl p-8 text-center space-y-1.5">
+                            <div className="mref-card rounded-[20px] p-8 text-center space-y-1.5">
                               <Newspaper className="w-7 h-7 mx-auto mref-muted opacity-60" />
                               <p className="text-xs font-bold mref-ink">
                                 Belum ada berita organisasi diterbitkan
@@ -1920,7 +1954,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               {orgBeritaList.map((item) => (
                                 <div
                                   key={item.id}
-                                  className="mref-card-interactive rounded-2xl p-3.5 flex items-center justify-between gap-3"
+                                  className="mref-card-interactive rounded-[20px] p-3.5 flex items-center justify-between gap-3"
                                 >
                                   <button
                                     type="button"
@@ -2004,7 +2038,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                           ].map((stat) => (
                             <div
                               key={stat.label}
-                              className="mref-card rounded-2xl px-3.5 py-2.5 text-center"
+                              className="mref-card rounded-[20px] px-3.5 py-2.5 text-center"
                             >
                               <div className="text-xl font-extrabold mref-ink tabular-nums leading-tight">
                                 {stat.value}
@@ -2071,7 +2105,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
 
                         {/* Member Cards Grid */}
                         {filteredOrgMembers.length === 0 ? (
-                          <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+                          <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
                             <Users className="w-8 h-8 mx-auto mref-muted opacity-70" />
                             <div className="text-sm font-extrabold mref-ink">
                               Tidak ada anggota ditemukan
@@ -2090,7 +2124,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               return (
                                 <article
                                   key={m.id}
-                                  className="mref-card-interactive rounded-3xl p-4 text-left flex flex-col justify-between gap-3"
+                                  className="mref-card-interactive rounded-[20px] p-4 text-left flex flex-col justify-between gap-3"
                                 >
                                   <button
                                     type="button"
@@ -2174,11 +2208,11 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                       </div>
                     )}
 
-                    {/* 5. PROFIL (Exact MemberProfileView 2-column layout parity) */}
+                    {/* 5. PROFIL (AppleOS grouped layout matching MemberProfileView & Pengaturan) */}
                     {activeTab === 'profil' && (
                       <div className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
-                          <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
+                          <h1 className="text-[26px] sm:text-3xl font-bold tracking-tight mref-ink leading-tight">
                             Profil
                           </h1>
                           {headerActionButtons}
@@ -2201,48 +2235,48 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   } md:sticky md:top-6`
                             }`}
                           >
-                            <div className="flex flex-col items-center text-center space-y-3.5">
-                              {/* Circular Hero Avatar (exact MemberProfileView match) */}
-                              <div className="relative w-32 h-32 sm:w-36 sm:h-36">
-                                <div className="w-full h-full rounded-full p-1 bg-white shadow-lg ring-4 ring-white/40 overflow-hidden">
-                                  <div className="w-full h-full rounded-full mref-avatar-crimson-bg flex items-center justify-center text-4xl font-extrabold">
-                                    {getShortInitials(activeOrgName)}
+                            <div className="flex flex-col items-center text-center space-y-4">
+                              <div className="flex flex-col items-center gap-3 pt-1">
+                                {/* Borderless AppleOS Circular Hero Avatar */}
+                                <div className="relative inline-flex items-center justify-center">
+                                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden shadow-[0_10px_28px_-10px_rgba(155,9,35,0.34)] ring-2 ring-[var(--mref-ring-color)]">
+                                    <div className="w-full h-full mref-avatar-crimson-bg flex items-center justify-center text-3xl sm:text-4xl font-extrabold tracking-tight">
+                                      {getShortInitials(activeOrgName)}
+                                    </div>
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileSubView('pengaturan')}
+                                    aria-label="Pengaturan profil organisasi"
+                                    title="Pengaturan profil organisasi"
+                                    className="w-8 h-8 rounded-full bg-[#9b0923] hover:bg-[#800020] text-white flex items-center justify-center absolute bottom-0.5 right-0.5 ring-2 ring-white/95 shadow-[0_3px_10px_-2px_rgba(155,9,35,0.45)] transition-colors cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setProfileSubView('pengaturan')}
-                                  aria-label="Pengaturan profil organisasi"
-                                  className="w-10 h-10 rounded-full mref-crimson-btn flex items-center justify-center absolute bottom-1 right-1 border-[2.5px] border-white cursor-pointer"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </button>
+
+                                <div className="space-y-1 max-w-full px-1">
+                                  <h2 className="text-[22px] sm:text-[24px] font-bold tracking-tight mref-ink leading-tight break-words">
+                                    {activeOrgName}
+                                  </h2>
+                                  <p className="text-[12.5px] font-semibold mref-accent leading-snug">
+                                    {activeOrgRecord?.jenis || 'Organisasi / Ambalan'}
+                                  </p>
+                                  <p className="text-[12px] font-medium mref-muted leading-snug">
+                                    {activePangkalan}
+                                  </p>
+                                </div>
                               </div>
 
-                              <div className="space-y-2 max-w-full">
-                                <h2 className="text-[22px] sm:text-2xl font-extrabold tracking-tight mref-ink leading-tight break-words">
-                                  {activeOrgName}
-                                </h2>
-                                <div>
-                                  <span className="mref-crimson-badge inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold">
-                                    <Award className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{activeOrgRecord?.jenis || 'Organisasi / Ambalan'}</span>
-                                  </span>
-                                </div>
-                                <p className="text-xs sm:text-[13px] font-medium mref-muted">
-                                  {activePangkalan}
-                                </p>
-                              </div>
-
-                              {/* 3-Column KPI Stat Card */}
-                              <div className="w-full mref-card rounded-[22px] px-2 py-4 grid grid-cols-3 divide-x mref-hairline tabular-nums">
+                              {/* Borderless AppleOS 3-Column KPI Strip */}
+                              <div className={`w-full ${orgGroupCardClass} px-2 py-3.5 grid grid-cols-3 divide-x divide-[var(--mref-border-outer)] tabular-nums`}>
                                 <button
                                   type="button"
                                   onClick={() => handleSelectOrgTab('tambah-berita')}
-                                  className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+                                  className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
                                 >
-                                  <Newspaper className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
-                                  <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+                                  <Newspaper className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
+                                  <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
                                     {(ambalanRankEntry?.totalPoints ?? 0).toLocaleString('id-ID')}
                                   </span>
                                   <span className="text-[11px] font-medium mref-muted">Poin</span>
@@ -2250,10 +2284,10 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setProfileSubView('berita')}
-                                  className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+                                  className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
                                 >
-                                  <Trophy className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
-                                  <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+                                  <Trophy className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
+                                  <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
                                     {ambalanRankEntry?.rank ? `#${ambalanRankEntry.rank}` : '-'}
                                   </span>
                                   <span className="text-[11px] font-medium mref-muted">
@@ -2263,10 +2297,10 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleSelectOrgTab('anggota')}
-                                  className="flex flex-col items-center justify-center gap-0.5 px-2 cursor-pointer hover:opacity-80 transition-opacity"
+                                  className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
                                 >
-                                  <Users className="w-5 h-5 mref-accent mb-0.5" strokeWidth={2.2} />
-                                  <span className="text-[21px] sm:text-2xl font-extrabold mref-ink leading-tight">
+                                  <Users className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
+                                  <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
                                     {orgMembers.length}
                                   </span>
                                   <span className="text-[11px] font-medium mref-muted">
@@ -2276,15 +2310,9 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               </div>
 
                               {/* Desktop Motto Footer */}
-                              <div className="w-full pt-2 space-y-2 hidden lg:block">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex-1 h-px bg-[#9b0923]/30" />
-                                  <div className="w-6 h-6 rounded-full mref-crimson-icon flex items-center justify-center shrink-0">
-                                    <Award className="w-3.5 h-3.5" />
-                                  </div>
-                                  <div className="flex-1 h-px bg-[#9b0923]/30" />
-                                </div>
-                                <p className="text-[11px] font-bold mref-accent tracking-tight">
+                              <div className="w-full pt-1 space-y-1.5 hidden lg:block">
+                                <div className="h-px bg-[var(--mref-border-outer)] mx-6" />
+                                <p className="text-[11px] font-medium mref-muted tracking-tight">
                                   Satyaku Kudarmakan, Darmaku Kubaktikan
                                 </p>
                               </div>
@@ -2298,79 +2326,93 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                             } min-w-0`}
                           >
                             {profileSubView === 'menu' && (
-                              <div className="space-y-2.5">
-                                {profileMenuItems.map((item) => {
-                                  const Icon = item.icon;
-                                  return (
-                                    <button
-                                      key={item.id}
-                                      type="button"
-                                      onClick={item.onClick}
-                                      className="w-full text-left mref-card-interactive rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-3.5 cursor-pointer"
-                                    >
-                                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                        <div className="w-11 h-11 rounded-[14px] mref-crimson-icon flex items-center justify-center shrink-0">
-                                          <Icon className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                          <div className="text-[14px] sm:text-[15px] font-extrabold mref-ink leading-tight truncate">
-                                            {item.title}
-                                          </div>
-                                          <p className="text-[11.5px] mref-muted truncate mt-0.5">
-                                            {item.desc}
-                                          </p>
-                                        </div>
-                                      </div>
-                                      <ChevronRight
-                                        className="w-4 h-4 mref-accent shrink-0"
-                                        strokeWidth={2.6}
-                                      />
-                                    </button>
-                                  );
-                                })}
+                              <div className="space-y-5">
+                                {profileMenuGroups.map((group) => (
+                                  <div key={group.id}>
+                                    <h3 className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted">
+                                      {group.title}
+                                    </h3>
+                                    <div className={orgGroupCardClass}>
+                                      {group.items.map((item, idx) => {
+                                        const Icon = item.icon;
+                                        return (
+                                          <React.Fragment key={item.id}>
+                                            {idx > 0 && (
+                                              <div className="ml-[58px] h-px bg-[var(--mref-border-outer)]" />
+                                            )}
+                                            <button
+                                              type="button"
+                                              onClick={item.onClick}
+                                              className="w-full text-left px-3.5 py-2.5 sm:py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                                            >
+                                              <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                                <Icon className="w-[17px] h-[17px]" />
+                                              </div>
+                                              <div className="min-w-0 flex-1">
+                                                <div className="text-[14px] font-semibold mref-ink leading-snug truncate">
+                                                  {item.title}
+                                                </div>
+                                                <p className="text-[11.5px] mref-muted truncate mt-0.5 leading-snug">
+                                                  {item.desc}
+                                                </p>
+                                              </div>
+                                              <div className="flex items-center gap-2 shrink-0">
+                                                {item.trailingText && (
+                                                  <span className="text-[12.5px] font-medium mref-muted tabular-nums">
+                                                    {item.trailingText}
+                                                  </span>
+                                                )}
+                                                <ChevronRight
+                                                  className="w-4 h-4 mref-muted opacity-55 shrink-0"
+                                                  strokeWidth={2.2}
+                                                />
+                                              </div>
+                                            </button>
+                                          </React.Fragment>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                ))}
 
                                 {(onLogout || onExitToLogin) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (onLogout && !isPreviewMode) {
-                                        void onLogout();
-                                      } else {
-                                        onExitToLogin?.();
-                                      }
-                                    }}
-                                    className="w-full text-left mref-card-interactive rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-3.5 cursor-pointer"
-                                  >
-                                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                      <div className="w-11 h-11 rounded-[14px] mref-crimson-icon flex items-center justify-center shrink-0">
-                                        <LogOut className="w-5 h-5" />
-                                      </div>
-                                      <div className="min-w-0 flex-1">
-                                        <div className="text-[14px] sm:text-[15px] font-extrabold mref-ink leading-tight">
-                                          {isPreviewMode ? 'Kembali ke Dashboard' : 'Keluar / Ganti Akun'}
+                                  <div>
+                                    <div className={orgGroupCardClass}>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (onLogout && !isPreviewMode) {
+                                            void onLogout();
+                                          } else {
+                                            onExitToLogin?.();
+                                          }
+                                        }}
+                                        className="w-full text-left px-3.5 py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.06] active:bg-[#9b0923]/[0.10] cursor-pointer"
+                                      >
+                                        <div className="w-8 h-8 rounded-[9px] bg-[#9b0923]/12 flex items-center justify-center shrink-0">
+                                          <LogOut className="w-[17px] h-[17px] mref-accent" />
                                         </div>
-                                        <p className="text-[11.5px] mref-muted truncate mt-0.5">
-                                          Kembali ke halaman masuk satu pintu
-                                        </p>
-                                      </div>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="text-[14px] font-semibold mref-accent leading-snug truncate">
+                                            {isPreviewMode ? 'Kembali ke Dashboard' : 'Keluar / Ganti Akun'}
+                                          </div>
+                                          <p className="text-[11.5px] mref-muted truncate mt-0.5 leading-snug">
+                                            Kembali ke halaman masuk satu pintu
+                                          </p>
+                                        </div>
+                                        <ChevronRight
+                                          className="w-4 h-4 mref-muted opacity-55 shrink-0"
+                                          strokeWidth={2.2}
+                                        />
+                                      </button>
                                     </div>
-                                    <ChevronRight
-                                      className="w-4 h-4 mref-accent shrink-0"
-                                      strokeWidth={2.6}
-                                    />
-                                  </button>
+                                  </div>
                                 )}
 
                                 {/* Mobile Motto Footer */}
-                                <div className="pt-3 pb-1 space-y-1.5 text-center lg:hidden">
-                                  <div className="flex items-center gap-3 px-6">
-                                    <div className="flex-1 h-px bg-[#9b0923]/35" />
-                                    <div className="w-6 h-6 rounded-full mref-crimson-icon flex items-center justify-center shrink-0">
-                                      <Award className="w-3.5 h-3.5" />
-                                    </div>
-                                    <div className="flex-1 h-px bg-[#9b0923]/35" />
-                                  </div>
-                                  <p className="text-[11px] font-bold mref-accent tracking-tight">
+                                <div className="pt-1 pb-2 space-y-1.5 text-center lg:hidden">
+                                  <div className="h-px bg-[var(--mref-border-outer)] mx-10" />
+                                  <p className="text-[11px] font-medium mref-muted tracking-tight">
                                     Satyaku Kudarmakan, Darmaku Kubaktikan
                                   </p>
                                 </div>
@@ -2428,7 +2470,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   {orgBeritaList.map((item) => (
                                     <div
                                       key={item.id}
-                                      className="mref-card rounded-2xl p-3.5 flex items-center justify-between gap-3"
+                                      className="mref-card rounded-[20px] p-3.5 flex items-center justify-between gap-3"
                                     >
                                       <button
                                         type="button"
@@ -2466,7 +2508,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                     </div>
                                   ))}
                                   {orgBeritaList.length === 0 && (
-                                    <div className="mref-card rounded-3xl p-8 text-center text-xs mref-muted">
+                                    <div className="mref-card rounded-[20px] p-8 text-center text-xs mref-muted">
                                       Belum ada berita organisasi yang diterbitkan.
                                     </div>
                                   )}
@@ -2486,12 +2528,12 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                   <span>Kembali ke Profil</span>
                                 </button>
 
-                                <div className="mref-card rounded-3xl p-5 space-y-4">
+                                <div className="mref-card rounded-[20px] p-5 space-y-4">
                                   <h3 className="text-base font-extrabold mref-ink">
                                     Pengaturan Tampilan &amp; Tautan
                                   </h3>
 
-                                  <div className="mref-surface-muted rounded-2xl p-4 flex items-center justify-between gap-3">
+                                  <div className="mref-surface-muted rounded-[20px] p-4 flex items-center justify-between gap-3">
                                     <div>
                                       <div className="text-sm font-extrabold mref-ink">
                                         Tema Aplikasi
@@ -2516,7 +2558,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                     )}
                                   </div>
 
-                                  <div className="mref-surface-muted rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="mref-surface-muted rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div className="min-w-0">
                                       <div className="text-sm font-extrabold mref-ink">
                                         Tautan Portal Organisasi
@@ -2633,7 +2675,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
             >
               {selectedAgendaDetail && (
                 <>
-                  <div className="ios-inset-card rounded-2xl p-3.5 space-y-2.5 text-xs">
+                  <div className="ios-inset-card rounded-[20px] p-3.5 space-y-2.5 text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="flex items-start gap-2 min-w-0">
                         <Clock className="w-3.5 h-3.5 mref-accent shrink-0 mt-0.5" />
@@ -2683,25 +2725,25 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   {canScanSelected && (
                     <div className="space-y-3">
                       <div className="grid grid-cols-4 gap-2">
-                        <div className="ios-inset-card rounded-2xl p-2 text-center">
+                        <div className="ios-inset-card rounded-[20px] p-2 text-center">
                           <div className="text-base font-extrabold mref-ink tabular-nums">
                             {stats.total}
                           </div>
                           <div className="text-[10px] font-semibold mref-muted">Daftar</div>
                         </div>
-                        <div className="ios-inset-card rounded-2xl p-2 text-center">
+                        <div className="ios-inset-card rounded-[20px] p-2 text-center">
                           <div className="text-base font-extrabold text-emerald-600 tabular-nums">
                             {stats.hadir}
                           </div>
                           <div className="text-[10px] font-semibold text-emerald-600">Hadir</div>
                         </div>
-                        <div className="ios-inset-card rounded-2xl p-2 text-center">
+                        <div className="ios-inset-card rounded-[20px] p-2 text-center">
                           <div className="text-base font-extrabold text-sky-600 tabular-nums">
                             {stats.izin}
                           </div>
                           <div className="text-[10px] font-semibold text-sky-600">Izin</div>
                         </div>
-                        <div className="ios-inset-card rounded-2xl p-2 text-center">
+                        <div className="ios-inset-card rounded-[20px] p-2 text-center">
                           <div className="text-base font-extrabold text-amber-600 tabular-nums">
                             {stats.belum}
                           </div>
@@ -2710,7 +2752,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                       </div>
 
                       {showLastScan && (
-                        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/12 p-3 flex items-center justify-between gap-2.5">
+                        <div className="rounded-[20px] border border-emerald-500/35 bg-emerald-500/12 p-3 flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                             <div className="min-w-0">
@@ -2874,7 +2916,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 value={agNama}
                 onChange={(e) => setAgNama(e.target.value)}
                 placeholder="Contoh: Latihan Gabungan Ambalan"
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -2887,7 +2929,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   required
                   value={agTanggal}
                   onChange={(e) => setAgTanggal(e.target.value)}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 />
               </div>
               <div>
@@ -2897,7 +2939,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   value={agWaktu}
                   onChange={(e) => setAgWaktu(e.target.value)}
                   placeholder="08:00 WIB"
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 />
               </div>
             </div>
@@ -2909,7 +2951,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 value={agLokasi}
                 onChange={(e) => setAgLokasi(e.target.value)}
                 placeholder="Lapangan / Sanggar Pramuka"
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -2922,7 +2964,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   min={1}
                   value={agKuota}
                   onChange={(e) => setAgKuota(e.target.value)}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 />
               </div>
               <div>
@@ -2930,7 +2972,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 <select
                   value={agStatus}
                   onChange={(e) => setAgStatus(e.target.value as Agenda['status'])}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Pendaftaran Dibuka">Pendaftaran Dibuka</option>
                   <option value="Akan Datang">Akan Datang</option>
@@ -2939,7 +2981,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 </select>
               </div>
             </div>
-            <label className="ios-inset-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold mref-ink cursor-pointer">
+            <label className="ios-inset-card rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold mref-ink cursor-pointer">
               <span>Tutup Pendaftaran Mandiri Anggota</span>
               <input
                 type="checkbox"
@@ -2957,7 +2999,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 value={agCatatan}
                 onChange={(e) => setAgCatatan(e.target.value)}
                 placeholder="Informasi perlengkapan atau ketentuan peserta..."
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
               />
             </div>
             <div>
@@ -2969,7 +3011,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 value={agNotulensi}
                 onChange={(e) => setAgNotulensi(e.target.value)}
                 placeholder="Ringkasan jalannya kegiatan setelah selesai (tampil ke anggota)..."
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
               />
             </div>
           </div>
@@ -3044,7 +3086,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
         >
           {managingMember && (
             <div className="space-y-3.5">
-              <div className="ios-inset-card rounded-2xl p-3.5 space-y-1 text-xs">
+              <div className="ios-inset-card rounded-[20px] p-3.5 space-y-1 text-xs">
                 <div className="font-extrabold mref-ink">{managingMember.nama}</div>
                 <div className="mref-muted tabular-nums">
                   NTA: {managingMember.nta || '-'} · {managingMember.golongan}
@@ -3059,7 +3101,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   onChange={(e) =>
                     setEditMemberVerif(e.target.value as 'Menunggu' | 'Terverifikasi')
                   }
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Terverifikasi">Terverifikasi Resmi</option>
                   <option value="Menunggu">Menunggu Verifikasi</option>
@@ -3075,7 +3117,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                     onChange={(e) =>
                       setEditMemberTingkatan(e.target.value as Anggota['tingkatan'])
                     }
-                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                   >
                     <option value="Calon">Calon</option>
                     <option value="Bantara">Bantara</option>
@@ -3091,7 +3133,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   <select
                     value={editMemberStatus}
                     onChange={(e) => setEditMemberStatus(e.target.value as Anggota['status'])}
-                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                   >
                     <option value="Aktif">Aktif</option>
                     <option value="Alumni">Alumni</option>
@@ -3142,7 +3184,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 value={anNama}
                 onChange={(e) => setAnNama(e.target.value)}
                 placeholder="Nama lengkap sesuai KTA"
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -3153,7 +3195,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   value={anNta}
                   onChange={(e) => setAnNta(e.target.value)}
                   placeholder="09.01.xxx.xxxxxx"
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 />
               </div>
               <div>
@@ -3163,7 +3205,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 <select
                   value={anGender}
                   onChange={(e) => setAnGender(e.target.value as 'Pa' | 'Pi')}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Pa">Putra (Pa)</option>
                   <option value="Pi">Putri (Pi)</option>
@@ -3176,7 +3218,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 <select
                   value={anGolongan}
                   onChange={(e) => setAnGolongan(e.target.value as Anggota['golongan'])}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Siaga">Siaga</option>
                   <option value="Penggalang">Penggalang</option>
@@ -3191,7 +3233,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 <select
                   value={anTingkatan}
                   onChange={(e) => setAnTingkatan(e.target.value as Anggota['tingkatan'])}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Calon">Calon</option>
                   <option value="Bantara">Bantara</option>
@@ -3211,7 +3253,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                   value={anTelepon}
                   onChange={(e) => setAnTelepon(e.target.value)}
                   placeholder="08xxxxxxxxxx"
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 />
               </div>
               <div>
@@ -3219,7 +3261,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 <select
                   value={anStatus}
                   onChange={(e) => setAnStatus(e.target.value as Anggota['status'])}
-                  className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                  className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                 >
                   <option value="Aktif">Aktif</option>
                   <option value="Alumni">Alumni</option>

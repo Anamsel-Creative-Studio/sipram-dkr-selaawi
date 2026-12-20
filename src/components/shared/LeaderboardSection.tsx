@@ -223,7 +223,7 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
               <div
                 key={item.nama}
                 className={`${
-                  top ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6' : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                  top ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6' : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
                 } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative`}
               >
                 <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
@@ -267,7 +267,7 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
                 type="button"
                 onClick={() => onSelectEntry?.(entry)}
                 className={`${
-                  top ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6' : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                  top ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6' : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
                 } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer transition-colors`}
               >
                 <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
@@ -333,13 +333,13 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
 
       {/* Main List */}
       {accountsLoading ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+        <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
           <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-[#9b0923] animate-spin" />
           <div className="text-xs mref-muted">Memuat peringkat poin...</div>
         </div>
       ) : isAmbalanTab ? (
         filteredAmbalanRanking.length === 0 ? (
-          <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+          <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
             <Building2 className="w-8 h-8 mx-auto mref-muted opacity-70" />
             <div className="text-sm font-extrabold mref-ink">Belum ada data poin Ambalan</div>
             <p className="text-xs mref-muted max-w-md mx-auto">
@@ -383,7 +383,7 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
           </div>
         )
       ) : activeIndividualRows.length === 0 ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+        <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
           <Trophy className="w-8 h-8 mx-auto mref-muted opacity-70" />
           <div className="text-sm font-extrabold mref-ink">
             {individualPool.length === 0
@@ -455,7 +455,7 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
       )}
 
       {/* Total Footer Card matching Screen 2 */}
-      <div className="mref-card rounded-[22px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+      <div className="mref-card rounded-[20px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BarChart3 className="w-6 h-6 mref-accent shrink-0" strokeWidth={2.4} />
           <div className="leading-tight">
@@ -495,7 +495,7 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({
       {historySlot}
 
       {/* Panduan Aturan Poin 3 Kategori */}
-      <section className="mref-card rounded-3xl p-5 space-y-3">
+      <section className="mref-card rounded-[20px] p-5 space-y-3">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 mref-accent shrink-0" />
           <h3 className="text-sm font-extrabold mref-ink">

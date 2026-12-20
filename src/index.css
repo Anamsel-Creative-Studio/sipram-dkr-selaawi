@@ -840,12 +840,13 @@ html[data-theme="light"] .text-emerald-400 {
 
 /* Keep crisp white text ONLY inside solid dark buttons, badges, Hero Banner, Camera overlay & KTA */
 html[data-theme="light"] [class*="from-[#800020] to-"],
-html[data-theme="light"] [class*="from-[#800020] to-"] .text-white,
-html[data-theme="light"] [class*="from-[#800020] to-"] .text-rose-100,
-html[data-theme="light"] [class*="from-[#800020] to-"] .text-rose-200,
-html[data-theme="light"] [class*="from-[#800020] to-"] .text-amber-300,
-html[data-theme="light"] [class*="from-[#800020] to-"].text-white,
+html[data-theme="light"] [class*="from-[#800020] to-"] *,
 html[data-theme="light"] [class*="from-[#800020] to-"]:hover,
+html[data-theme="light"] [class*="from-[#800020] to-"]:hover *,
+html[data-theme="light"] [class*="from-[#9b0923] to-"],
+html[data-theme="light"] [class*="from-[#9b0923] to-"] *,
+html[data-theme="light"] [class*="from-[#9b0923] to-"]:hover,
+html[data-theme="light"] [class*="from-[#9b0923] to-"]:hover *,
 html[data-theme="light"] [class*="from-[#A61C3C]"] .text-white,
 html[data-theme="light"] [class*="from-[#800020]/65"] .text-rose-100,
 html[data-theme="light"] [class*="from-[#800020]/65"].text-rose-100,
@@ -863,9 +864,17 @@ html[data-theme="light"] .bg-amber-700 .text-white,
 html[data-theme="light"] .bg-amber-600,
 html[data-theme="light"] .bg-amber-600 .text-white,
 html[data-theme="light"] .bg-rose-700,
+html[data-theme="light"] .bg-rose-700 *,
 html[data-theme="light"] .bg-rose-600,
+html[data-theme="light"] .bg-rose-600 *,
 html[data-theme="light"] .bg-\[\#800020\],
+html[data-theme="light"] .bg-\[\#800020\] *,
+html[data-theme="light"] .bg-\[\#9b0923\],
+html[data-theme="light"] .bg-\[\#9b0923\] *,
+html[data-theme="light"] .bg-\[\#9b0923\]:hover,
+html[data-theme="light"] .bg-\[\#9b0923\]:hover *,
 html[data-theme="light"] .bg-\[\#C81E4B\],
+html[data-theme="light"] .bg-\[\#C81E4B\] *,
 html[data-theme="light"] .bg-black\/55,
 html[data-theme="light"] .from-black\/80 .text-white,
 html[data-theme="light"] [role="tab"][aria-selected="true"],
@@ -876,6 +885,18 @@ html[data-theme="light"] [style*="linear-gradient"] .text-rose-100,
 html[data-theme="light"] [style*="linear-gradient"] .text-rose-100\/80,
 html[data-theme="light"] [style*="linear-gradient"] .text-rose-100\/90,
 html[data-theme="light"] [style*="linear-gradient"] .text-rose-200 {
+  color: #ffffff !important;
+}
+
+/* Also ensure dark mode icons and labels inside solid crimson backgrounds stay pure white */
+html:not([data-theme="light"]) .bg-\[\#9b0923\],
+html:not([data-theme="light"]) .bg-\[\#9b0923\] *,
+html:not([data-theme="light"]) [class*="from-[#9b0923] to-"],
+html:not([data-theme="light"]) [class*="from-[#9b0923] to-"] *,
+html:not([data-theme="light"]) .bg-\[\#800020\],
+html:not([data-theme="light"]) .bg-\[\#800020\] *,
+html:not([data-theme="light"]) [class*="from-[#800020] to-"],
+html:not([data-theme="light"]) [class*="from-[#800020] to-"] * {
   color: #ffffff !important;
 }
 
@@ -1691,14 +1712,16 @@ html:not([data-theme="light"]) .news-editorial .news-btn-dark {
   }
 
   .glass-modal-panel {
-    border-radius: 1.5rem !important;
+    border-radius: 20px !important;
   }
 
   .bg-\[\#1F0B12\].rounded-xl,
   .bg-\[\#1F0B12\].rounded-2xl,
+  .bg-\[\#1F0B12\].rounded-\[20px\],
   .bg-\[\#18080D\].rounded-xl,
-  .bg-\[\#18080D\].rounded-2xl {
-    border-radius: 1.125rem;
+  .bg-\[\#18080D\].rounded-2xl,
+  .bg-\[\#18080D\].rounded-\[20px\] {
+    border-radius: 20px;
   }
 }
 

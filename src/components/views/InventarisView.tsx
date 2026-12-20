@@ -389,7 +389,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
   if (activeSubmenu === 'kelola-kategori') {
     return (
       <div className="space-y-5">
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex items-center justify-between gap-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-white">Kategori Perlengkapan Sanggar</h2>
             <p className="text-xs text-[#B894A1] mt-0.5 tabular-nums">
@@ -414,7 +414,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             return (
               <div
                 key={kat.id}
-                className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
+                className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -562,7 +562,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
     return (
       <div className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Siap Pakai (Baik)</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -571,7 +571,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
               {totalUnitBaik} unit
             </div>
           </div>
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Perlu Perbaikan</span>
               <Wrench className="w-4 h-4 text-amber-400" />
@@ -580,7 +580,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
               {totalUnitPerbaikan} unit
             </div>
           </div>
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Rusak / Nonaktif</span>
               <AlertTriangle className="w-4 h-4 text-rose-400" />
@@ -592,7 +592,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         </div>
 
         {/* Bar Pencarian & Filter Kondisi bergaya Pasbara 14 */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -668,7 +668,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden"
+                  className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden"
                 >
                   {/* Header Aset bergaya Pasbara 14 */}
                   <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -952,7 +952,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
       <div className="space-y-5">
         {/* Ringkasan Statistik Perbaikan */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Menunggu Perbaikan</span>
               <Clock className="w-4 h-4 text-amber-400" />
@@ -962,7 +962,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Sedang Diperbaiki</span>
               <Wrench className="w-4 h-4 text-amber-400" />
@@ -972,7 +972,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Selesai Diperbaiki</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -982,7 +982,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Total Biaya Perbaikan</span>
               <Package className="w-4 h-4 text-rose-300" />
@@ -995,7 +995,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
 
         {/* Unit Bermasalah dari Tinjau Aset (Belum Ada Tiket Perbaikan Aktif) */}
         {problematicUnits.length > 0 && (
-          <div className="bg-[#1F0B12] rounded-xl border border-amber-500/35 overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-amber-500/35 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#3D1A26] flex flex-wrap items-center justify-between gap-2 bg-[#230D14]">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1047,7 +1047,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         )}
 
         {/* Filter Bar & Tombol Tambah Perbaikan */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1100,7 +1100,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         </div>
 
         {/* Tabel Riwayat & Tiket Perbaikan Inventaris */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
           {filteredRepairs.length === 0 ? (
             <div className="p-10 text-center space-y-3">
               <Wrench className="w-9 h-9 text-[#9C7683] mx-auto" />
@@ -1607,7 +1607,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
       <div className="space-y-5">
         {/* Ringkasan KPI Peminjaman */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Sedang Dipinjam</span>
               <ArrowLeftRight className="w-4 h-4 text-amber-400" />
@@ -1620,7 +1620,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Terlambat Kembali</span>
               <AlertTriangle className="w-4 h-4 text-red-400" />
@@ -1633,7 +1633,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Sudah Dikembalikan</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -1646,7 +1646,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5">
             <div className="flex items-center justify-between text-xs text-[#B894A1]">
               <span>Total Catatan Peminjaman</span>
               <Package className="w-4 h-4 text-rose-300" />
@@ -1662,7 +1662,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
 
         {/* Banner Peringatan Keterlambatan */}
         {overdueLoans.length > 0 && (
-          <div className="bg-[#1F0B12] rounded-xl border border-red-500/35 overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-red-500/35 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#3D1A26] flex flex-wrap items-center justify-between gap-2 bg-[#230D14]">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
@@ -1718,7 +1718,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         )}
 
         {/* Filter Bar & Tombol Catat Peminjaman */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1763,7 +1763,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         </div>
 
         {/* Tabel Catatan Peminjaman Barang */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
           {filteredLoans.length === 0 ? (
             <div className="p-10 text-center space-y-3">
               <ArrowLeftRight className="w-9 h-9 text-[#9C7683] mx-auto" />
@@ -2367,7 +2367,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2407,7 +2407,7 @@ export const InventarisView: React.FC<InventarisViewProps> = ({
         )}
       </div>
 
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
         {filteredInventaris.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <p className="text-sm text-[#B894A1]">Tidak ada barang inventaris yang sesuai.</p>

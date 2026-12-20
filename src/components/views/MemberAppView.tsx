@@ -607,6 +607,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [showSettingsPasswords, setShowSettingsPasswords] = useState(false);
   const [savingAuthSettings, setSavingAuthSettings] = useState(false);
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [isKtaQrModalOpen, setIsKtaQrModalOpen] = useState(false);
   const [downloadingCertId, setDownloadingCertId] = useState<number | null>(null);
   const [offlineVaultSavedAt, setOfflineVaultSavedAt] = useState<string | null>(null);
   const [isOfflineDevice, setIsOfflineDevice] = useState<boolean>(() =>
@@ -2239,7 +2240,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
 
         <div
-          className={`relative z-10 max-w-md w-full mx-auto border rounded-2xl p-6 sm:p-8 text-center space-y-4 ${
+          className={`relative z-10 max-w-md w-full mx-auto border rounded-[20px] p-6 sm:p-8 text-center space-y-4 ${
             isLight ? 'glass-login-card-light' : 'glass-login-card-dark'
           }`}
         >
@@ -2307,7 +2308,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         }`}
       >
         <div
-          className={`relative z-10 max-w-sm w-full rounded-3xl border p-6 text-center space-y-4 ${
+          className={`relative z-10 max-w-sm w-full rounded-[20px] border p-6 text-center space-y-4 ${
             isLightLogin ? 'glass-login-card-light' : 'glass-login-card-dark'
           }`}
         >
@@ -2377,7 +2378,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </div>
 
           <div
-            className={`border rounded-2xl p-6 sm:p-8 space-y-6 ${
+            className={`border rounded-[20px] p-6 sm:p-8 space-y-6 ${
               isLight ? 'glass-login-card-light' : 'glass-login-card-dark'
             }`}
           >
@@ -2582,7 +2583,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           <div className="glass-orb glass-orb-2" />
         </div>
         <div
-          className={`relative z-10 w-full max-w-sm rounded-3xl border p-7 text-center space-y-5 ${
+          className={`relative z-10 w-full max-w-sm rounded-[20px] border p-7 text-center space-y-5 ${
             isLight ? 'glass-login-card-light' : 'glass-login-card-dark'
           }`}
         >
@@ -2884,13 +2885,13 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       <button
         type="button"
-        onClick={() => setIsQrScannerOpen(true)}
+        onClick={() => setIsKtaQrModalOpen(true)}
         className="mref-icon-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold cursor-pointer"
-        title="Pindai QR Kegiatan atau KTA"
-        aria-label="Pindai QR Kegiatan atau KTA"
+        title="Tampilkan Kode QR KTA"
+        aria-label="Tampilkan Kode QR KTA"
       >
         <QrCode className="w-4 h-4 mref-accent" />
-        <span className="hidden sm:inline mref-ink">Scan QR</span>
+        <span className="hidden sm:inline mref-ink">Kode QR</span>
       </button>
 
       <button
@@ -2988,7 +2989,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       {/* SUB-HALAMAN 1: DATA DIRI / DATA ANGGOTA */}
       {profileSubView === 'data-anggota' && (
-        <section className="mref-card rounded-3xl overflow-hidden">
+        <section className="mref-card rounded-[20px] overflow-hidden">
           <div className="px-5 sm:px-6 py-4 mref-divider flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base sm:text-lg font-extrabold mref-ink">Data Diri Anggota</h3>
@@ -3021,7 +3022,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       required
                       value={nama}
                       onChange={(e) => setNama(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                   <div>
@@ -3032,7 +3033,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       type="tel"
                       value={noTelepon}
                       onChange={(e) => setNoTelepon(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                   <div>
@@ -3042,7 +3043,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value as GenderCode)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     >
                       <option value="Pa">Putra (Pa)</option>
                       <option value="Pi">Putri (Pi)</option>
@@ -3059,7 +3060,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
                         )
                       }
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     >
                       <option value="Siaga">Siaga</option>
                       <option value="Penggalang">Penggalang</option>
@@ -3078,7 +3079,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           e.target.value as 'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
                         )
                       }
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     >
                       <option value="Calon">Calon</option>
                       <option value="Bantara">Bantara</option>
@@ -3094,7 +3095,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     <select
                       value={ambalan}
                       onChange={(e) => setAmbalan(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     >
                       {organisasiOptions.map((orgName) => (
                         <option key={orgName} value={orgName}>
@@ -3111,7 +3112,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       type="text"
                       value={pangkalan}
                       onChange={(e) => setPangkalan(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                   <div>
@@ -3122,7 +3123,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       type="text"
                       value={nta}
                       onChange={(e) => setNta(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                 </div>
@@ -3135,7 +3136,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     type="text"
                     value={alamatLengkap}
                     onChange={(e) => setAlamatLengkap(e.target.value)}
-                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                   />
                 </div>
 
@@ -3159,7 +3160,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             ) : (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[11px] mref-muted">No. NTA</div>
                       <div className="text-sm font-extrabold mref-ink mt-0.5 truncate tabular-nums">
@@ -3182,13 +3183,13 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       </button>
                     )}
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Golongan</div>
                     <div className="text-sm font-extrabold mref-ink mt-0.5">
                       {displayAnggota.golongan}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Tingkatan SKU</div>
                     <div className="text-sm font-extrabold mref-accent mt-0.5">
                       {displayAnggota.tingkatan}
@@ -3197,37 +3198,37 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Telepon</div>
                     <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
                       {displayAnggota.noTelepon || '-'}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Email</div>
                     <div className="text-sm font-bold mref-ink mt-0.5 truncate">
                       {displayAnggota.email || '-'}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Jenis Kelamin</div>
                     <div className="text-sm font-bold mref-ink mt-0.5">
                       {displayAnggota.gender === 'Pa' ? 'Putra (Laki-laki)' : 'Putri (Perempuan)'}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Tanggal Lahir</div>
                     <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
                       {formatIndonesianDateLong(displayAnggota.tanggalLahir)}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Ambalan / Satuan</div>
                     <div className="text-sm font-bold mref-ink mt-0.5 truncate">
                       {displayAnggota.ambalan || '-'}
                     </div>
                   </div>
-                  <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                     <div className="text-[11px] mref-muted">Pangkalan</div>
                     <div className="text-sm font-bold mref-ink mt-0.5 truncate">
                       {displayAnggota.pangkalan || '-'}
@@ -3235,14 +3236,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-2xl mref-surface-muted px-4 py-3">
+                <div className="rounded-[20px] mref-surface-muted px-4 py-3">
                   <div className="text-[11px] mref-muted">Alamat Lengkap</div>
                   <div className="text-sm font-bold mref-ink mt-0.5 leading-relaxed">
                     {fullAddressDisplay}
                   </div>
                 </div>
 
-                <div className="rounded-2xl mref-surface-muted px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="rounded-[20px] mref-surface-muted px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="font-extrabold mref-ink">
                       {matchedPengurus ? `Pengurus · ${matchedPengurus.jabatan}` : 'Anggota Aktif'}
@@ -3268,7 +3269,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       {/* SUB-HALAMAN 2: KTA DIGITAL */}
       {profileSubView === 'kta' && (
-        <section className="mref-card rounded-3xl overflow-hidden">
+        <section className="mref-card rounded-[20px] overflow-hidden">
           <div className="px-5 sm:px-6 py-4 mref-divider flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base sm:text-lg font-extrabold mref-ink">
@@ -3296,7 +3297,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
           <div className="p-5 sm:p-6">
             <div className="max-w-md mx-auto space-y-4">
-              <div className="rounded-2xl mref-surface-muted p-3">
+              <div className="rounded-[20px] mref-surface-muted p-3">
                 <Suspense
                   fallback={
                     <div className="h-44 rounded-xl flex items-center justify-center">
@@ -3372,7 +3373,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               )}
 
               {!isGuestPreview && (
-                <div className="rounded-2xl mref-surface-muted p-3.5 flex items-center justify-between gap-2 text-xs no-print">
+                <div className="rounded-[20px] mref-surface-muted p-3.5 flex items-center justify-between gap-2 text-xs no-print">
                   <div className="min-w-0">
                     <div className="font-bold mref-ink">Mode Offline Perkemahan</div>
                     <div className="text-[11px] mref-muted truncate">
@@ -3565,7 +3566,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       {profileSubView === 'pengaturan' && (
         <div className="space-y-4">
           {/* Tampilan & Tema (Mode Gelap / Terang) */}
-          <section className="mref-card rounded-3xl p-5 sm:p-6">
+          <section className="mref-card rounded-[20px] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
@@ -3609,7 +3610,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </section>
 
           {/* Akses Cepat & Biometrik (Sidik Jari / Face ID) */}
-          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
@@ -3647,7 +3648,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             </div>
 
             {biometricCap && biometricCap.unavailableReason && (
-              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5 text-xs">
+              <div className="rounded-[20px] border border-amber-500/25 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5 text-xs">
                 <Smartphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <p className={`${isLight ? 'text-amber-900' : 'text-amber-200'} leading-relaxed`}>
                   {biometricCap.unavailableReason}
@@ -3657,7 +3658,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
             {biometricPref?.enabled ? (
               <div className="space-y-3">
-                <div className="rounded-2xl mref-surface-muted border mref-hairline p-4 space-y-2 text-xs">
+                <div className="rounded-[20px] mref-surface-muted border mref-hairline p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="mref-muted">Perangkat Terdaftar</span>
                     <span className="font-bold mref-ink">{biometricPref.deviceLabel}</span>
@@ -3685,7 +3686,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
 
                 {/* Kunci Otomatis saat kembali ke aplikasi */}
-                <div className="rounded-2xl border mref-hairline p-4 space-y-3">
+                <div className="rounded-[20px] border mref-hairline p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-extrabold mref-ink">
@@ -3784,7 +3785,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </section>
 
           {/* Foto Profil */}
-          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
             <div>
               <h3 className="text-base font-extrabold mref-ink">Foto Profil</h3>
               <p className="text-xs mref-muted mt-0.5">
@@ -3916,7 +3917,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </section>
 
           {/* Kredensial Login */}
-          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
@@ -3937,7 +3938,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
             {isGuestPreview ? (
               authUser?.isEnvAdmin ? (
-                <div className="rounded-2xl mref-surface-muted p-4 text-xs mref-ink-secondary leading-relaxed">
+                <div className="rounded-[20px] mref-surface-muted p-4 text-xs mref-ink-secondary leading-relaxed">
                   Anda masuk menggunakan kredensial Environment Variables (
                   <code className="font-mono">ADMIN_USERNAME</code> /{' '}
                   <code className="font-mono">ADMIN_PASSCODE</code>). Gunakan akun database reguler
@@ -3997,7 +3998,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         value={settingsUsername}
                         disabled={authUser?.accountType !== 'admin_utama'}
                         onChange={(e) => setSettingsUsername(e.target.value)}
-                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm disabled:opacity-60"
+                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm disabled:opacity-60"
                       />
                     </div>
                     <div>
@@ -4011,7 +4012,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           value={settingsCurrentPassword}
                           onChange={(e) => setSettingsCurrentPassword(e.target.value)}
                           placeholder="Kata sandi saat ini"
-                          className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
+                          className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-[20px] text-sm"
                         />
                         <button
                           type="button"
@@ -4035,7 +4036,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         value={settingsNewPassword}
                         onChange={(e) => setSettingsNewPassword(e.target.value)}
                         placeholder="Minimal 6 karakter"
-                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                       />
                     </div>
                     <div>
@@ -4047,7 +4048,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         value={settingsConfirmPassword}
                         onChange={(e) => setSettingsConfirmPassword(e.target.value)}
                         placeholder="Ulangi kata sandi baru"
-                        className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                       />
                     </div>
                   </div>
@@ -4124,7 +4125,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       value={settingsUsername}
                       onChange={(e) => setSettingsUsername(e.target.value)}
                       placeholder={memberProfile?.username || 'username.anggota'}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                   <div>
@@ -4138,7 +4139,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         value={settingsCurrentPassword}
                         onChange={(e) => setSettingsCurrentPassword(e.target.value)}
                         placeholder="Kata sandi saat ini"
-                        className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-2xl text-sm"
+                        className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-[20px] text-sm"
                       />
                       <button
                         type="button"
@@ -4162,7 +4163,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       value={settingsNewPassword}
                       onChange={(e) => setSettingsNewPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                   <div>
@@ -4174,7 +4175,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       value={settingsConfirmPassword}
                       onChange={(e) => setSettingsConfirmPassword(e.target.value)}
                       placeholder="Ulangi kata sandi baru"
-                      className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                     />
                   </div>
                 </div>
@@ -4228,10 +4229,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     required
                     value={settingsMemberName}
                     onChange={(e) => setSettingsMemberName(e.target.value)}
-                    className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
                   />
                 </div>
-                <div className="rounded-2xl mref-surface-muted p-3.5 text-xs mref-muted leading-relaxed">
+                <div className="rounded-[20px] mref-surface-muted p-3.5 text-xs mref-muted leading-relaxed">
                   Akun masuk menggunakan Google (
                   <strong className="mref-ink">
                     {firebaseUser?.email || memberProfile?.email}
@@ -4260,7 +4261,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       ? 'max-w-[390px] mx-auto rounded-[36px] shadow-2xl ring-[6px] ring-slate-900/15 dark:ring-white/10'
       : previewViewport === 'tablet'
         ? 'max-w-[768px] mx-auto rounded-[28px] shadow-xl ring-1 ring-black/10 dark:ring-white/10'
-        : 'w-full rounded-[26px] shadow-sm';
+        : 'w-full rounded-[20px] shadow-sm';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -4317,7 +4318,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         >
           {/* Preview Maintenance Notice */}
           {isPreviewMode && !memberAppAktif && (
-            <div className="mref-card rounded-2xl p-4 flex items-start gap-3 border-rose-500/40">
+            <div className="mref-card rounded-[20px] p-4 flex items-start gap-3 border-rose-500/40">
               <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-xs font-extrabold text-rose-500">
@@ -4521,7 +4522,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               )}
 
               {filteredAgendas.length === 0 ? (
-                <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+                <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
                   <CalendarDays className="w-8 h-8 mx-auto mref-muted opacity-70" />
                   <div className="text-sm font-extrabold mref-ink">Tidak ada agenda ditemukan</div>
                   <p className="text-xs mref-muted max-w-sm mx-auto">
@@ -4550,7 +4551,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         ref={(el) => {
                           agendaCardRefs.current[ev.id] = el;
                         }}
-                        className={`mref-card-interactive rounded-3xl p-5 flex flex-col justify-between gap-4 scroll-mt-24 ${
+                        className={`mref-card-interactive rounded-[20px] p-5 flex flex-col justify-between gap-4 scroll-mt-24 ${
                           isHighlighted ? 'ring-2 ring-[#940822]' : ''
                         }`}
                       >
@@ -4671,13 +4672,13 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           </div>
 
                           {ev.catatan && (
-                            <p className="text-xs mref-ink-secondary leading-relaxed rounded-2xl mref-surface-muted p-3">
+                            <p className="text-xs mref-ink-secondary leading-relaxed rounded-[20px] mref-surface-muted p-3">
                               {ev.catatan}
                             </p>
                           )}
 
                           {ev.status === 'Selesai' && ev.notulensiSingkat && (
-                            <div className="text-xs leading-relaxed rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                            <div className="text-xs leading-relaxed rounded-[20px] border border-emerald-500/20 bg-emerald-500/10 p-3">
                               <div className="text-[10.5px] font-extrabold text-emerald-600 mb-0.5">
                                 Notulensi Kegiatan
                               </div>
@@ -4891,10 +4892,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
               </div>
 
-              <section className="mref-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <section className="mref-card rounded-[20px] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-2xl mref-crimson-icon flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-[20px] mref-crimson-icon flex items-center justify-center shrink-0">
                       {notifPrefs.pushEnabled && browserNotifPerm === 'granted' ? (
                         <BellRing className="w-5 h-5" />
                       ) : (
@@ -4974,7 +4975,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           setNotifPrefs(next);
                           saveNotificationPrefs(next);
                         }}
-                        className={`rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors ${
+                        className={`rounded-[20px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors ${
                           active ? 'mref-surface-muted mref-ink' : 'mref-surface-muted mref-muted opacity-70'
                         }`}
                       >
@@ -5015,7 +5016,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             key={`h1-${ev.id}`}
                             type="button"
                             onClick={() => handleFocusAgenda(ev.id)}
-                            className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer border border-amber-500/30"
+                            className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer border border-amber-500/30"
                           >
                             <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
                               <BellRing className="w-5 h-5" />
@@ -5050,7 +5051,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             setActiveTab('profil');
                             setProfileSubView('aspirasi');
                           }}
-                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                          className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                         >
                           <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                             <ClipboardCheck className="w-5 h-5" />
@@ -5092,7 +5093,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             setActiveTab('profil');
                             setProfileSubView('inventaris');
                           }}
-                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                          className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                         >
                           <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
                             <AlertCircle className="w-5 h-5" />
@@ -5121,7 +5122,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         setActiveTab('profil');
                         setProfileSubView('iuran');
                       }}
-                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                      className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                     >
                       <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                         <Wallet className="w-5 h-5" />
@@ -5150,7 +5151,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         setSeenAnnouncement(memberAppPengumuman);
                         saveSeenAnnouncement(memberAppPengumuman);
                       }}
-                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                      className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                     >
                       <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                         <Megaphone className="w-5 h-5" />
@@ -5170,7 +5171,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       </div>
                     </button>
                   ) : (
-                    <div className="mref-card rounded-2xl p-4 flex items-center gap-3.5">
+                    <div className="mref-card rounded-[20px] p-4 flex items-center gap-3.5">
                       <div className="w-11 h-11 rounded-xl mref-surface-muted flex items-center justify-center mref-muted shrink-0">
                         <Bell className="w-5 h-5" />
                       </div>
@@ -5188,7 +5189,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => handleOpenArticle(item)}
-                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                      className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                     >
                       <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                         <Bell className="w-5 h-5" />
@@ -5223,7 +5224,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   </div>
 
                   {openAgendaItems.length === 0 ? (
-                    <div className="mref-card rounded-2xl p-4 flex items-center gap-3.5">
+                    <div className="mref-card rounded-[20px] p-4 flex items-center gap-3.5">
                       <div className="w-11 h-11 rounded-xl mref-surface-muted flex items-center justify-center mref-muted shrink-0">
                         <CalendarDays className="w-5 h-5" />
                       </div>
@@ -5240,7 +5241,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           key={ev.id}
                           type="button"
                           onClick={() => handleFocusAgenda(ev.id)}
-                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                          className="w-full text-left mref-card-interactive rounded-[20px] p-4 flex items-start gap-3.5 cursor-pointer"
                         >
                           <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                             <CalendarDays className="w-5 h-5" />
@@ -5402,7 +5403,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           setCopiedNta(false);
                         }}
                         aria-label="Pilih profil anggota yang ditampilkan"
-                        className="mref-input w-full px-3.5 py-2 rounded-2xl text-xs font-bold"
+                        className="mref-input w-full px-3.5 py-2 rounded-[20px] text-xs font-bold"
                       >
                         {(filteredProfilePickerOptions.length > 0
                           ? filteredProfilePickerOptions
@@ -5470,7 +5471,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-white border border-slate-200/80 shadow-md flex items-center justify-center p-2 overflow-hidden">
+          <div className="w-16 h-16 mx-auto rounded-[20px] bg-white border border-slate-200/80 shadow-md flex items-center justify-center p-2 overflow-hidden">
             {memberAppLogoUrl ? (
               <img
                 src={memberAppLogoUrl}
@@ -5540,7 +5541,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       >
         {selectedTicketModal && (
           <div className="space-y-4 text-center">
-            <div className="bg-white rounded-2xl p-5 inline-flex flex-col items-center space-y-2 border border-slate-200">
+            <div className="bg-white rounded-[20px] p-5 inline-flex flex-col items-center space-y-2 border border-slate-200">
               <QRCodeSVG
                 value={selectedTicketModal.peserta.kodeTiket}
                 size={196}
@@ -5652,7 +5653,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       >
         {izinModalAgenda && (
           <div className="space-y-3.5">
-            <div className="ios-inset-card rounded-2xl p-3.5 space-y-1 text-xs">
+            <div className="ios-inset-card rounded-[20px] p-3.5 space-y-1 text-xs">
               <div className="font-extrabold mref-ink">{izinModalAgenda.nama}</div>
               <div className="mref-muted">
                 {formatIndonesianDateLong(izinModalAgenda.tanggal)} · {izinModalAgenda.lokasi}
@@ -5665,7 +5666,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               <select
                 value={izinKategori}
                 onChange={(e) => setIzinKategori(e.target.value)}
-                className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+                className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
               >
                 <option value="Sakit">Sakit</option>
                 <option value="Keperluan Keluarga">Keperluan Keluarga</option>
@@ -5683,7 +5684,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 value={izinAlasan}
                 onChange={(e) => setIzinAlasan(e.target.value)}
                 placeholder="Tuliskan alasan izin tidak dapat menghadiri kegiatan ini..."
-                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
               />
             </div>
           </div>
@@ -5700,6 +5701,69 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           />
         </Suspense>
       )}
+
+      {/* Modal Kode QR KTA (exact same QR code as inside KTA Digital) */}
+      <MemberIosModal
+        isOpen={isKtaQrModalOpen}
+        onClose={() => setIsKtaQrModalOpen(false)}
+        eyebrow="KTA Digital"
+        title="Kode QR Anggota"
+        icon={<QrCode className="w-5 h-5" />}
+        maxWidthClass="sm:max-w-sm"
+        footer={
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setIsKtaQrModalOpen(false);
+                setIsEditingProfile(false);
+                setProfileSubView('kta');
+                setActiveTab('profil');
+              }}
+              className="w-full py-2.5 px-3 rounded-full bg-[#9b0923] hover:bg-[#800020] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Buka KTA Lengkap
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsKtaQrModalOpen(false)}
+              className="w-full py-2.5 px-3 rounded-full mref-pill text-xs font-semibold cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        }
+      >
+        <div className="px-5 py-4 space-y-4 text-center">
+          <div className="inline-flex flex-col items-center gap-2.5 p-5 rounded-[20px] bg-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.20)]">
+            <QRCodeSVG
+              value={ktaQrValue}
+              size={200}
+              level="M"
+              bgColor="#ffffff"
+              fgColor="#111827"
+              includeMargin={false}
+            />
+            {displayNta && displayNta !== '-' && (
+              <div className="text-[12px] font-mono font-bold text-slate-900 tabular-nums tracking-wide">
+                {displayNta}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <div className="text-[15px] font-bold mref-ink leading-snug">
+              {displayAnggota.nama}
+            </div>
+            <p className="text-[12px] mref-muted leading-snug">
+              {ktaOrganisasi} · {data.pengaturanAgenda.namaGugusDepan}
+            </p>
+            <p className="text-[11px] mref-muted pt-1 leading-relaxed">
+              Tunjukkan kode QR ini untuk verifikasi keanggotaan atau presensi kegiatan. Sama persis dengan kode QR pada KTA Digital Anda.
+            </p>
+          </div>
+        </div>
+      </MemberIosModal>
 
       {selectedPublicMember && (
         <Suspense fallback={null}>

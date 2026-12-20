@@ -130,7 +130,7 @@ export const KartuAnggotaVirtual: React.FC<KartuAnggotaVirtualProps> = ({
   return (
     <div
       ref={cardRef}
-      className="kta-virtual-card relative w-full max-w-[330px] aspect-[5/8] mx-auto rounded-2xl overflow-hidden bg-white shadow-2xl border border-rose-950/15 flex flex-col justify-between select-none"
+      className="kta-virtual-card relative w-full max-w-[330px] aspect-[5/8] mx-auto rounded-[20px] overflow-hidden bg-white shadow-2xl border border-rose-950/15 flex flex-col justify-between select-none"
     >
       {/* Layer 1: Header Atas Putih — Logo Kiri Geser ke Bawah & Kanan */}
       <div className="relative z-25 px-4 pt-4 sm:pt-4.5 flex items-start justify-between gap-2 pointer-events-none">
@@ -204,7 +204,7 @@ export const KartuAnggotaVirtual: React.FC<KartuAnggotaVirtualProps> = ({
 
       {/* Indikator mode geser foto (tidak tercetak) */}
       {canDragPhoto && (
-        <div className="pointer-events-none no-print absolute inset-0 z-30 border-2 border-dashed border-[#C81E4B]/70 rounded-2xl">
+        <div className="pointer-events-none no-print absolute inset-0 z-30 border-2 border-dashed border-[#C81E4B]/70 rounded-[20px]">
           <div className="absolute top-[64px] left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#4C0519]/85 text-white text-[10px] font-semibold shadow-md whitespace-nowrap">
             <Move className="w-3 h-3" />
             <span>Seret foto untuk menggeser</span>

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  ArrowLeftRight,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Copy,
@@ -12,12 +12,14 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  HardDrive,
+  Info,
   KeyRound,
   Link2,
   Lock,
   Mail,
   MessageCircle,
-  Moon,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
@@ -28,11 +30,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sun,
+  Smartphone,
   Trash2,
   Upload,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { PWAInstallState } from '../../hooks/usePWAInstall';
@@ -64,7 +67,8 @@ import {
   VERCEL_PRODUCTION_URL,
 } from '../../utils/publicRouteUtils';
 import { Modal } from '../Modal';
-import { SipramyaDownloadCard } from '../SipramyaAppDownloadModal';
+import { RamyaLogo } from '../RamyaLogo';
+import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
 import { CheckInQrPanel } from './CheckInQrPanel';
 
 export interface AuthAccountSummary {
@@ -521,8 +525,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [isEditingPublicFormDomain, setIsEditingPublicFormDomain] = useState(false);
   const [publicFormDomainDraft, setPublicFormDomainDraft] = useState('');
   const [settingsTab, setSettingsTab] = useState<
-    'profil' | 'akses' | 'ekspor-impor' | 'reset-backup'
-  >('profil');
+    'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+  >('umum');
+  const [settingsSearch, setSettingsSearch] = useState('');
+  const [mobileSettingsDetailOpen, setMobileSettingsDetailOpen] = useState(false);
+  const [managedUserSearch, setManagedUserSearch] = useState('');
+  const [isAppDownloadModalOpen, setIsAppDownloadModalOpen] = useState(false);
 
   // Account credentials form state
   const [accountUsername, setAccountUsername] = useState(authUser?.username ?? '');
@@ -853,7 +861,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   if (activeSubmenu === 'peserta-kegiatan') {
     return (
       <div className="space-y-5">
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -893,7 +901,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           )}
         </div>
 
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
           {filteredPeserta.length === 0 ? (
             <div className="p-10 text-center space-y-3">
               <p className="text-sm text-[#B894A1]">
@@ -1085,9 +1093,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   if (activeSubmenu === 'pengaturan') {
     if (!isAdminUtama) {
       return (
-        <div className="max-w-xl bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-2">
-          <h2 className="text-base font-semibold text-white">Akses Dibatasi</h2>
-          <p className="text-xs text-[#B894A1]">
+        <div className="max-w-xl rounded-[20px] bg-white/[0.06] backdrop-blur-xl shadow-[0_6px_24px_-10px_rgba(0,0,0,0.45)] p-6 space-y-2">
+          <h2 className="text-base font-semibold news-ink">Akses Dibatasi</h2>
+          <p className="text-xs news-muted">
             Halaman Pengaturan Sistem hanya dapat diakses oleh Admin Utama.
           </p>
         </div>
@@ -1293,1423 +1301,1865 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       }
     };
 
-    const settingsTabs = [
-      { id: 'profil' as const, label: 'Profil', icon: SlidersHorizontal },
-      { id: 'akses' as const, label: 'Akses', icon: ShieldCheck },
-      { id: 'ekspor-impor' as const, label: 'Ekspor/Impor', icon: ArrowLeftRight },
-      { id: 'reset-backup' as const, label: 'Reset/Backup', icon: RotateCcw },
+    const groupSurface = isLightMode
+      ? 'bg-white/75 backdrop-blur-xl shadow-[0_1px_2px_rgba(15,23,42,0.03),0_10px_28px_-16px_rgba(128,0,32,0.12)]'
+      : 'bg-white/[0.06] backdrop-blur-xl shadow-[0_6px_24px_-10px_rgba(0,0,0,0.45)]';
+    const dividerCls = isLightMode ? 'divide-black/[0.06]' : 'divide-white/[0.07]';
+    const rowHoverCls = isLightMode ? 'hover:bg-[#800020]/[0.05]' : 'hover:bg-white/[0.06]';
+    const activeNavCls =
+      'bg-[#9b0923] text-white shadow-[0_4px_14px_-4px_rgba(155,9,35,0.45)]';
+    const searchInputCls = isLightMode
+      ? 'bg-black/[0.045] text-slate-900 placeholder:text-slate-500 focus:bg-white/85 focus:shadow-[0_1px_4px_rgba(128,0,32,0.08)]'
+      : 'bg-white/[0.07] text-white placeholder:text-white/40 focus:bg-white/[0.11]';
+    const inlineInputCls = isLightMode
+      ? 'bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none text-[13px]'
+      : 'bg-transparent text-white placeholder:text-white/35 focus:outline-none text-[13px]';
+    const filledInputCls = isLightMode
+      ? 'w-full px-3.5 py-2 rounded-[12px] bg-black/[0.04] text-slate-900 placeholder:text-slate-400 text-[13px] focus:outline-none focus:bg-white/85 transition-colors'
+      : 'w-full px-3.5 py-2 rounded-[12px] bg-black/25 text-white placeholder:text-white/35 text-[13px] focus:outline-none focus:bg-black/35 transition-colors';
+    const secondaryBtnCls = isLightMode
+      ? 'bg-black/[0.05] hover:bg-[#800020]/[0.09] text-slate-800'
+      : 'bg-white/[0.08] hover:bg-[#9b0923]/25 text-white/90';
+    const crimsonIconCls =
+      'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)] text-white';
+
+    const renderSwitch = (
+      checked: boolean,
+      label: string,
+      onToggle: (next: boolean) => void
+    ) => (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onToggle(!checked)}
+        className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b0923]/50 cursor-pointer ${
+          checked
+            ? 'bg-gradient-to-r from-[#9b0923] to-[#630922]'
+            : isLightMode
+              ? 'bg-slate-300/85'
+              : 'bg-[#4E2231]/80'
+        }`}
+      >
+        <span
+          className={`inline-block h-[22px] w-[22px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.22)] transition-transform duration-200 ${
+            checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
+          }`}
+        />
+      </button>
+    );
+
+    const settingsCategories = [
+      {
+        id: 'umum' as const,
+        group: 'Umum' as const,
+        label: 'Umum',
+        subtitle: 'Identitas gugus depan, admin pengirim, dan pengaturan agenda.',
+        icon: SlidersHorizontal,
+        trailing: null,
+        keywords: [
+          'umum',
+          'identitas',
+          'gugus depan',
+          'admin',
+          'pembina',
+          'email',
+          'kartu',
+          'template',
+          'qr',
+          'nta',
+          'agenda',
+        ],
+      },
+      {
+        id: 'tampilan' as const,
+        group: 'Umum' as const,
+        label: 'Tampilan',
+        subtitle: 'Pilih mode warna aplikasi gelap atau terang.',
+        icon: Palette,
+        trailing: isLightMode ? 'Terang' : 'Gelap',
+        keywords: ['tampilan', 'tema', 'warna', 'gelap', 'terang', 'dark', 'light'],
+      },
+      {
+        id: 'formulir' as const,
+        group: 'Umum' as const,
+        label: 'Formulir Publik',
+        subtitle: 'Status pendaftaran anggota terbuka, domain publik, dan QR Code.',
+        icon: Link2,
+        trailing: settings.formulirAnggotaAktif !== false ? 'Aktif' : 'Ditutup',
+        keywords: ['formulir', 'publik', 'link', 'tautan', 'domain', 'qr', 'pendaftaran', 'anggota'],
+      },
+      {
+        id: 'akses' as const,
+        group: 'Keamanan & Akses' as const,
+        label: 'Pengguna & Akses',
+        subtitle: 'Kelola akun pengelola, izin menu, dan kata sandi akun Anda.',
+        icon: ShieldCheck,
+        trailing: managedUsers.length > 0 ? `${managedUsers.length}` : null,
+        keywords: [
+          'akses',
+          'pengguna',
+          'user',
+          'role',
+          'izin',
+          'keamanan',
+          'password',
+          'sandi',
+          'akun',
+        ],
+      },
+      {
+        id: 'data' as const,
+        group: 'Data & Info' as const,
+        label: 'Penyimpanan & Data',
+        subtitle: 'Sinkronisasi Cloud Firestore, backup, impor JSON, dan reset.',
+        icon: HardDrive,
+        trailing: null,
+        keywords: [
+          'penyimpanan',
+          'data',
+          'ekspor',
+          'impor',
+          'export',
+          'import',
+          'json',
+          'sinkronisasi',
+          'firestore',
+          'cloud',
+          'reset',
+          'backup',
+          'cadangan',
+          'template',
+        ],
+      },
+      {
+        id: 'tentang' as const,
+        group: 'Data & Info' as const,
+        label: 'Tentang',
+        subtitle: 'Informasi aplikasi, kontak pengelola, dan pemasangan perangkat.',
+        icon: Info,
+        trailing: null,
+        keywords: ['tentang', 'about', 'info', 'unduh', 'download', 'install', 'pwa', 'perangkat'],
+      },
     ];
 
+    const searchQuery = settingsSearch.trim().toLowerCase();
+    const filteredCategories = searchQuery
+      ? settingsCategories.filter(
+          (cat) =>
+            cat.label.toLowerCase().includes(searchQuery) ||
+            cat.subtitle.toLowerCase().includes(searchQuery) ||
+            cat.group.toLowerCase().includes(searchQuery) ||
+            cat.keywords.some((kw) => kw.includes(searchQuery))
+        )
+      : settingsCategories;
+
+    const categoryGroups = (['Umum', 'Keamanan & Akses', 'Data & Info'] as const)
+      .map((group) => ({
+        group,
+        items: filteredCategories.filter((c) => c.group === group),
+      }))
+      .filter((g) => g.items.length > 0);
+
+    const activeCategory =
+      settingsCategories.find((c) => c.id === settingsTab) || settingsCategories[0];
+    const ActiveCategoryIcon = activeCategory.icon;
+
+    const selectSettingsCategory = (
+      id: 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+    ) => {
+      setSettingsTab(id);
+      setMobileSettingsDetailOpen(true);
+    };
+
+    const sectionTitleCls =
+      'px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider news-muted';
+
+    const cardTemplateOptions: Array<{
+      id: PengaturanAgenda['templateKartu'];
+      label: string;
+      desc: string;
+      bg: string;
+      accent: string;
+      text: string;
+    }> = [
+      {
+        id: 'Cokelat Klasik Pramuka',
+        label: 'Cokelat Klasik',
+        desc: 'Pramuka tradisional',
+        bg: 'bg-gradient-to-br from-[#4e2a18] to-[#2c150a]',
+        accent: 'bg-amber-300',
+        text: 'text-amber-50',
+      },
+      {
+        id: 'Krem Eksekutif',
+        label: 'Krem Eksekutif',
+        desc: 'Formal & hangat',
+        bg: 'bg-gradient-to-br from-[#f6efe2] to-[#e6d5b8]',
+        accent: 'bg-[#7c2d12]',
+        text: 'text-[#3c2415]',
+      },
+      {
+        id: 'Putih Minimalis',
+        label: 'Putih Minimalis',
+        desc: 'Bersih & modern',
+        bg: 'bg-gradient-to-br from-white to-slate-100',
+        accent: 'bg-[#9b0923]',
+        text: 'text-slate-900',
+      },
+    ];
+
+    const filteredManagedUsers = managedUserSearch.trim()
+      ? managedUsers.filter((u) => {
+          const q = managedUserSearch.trim().toLowerCase();
+          return (
+            u.username.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            (u.role || '').toLowerCase().includes(q)
+          );
+        })
+      : managedUsers;
+
+    const appMemberUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/?app=anggota`
+        : '/?app=anggota';
+
+    const storageStats =
+      settingsTab === 'data'
+        ? (() => {
+            const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
+            const sizeLabel =
+              bytes >= 1024 * 1024
+                ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+                : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            const totalItems =
+              data.pengurus.length +
+              data.pembina.length +
+              data.anggota.length +
+              data.organisasi.length +
+              data.inventaris.length +
+              data.agenda.length +
+              data.pesertaAgenda.length;
+            return { sizeLabel, totalItems };
+          })()
+        : null;
+
     return (
-      <div className="flex flex-col gap-5 pb-24 lg:pb-0">
-        {/* Desktop: Submenu Horizontal di Atas Tampilan Pengaturan (Ikon + Nama) */}
-        <div className="hidden lg:block no-print">
-          <nav
-            role="tablist"
-            aria-orientation="horizontal"
-            aria-label="Submenu Pengaturan"
-            className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
+      <div className="bg-transparent pb-8">
+        <div className="flex flex-col lg:flex-row lg:gap-7 min-h-[600px]">
+          {/* LEFT PANE: AppleOS Settings Category Sidebar */}
+          <aside
+            className={`lg:w-[272px] xl:w-[288px] shrink-0 space-y-4 ${
+              mobileSettingsDetailOpen ? 'hidden lg:block' : 'block'
+            }`}
           >
-            {settingsTabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = settingsTab === tab.id;
-              return (
-                <motion.button
-                  key={tab.id}
+            <div className="px-1 pt-0.5 flex items-center justify-between">
+              <h2 className="text-[20px] font-bold tracking-tight news-ink">Pengaturan</h2>
+            </div>
+
+            {/* Borderless AppleOS Search Bar */}
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 news-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={settingsSearch}
+                onChange={(e) => setSettingsSearch(e.target.value)}
+                placeholder="Cari pengaturan..."
+                className={`w-full pl-8 pr-8 py-2 rounded-xl text-[13px] focus:outline-none transition-all ${searchInputCls}`}
+              />
+              {settingsSearch && (
+                <button
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-current={active ? 'page' : undefined}
-                  whileTap={{ scale: 0.96 }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                  onClick={() => setSettingsTab(tab.id)}
-                  className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? 'news-nav-btn-active text-white'
-                      : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
-                  }`}
+                  onClick={() => setSettingsSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 news-muted hover:news-ink cursor-pointer"
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="pengaturan-top-pill"
-                      transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                      className="pointer-events-none absolute inset-0 rounded-lg news-nav-active"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <motion.span
-                    animate={{ scale: active ? 1.08 : 1 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                    className="relative z-10 flex items-center shrink-0"
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
-                  </motion.span>
-                  <span className="relative z-10">{tab.label}</span>
-                </motion.button>
-              );
-            })}
-          </nav>
-        </div>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-        {/* Mobile & Tablet Floating Liquid Glass Dock (Ikon Saja + Animasi iOS 27) */}
-        <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-center pointer-events-none no-print">
-          <nav
-            role="tablist"
-            aria-label="Submenu Pengaturan"
-            className="kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid grid-cols-4 items-center flex-1 max-w-[440px]"
-          >
-            {settingsTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = settingsTab === tab.id;
-              return (
-                <motion.button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={tab.label}
-                  title={tab.label}
-                  aria-current={isActive ? 'page' : undefined}
-                  whileTap={{ scale: 0.86 }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                  onClick={() => setSettingsTab(tab.id)}
-                  className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                    isActive
-                      ? 'news-nav-btn-active text-white'
-                      : 'news-ink-secondary hover:news-ink'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="pengaturan-dock-pill"
-                      transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                      className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <motion.span
-                    animate={{
-                      scale: isActive ? 1.15 : 1,
-                      y: isActive ? -0.5 : 0,
-                    }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
-                    className="relative z-10 flex items-center justify-center"
-                  >
-                    <Icon className="w-[18px] h-[18px]" />
-                  </motion.span>
-                </motion.button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="flex-1 min-w-0 max-w-4xl space-y-6">
-
-        {/* TAB 2: AKSES — Ringkasan Peran & Hak Akses Akun Aktif */}
-        {settingsTab === 'akses' && authUser && (
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
+            {/* Account Identity Card (Apple Account Style) */}
+            <button
+              type="button"
+              onClick={() => selectSettingsCategory('akses')}
+              className={`w-full rounded-[20px] p-3 flex items-center gap-3 text-left transition-colors cursor-pointer ${groupSurface} ${rowHoverCls}`}
+            >
               <div
-                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                  isAdminUtama
-                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                    : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                className={`w-11 h-11 rounded-[14px] flex items-center justify-center p-1.5 shrink-0 overflow-hidden ${
+                  isLightMode ? 'bg-[#9b0923]/[0.08]' : 'bg-[#9b0923]/25'
                 }`}
               >
-                {isAdminUtama ? (
-                  <ShieldCheck className="w-5 h-5" />
-                ) : (
-                  <ShieldAlert className="w-5 h-5" />
-                )}
+                <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-white">{authUser.username}</span>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                      isAdminUtama
-                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                        : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                    }`}
-                  >
-                    {isAdminUtama
-                      ? 'Admin Utama · Akses Penuh'
-                      : `${ACCOUNT_TYPE_LABELS[authUser.accountType]} · Akses Menu Terpilih`}
-                  </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-bold news-ink truncate">
+                  {authUser?.username || settings.namaAdmin || 'Admin Utama'}
                 </div>
-                <p className="text-xs text-[#B894A1] mt-1">
-                  {isAdminUtama
-                    ? 'Anda memegang kendali penuh atas seluruh data, pengaturan sistem, serta pengelolaan akun dan hak akses menu.'
-                    : 'Menu dan fitur pada akun Anda disesuaikan dengan hak akses yang ditetapkan oleh Admin Utama.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-[11px] font-semibold">
-              <span
-                className={`px-2 py-1 rounded-md border ${
-                  canCreate
-                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                    : 'bg-[#16070C] border-[#3D1A26] text-[#9C7683]'
-                }`}
-              >
-                Tambah: {canCreate ? 'Aktif' : 'Dibatasi'}
-              </span>
-              <span
-                className={`px-2 py-1 rounded-md border ${
-                  canEdit
-                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                    : 'bg-rose-950/60 border-rose-800/60 text-rose-300'
-                }`}
-              >
-                Edit: {canEdit ? 'Aktif' : 'Dibatasi'}
-              </span>
-              <span
-                className={`px-2 py-1 rounded-md border ${
-                  canDelete
-                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                    : 'bg-rose-950/60 border-rose-800/60 text-rose-300'
-                }`}
-              >
-                Hapus: {canDelete ? 'Aktif' : 'Dibatasi'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 1: PROFIL — Pilihan Geser Mode Tampilan Gelap / Terang */}
-        {settingsTab === 'profil' && (
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="font-semibold text-white">Mode Tampilan Aplikasi</h2>
-              <p className="text-xs text-[#B894A1]">
-                Geser tombol untuk beralih antara tampilan Mode Gelap dan Mode Terang.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
-              <button
-                type="button"
-                onClick={() => onUpdatePengaturan({ themeMode: 'dark' })}
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
-                  !isLightMode ? 'text-white' : 'text-[#9C7683] hover:text-white'
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" />
-                <span>Gelap</span>
-              </button>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isLightMode}
-                aria-label="Geser untuk memilih mode tampilan gelap atau terang"
-                onClick={() =>
-                  onUpdatePengaturan({ themeMode: isLightMode ? 'dark' : 'light' })
-                }
-                className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border p-1 transition-colors duration-200 focus:outline-none ${
-                  isLightMode
-                    ? 'bg-gradient-to-r from-[#800020] to-[#4C0519] border-[#9B1234]'
-                    : 'bg-[#14050A] border-[#4E2231]'
-                }`}
-              >
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#800020] shadow-md transition-transform duration-200 ${
-                    isLightMode ? 'translate-x-8' : 'translate-x-0'
-                  }`}
-                >
-                  {isLightMode ? (
-                    <Sun className="w-3.5 h-3.5" />
-                  ) : (
-                    <Moon className="w-3.5 h-3.5" />
-                  )}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onUpdatePengaturan({ themeMode: 'light' })}
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
-                  isLightMode ? 'text-white' : 'text-[#9C7683] hover:text-white'
-                }`}
-              >
-                <Sun className="w-3.5 h-3.5" />
-                <span>Terang</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* TAB 2: AKSES — MANAJEMEN AKSES PENGGUNA & AKUN PENGELOLA DATA */}
-        {settingsTab === 'akses' && isAdminUtama && (
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <div className="flex items-center justify-center text-rose-300 shrink-0">
-                  <Users className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="font-semibold text-white">
-                    Manajemen Akses &amp; Akun Pengguna
-                  </h2>
-                  <p className="text-xs text-[#B894A1] mt-0.5">
-                    Atur akun Admin Utama, Pengelola Data Administrasi, dan Pengelola Data Keuangan
-                    beserta pilihan menu yang ditampilkan dan izin operasi data.
-                  </p>
+                <div className="text-[11.5px] news-muted truncate">
+                  {settings.namaGugusDepan || 'SIPRAM'} ·{' '}
+                  {isAdminUtama ? 'Admin Utama' : 'Pengelola'}
                 </div>
               </div>
+              <ChevronRight className="w-4 h-4 news-muted shrink-0 opacity-60" />
+            </button>
 
-              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                <button
-                  type="button"
-                  onClick={() => void fetchManagedUsers()}
-                  disabled={loadingUsers}
-                  title="Muat ulang daftar akun"
-                  className="p-2 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-[#DFC7CF] hover:text-white disabled:opacity-60 transition-colors"
-                >
-                  <RefreshCw className={`w-4 h-4 ${loadingUsers ? 'animate-spin' : ''}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetCreateUserForm();
-                    setCreateUserModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-semibold whitespace-nowrap"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Buat Akun Pengguna</span>
-                </button>
-              </div>
-            </div>
-
-            {usersError && (
-              <div className="rounded-lg border border-rose-700/50 bg-[#2E0A12] px-3.5 py-2.5 text-xs text-rose-200">
-                {usersError}
-              </div>
-            )}
-
-            {loadingUsers && managedUsers.length === 0 ? (
-              <div className="space-y-2.5">
-                <div className="h-14 rounded-xl bg-[#16070C] animate-pulse" />
-                <div className="h-14 rounded-xl bg-[#16070C] animate-pulse" />
-              </div>
-            ) : managedUsers.length === 0 ? (
-              <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] p-6 text-center space-y-2">
-                <p className="text-xs text-[#B894A1]">
-                  Belum ada akun pengguna terdaftar di database.
-                </p>
+            {/* Grouped Navigation List */}
+            {categoryGroups.length === 0 ? (
+              <div className="py-6 text-center text-xs news-muted">
+                Pengaturan &ldquo;{settingsSearch}&rdquo; tidak ditemukan.
               </div>
             ) : (
-              <div className="divide-y divide-[#331520] rounded-xl border border-[#3D1A26] bg-[#16070C] overflow-hidden">
-                {managedUsers.map((u) => {
-                  const isSelf =
-                    (authUser?.id && u.id === authUser.id) ||
-                    u.username.toLowerCase() === authUser?.username.toLowerCase();
-                  const isTargetAdmin = u.accountType === 'admin_utama';
-                  const isConfirmingDelete = confirmDeleteUserId === u.id;
-                  const userMenus = resolveAllowedMenus(u.accountType, u.allowedMenus);
-
-                  return (
+              <div className="space-y-4">
+                {categoryGroups.map(({ group, items }) => (
+                  <div key={group}>
+                    <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider news-muted">
+                      {group}
+                    </div>
                     <div
-                      key={u.id}
-                      className="p-4 flex flex-col gap-3 hover:bg-[#1E0910] transition-colors"
+                      className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-sm text-white truncate">
-                              {u.username}
+                      {items.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = item.id === settingsTab;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => selectSettingsCategory(item.id)}
+                            className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                              isActive ? activeNavCls : rowHoverCls
+                            }`}
+                          >
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                isActive ? 'bg-white/20 text-white' : crimsonIconCls
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                                isTargetAdmin
-                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                                  : u.accountType === 'pengelola_keuangan'
-                                    ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
-                                    : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                              className={`flex-1 min-w-0 text-[13px] font-medium truncate ${
+                                isActive ? 'text-white' : 'news-ink'
                               }`}
                             >
-                              {u.role || ACCOUNT_TYPE_LABELS[u.accountType]}
+                              {item.label}
                             </span>
-                            {isSelf && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-[#361320] text-rose-200">
-                                Akun Aktif Anda
+                            {item.trailing && (
+                              <span
+                                className={`text-[11.5px] shrink-0 tabular-nums ${
+                                  isActive ? 'text-white/80' : 'news-muted'
+                                }`}
+                              >
+                                {item.trailing}
                               </span>
                             )}
-                          </div>
-                          <div className="text-xs text-[#B894A1] truncate">{u.email}</div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openEditManagedUserModal(u)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#4E2231] bg-[#220B13] hover:bg-[#361320] text-xs font-medium text-[#FAF2F5] transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Atur Akses</span>
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isActive ? 'text-white/75' : 'news-muted opacity-55'
+                              }`}
+                            />
                           </button>
-
-                          {!isSelf &&
-                            (isConfirmingDelete ? (
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  disabled={savingManagedUser}
-                                  onClick={() => void handleDeleteManagedUser(u.id)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold"
-                                >
-                                  Yakin Hapus
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteUserId(null)}
-                                  className="px-2 py-1.5 rounded-lg border border-[#4E2231] text-xs text-[#DFC7CF] hover:text-white"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteUserId(u.id)}
-                                title={`Hapus akun ${u.username}`}
-                                aria-label={`Hapus akun ${u.username}`}
-                                className="p-1.5 rounded-lg border border-rose-900/70 bg-[#1B080F] hover:bg-rose-950/60 text-rose-400 transition-colors"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            ))}
-                        </div>
-                      </div>
-
-                      {/* Baris Menu yang Ditampilkan */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="text-[#9C7683] mr-1">Menu Aktif:</span>
-                        {isTargetAdmin ? (
-                          <span className="text-emerald-300 font-medium">
-                            Seluruh Menu (Beranda, Administrasi, Organisasi, Pengembangan &amp;
-                            Prestasi, Inventaris, Agenda, Keuangan &amp; Pengaturan)
-                          </span>
-                        ) : (
-                          MANAGED_MENU_OPTIONS.filter((opt) => userMenus.includes(opt.id)).map(
-                            (opt) => (
-                              <span
-                                key={opt.id}
-                                className="px-2 py-0.5 rounded bg-[#2A1019] border border-[#4E2231] text-[#FAF2F5] text-[10px] font-medium"
-                              >
-                                {opt.label.replace(/^Menu\s+/i, '')}
-                              </span>
-                            )
-                          )
-                        )}
-                      </div>
-
-                      {/* Baris Kontrol Cepat Hak Akses */}
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                        <span className="text-[#9C7683] mr-1">Hak Akses:</span>
-                        {isTargetAdmin ? (
-                          <span className="text-emerald-400 font-medium">
-                            Akses Penuh (Tambah, Edit, Hapus Data, Pengaturan &amp; Kelola Akun)
-                          </span>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => void handleQuickTogglePermission(u, 'canCreate')}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-medium transition-colors ${
-                                u.permissions.canCreate
-                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
-                                  : 'bg-[#1F0B12] border-[#3D1A26] text-[#9C7683] hover:text-white'
-                              }`}
-                            >
-                              <span>
-                                {u.permissions.canCreate ? '✓ Tambah Data' : '✕ Tambah Dibatasi'}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleQuickTogglePermission(u, 'canEdit')}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-medium transition-colors ${
-                                u.permissions.canEdit
-                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
-                                  : 'bg-rose-950/50 border-rose-800/50 text-rose-300 hover:bg-rose-900/50'
-                              }`}
-                            >
-                              <span>
-                                {u.permissions.canEdit ? '✓ Edit Data' : '✕ Edit Dibatasi'}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleQuickTogglePermission(u, 'canDelete')}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-medium transition-colors ${
-                                u.permissions.canDelete
-                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
-                                  : 'bg-rose-950/50 border-rose-800/50 text-rose-300 hover:bg-rose-900/50'
-                              }`}
-                            >
-                              <span>
-                                {u.permissions.canDelete ? '✓ Hapus Data' : '✕ Hapus Dibatasi'}
-                              </span>
-                            </button>
-                          </>
-                        )}
-                      </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             )}
+          </aside>
 
-            {/* Modal Buat Akun Pengguna Baru */}
-            <Modal
-              isOpen={createUserModalOpen}
-              title="Buat Akun Pengguna Baru"
-              onClose={() => setCreateUserModalOpen(false)}
-              maxWidthClass="max-w-lg"
-            >
-              <form onSubmit={handleCreateManagedUser} className="space-y-4 text-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Username <span className="text-rose-400">*</span>
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      value={newUserUsername}
-                      onChange={(e) => setNewUserUsername(e.target.value)}
-                      placeholder="Contoh: pengelola_admin"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Email <span className="text-rose-400">*</span>
-                    </label>
-                    <input
-                      required
-                      type="email"
-                      value={newUserEmail}
-                      onChange={(e) => setNewUserEmail(e.target.value)}
-                      placeholder="pengguna@gugusdepan.id"
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
+          {/* RIGHT PANE: Detail View */}
+          <div
+            className={`flex-1 min-w-0 pt-0.5 space-y-5 ${
+              mobileSettingsDetailOpen ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            {/* Mobile Back Button */}
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileSettingsDetailOpen(false)}
+                className="inline-flex items-center gap-1 text-[13px] font-semibold news-accent cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Pengaturan</span>
+              </button>
+            </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Tipe Akun
-                    </label>
-                    <select
-                      value={newUserType}
-                      onChange={(e) => {
-                        const val = e.target.value as AccountType;
-                        setNewUserType(val);
-                        setNewUserRole(ACCOUNT_TYPE_LABELS[val]);
-                        setNewUserMenus(getDefaultMenusForRole(val));
-                      }}
-                      className={inputClass}
-                    >
-                      <option value="pengelola_administrasi">
-                        Pengelola Data Administrasi
-                      </option>
-                      <option value="pengelola_keuangan">Pengelola Data Keuangan</option>
-                      <option value="admin_utama">Admin Utama (Akses Penuh)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Label Peran / Jabatan
-                    </label>
-                    <input
-                      type="text"
-                      value={newUserRole}
-                      onChange={(e) => setNewUserRole(e.target.value)}
-                      placeholder="Pengelola Data Administrasi"
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
+            {/* Active Category Header */}
+            <div className="flex items-center gap-3 px-1 pb-1">
+              <span
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+              >
+                <ActiveCategoryIcon className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[17px] font-bold tracking-tight news-ink">
+                  {activeCategory.label}
+                </h3>
+                <p className="text-xs news-muted truncate">{activeCategory.subtitle}</p>
+              </div>
+            </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Kata Sandi Awal <span className="text-rose-400">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      required
-                      minLength={6}
-                      type={showNewUserPass ? 'text' : 'password'}
-                      value={newUserPassword}
-                      onChange={(e) => setNewUserPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
-                      className={`${inputClass} pr-10`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewUserPass((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white"
-                      aria-label={showNewUserPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
-                    >
-                      {showNewUserPass ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {newUserType !== 'admin_utama' ? (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
-                      <div>
-                        <div className="text-xs font-semibold text-white">
-                          Pilihan Menu yang Ditampilkan untuk Pengguna
-                        </div>
-                        <p className="text-[11px] text-[#B894A1] mt-0.5">
-                          Menu yang dicentang akan tampil beserta seluruh submenunya. Menu yang
-                          tidak dicentang otomatis disembunyikan.
-                        </p>
-                      </div>
-
-                      <div className="space-y-2 pt-1">
-                        {MANAGED_MENU_OPTIONS.map((opt) => {
-                          const checked = newUserMenus.includes(opt.id);
-                          return (
-                            <label
-                              key={opt.id}
-                              className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-medium text-[#FAF2F5]">
-                                  {opt.label}
-                                </div>
-                                <div className="text-[11px] text-[#9C7683] truncate">
-                                  {opt.submenusSummary}
-                                </div>
-                              </div>
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  setNewUserMenus((prev) => toggleMenuInList(prev, opt.id))
-                                }
-                                className="w-4 h-4 accent-[#800020] shrink-0"
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
-                      <div className="text-xs font-semibold text-white">Izin Operasi Data</div>
-                      <label className="flex items-center justify-between gap-3 cursor-pointer">
-                        <div>
-                          <div className="text-xs font-medium text-[#FAF2F5]">
-                            Izinkan Tambah Data Baru
-                          </div>
-                          <div className="text-[11px] text-[#9C7683]">
-                            Dapat menambahkan entri pada menu yang diizinkan
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={newUserPerms.canCreate}
-                          onChange={(e) =>
-                            setNewUserPerms((p) => ({ ...p, canCreate: e.target.checked }))
-                          }
-                          className="w-4 h-4 accent-[#800020]"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between gap-3 cursor-pointer">
-                        <div>
-                          <div className="text-xs font-medium text-[#FAF2F5]">
-                            Izinkan Edit Data
-                          </div>
-                          <div className="text-[11px] text-[#9C7683]">
-                            Dapat mengubah data pada menu yang diizinkan
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={newUserPerms.canEdit}
-                          onChange={(e) =>
-                            setNewUserPerms((p) => ({ ...p, canEdit: e.target.checked }))
-                          }
-                          className="w-4 h-4 accent-[#800020]"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between gap-3 cursor-pointer">
-                        <div>
-                          <div className="text-xs font-medium text-[#FAF2F5]">
-                            Izinkan Hapus Data
-                          </div>
-                          <div className="text-[11px] text-[#9C7683]">
-                            Jika nonaktif, tombol Hapus pada semua tabel data dinonaktifkan
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={newUserPerms.canDelete}
-                          onChange={(e) =>
-                            setNewUserPerms((p) => ({ ...p, canDelete: e.target.checked }))
-                          }
-                          className="w-4 h-4 accent-[#800020]"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                    Akun <strong>Admin Utama</strong> memiliki akses penuh atas seluruh menu, data,
-                    pengaturan sistem, dan pengelolaan akun pengguna lainnya.
-                  </div>
-                )}
-
-                <div className="pt-2 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCreateUserModalOpen(false)}
-                    className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingManagedUser}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white font-semibold"
-                  >
-                    {savingManagedUser ? 'Menyimpan...' : 'Buat Akun'}
-                  </button>
-                </div>
-              </form>
-            </Modal>
-
-            {/* Modal Edit Hak Akses & Sandi Akun */}
-            <Modal
-              isOpen={Boolean(editingManagedUser)}
-              title={`Atur Hak Akses — ${editingManagedUser?.username ?? ''}`}
-              onClose={() => setEditingManagedUser(null)}
-              maxWidthClass="max-w-lg"
-            >
-              {editingManagedUser && (
-                <form onSubmit={handleUpdateManagedUser} className="space-y-4 text-sm">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* TAB 1: UMUM */}
+            {settingsTab === 'umum' && (
+              <div className="space-y-5 max-w-3xl">
+                {isAdminUtama ? (
+                  <>
                     <div>
-                      <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                        Email Akun
-                      </label>
-                      <input
-                        required
-                        type="email"
-                        value={editUserEmail}
-                        onChange={(e) => setEditUserEmail(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                        Label Peran / Jabatan
-                      </label>
-                      <input
-                        type="text"
-                        value={editUserRole}
-                        onChange={(e) => setEditUserRole(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Tipe Akun
-                    </label>
-                    <select
-                      value={editUserType}
-                      disabled={
-                        (authUser?.id && editingManagedUser.id === authUser.id) ||
-                        editingManagedUser.username.toLowerCase() ===
-                          authUser?.username.toLowerCase()
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value as AccountType;
-                        setEditUserType(val);
-                        setEditUserRole(ACCOUNT_TYPE_LABELS[val]);
-                        setEditUserMenus(getDefaultMenusForRole(val));
-                      }}
-                      className={inputClass}
-                    >
-                      <option value="pengelola_administrasi">
-                        Pengelola Data Administrasi
-                      </option>
-                      <option value="pengelola_keuangan">Pengelola Data Keuangan</option>
-                      <option value="admin_utama">Admin Utama (Akses Penuh)</option>
-                      {editUserType === 'pengelola_data' && (
-                        <option value="pengelola_data">Pengelola Data (Kustom)</option>
-                      )}
-                    </select>
-                  </div>
-
-                  {editUserType !== 'admin_utama' && (
-                    <div className="space-y-3">
-                      <div className="rounded-xl border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
-                        <div>
-                          <div className="text-xs font-semibold text-white">
-                            Menu yang Ditampilkan untuk Pengguna
-                          </div>
-                          <p className="text-[11px] text-[#B894A1] mt-0.5">
-                            Menu yang tidak dipilih otomatis disembunyikan bagi akun ini.
-                          </p>
+                      <div className={sectionTitleCls}>Identitas Gugus Depan &amp; Admin</div>
+                      <div
+                        className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                      >
+                        <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                          <label
+                            htmlFor="webapp-nama-gudep"
+                            className="text-[13px] font-medium news-ink sm:w-48 shrink-0"
+                          >
+                            Nama Gugus Depan
+                          </label>
+                          <input
+                            id="webapp-nama-gudep"
+                            type="text"
+                            value={settings.namaGugusDepan}
+                            onChange={(e) =>
+                              onUpdatePengaturan({ namaGugusDepan: e.target.value })
+                            }
+                            className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                          />
                         </div>
 
-                        <div className="space-y-2 pt-1">
-                          {MANAGED_MENU_OPTIONS.map((opt) => {
-                            const checked = editUserMenus.includes(opt.id);
+                        <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                          <label
+                            htmlFor="webapp-nama-admin"
+                            className="text-[13px] font-medium news-ink sm:w-48 shrink-0"
+                          >
+                            Nama Admin / Pembina
+                          </label>
+                          <input
+                            id="webapp-nama-admin"
+                            type="text"
+                            value={settings.namaAdmin}
+                            onChange={(e) => onUpdatePengaturan({ namaAdmin: e.target.value })}
+                            className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                          />
+                        </div>
+
+                        <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                          <label
+                            htmlFor="webapp-jabatan-admin"
+                            className="text-[13px] font-medium news-ink sm:w-48 shrink-0"
+                          >
+                            Jabatan Admin
+                          </label>
+                          <input
+                            id="webapp-jabatan-admin"
+                            type="text"
+                            value={settings.jabatanAdmin}
+                            onChange={(e) => onUpdatePengaturan({ jabatanAdmin: e.target.value })}
+                            className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                          />
+                        </div>
+
+                        <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                          <label
+                            htmlFor="webapp-email-admin"
+                            className="text-[13px] font-medium news-ink sm:w-48 shrink-0"
+                          >
+                            Email Admin Pengirim
+                          </label>
+                          <input
+                            id="webapp-email-admin"
+                            type="email"
+                            value={settings.emailAdmin ?? authAccountEmail}
+                            onChange={(e) => onUpdatePengaturan({ emailAdmin: e.target.value })}
+                            placeholder={authAccountEmail || 'admin@gugusdepan.sch.id'}
+                            className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                          />
+                        </div>
+                      </div>
+                      <p className="px-3 mt-1.5 text-[11px] news-muted leading-relaxed">
+                        Perubahan disimpan dan disinkronkan otomatis ke Cloud Firestore. Email admin
+                        digunakan sebagai identitas balasan (Reply-To) undangan.
+                      </p>
+                    </div>
+
+                    <div>
+                      <div className={sectionTitleCls}>Template Kartu Peserta</div>
+                      <div className={`rounded-[20px] p-4 ${groupSurface}`}>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {cardTemplateOptions.map((tpl) => {
+                            const active = settings.templateKartu === tpl.id;
                             return (
-                              <label
-                                key={opt.id}
-                                className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                onClick={() => onUpdatePengaturan({ templateKartu: tpl.id })}
+                                className="group text-left space-y-1.5 cursor-pointer focus:outline-none"
                               >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-medium text-[#FAF2F5]">
-                                    {opt.label}
-                                  </div>
-                                  <div className="text-[11px] text-[#9C7683] truncate">
-                                    {opt.submenusSummary}
+                                <div
+                                  className={`p-0.5 rounded-[14px] transition-all ${
+                                    active
+                                      ? 'ring-2 ring-[#9b0923] shadow-[0_4px_14px_-4px_rgba(155,9,35,0.4)]'
+                                      : 'opacity-85 group-hover:opacity-100'
+                                  }`}
+                                >
+                                  <div
+                                    className={`h-16 rounded-[12px] p-2.5 flex flex-col justify-between ${tpl.bg}`}
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <span className={`w-4 h-1 rounded-full ${tpl.accent}`} />
+                                      {active && (
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-[#9b0923] bg-white rounded-full" />
+                                      )}
+                                    </div>
+                                    <div className={`text-[10.5px] font-bold leading-tight ${tpl.text}`}>
+                                      {tpl.label}
+                                    </div>
                                   </div>
                                 </div>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() =>
-                                    setEditUserMenus((prev) => toggleMenuInList(prev, opt.id))
-                                  }
-                                  className="w-4 h-4 accent-[#800020] shrink-0"
-                                />
-                              </label>
+                                <div className="px-0.5 text-[11px] news-muted">{tpl.desc}</div>
+                              </button>
                             );
                           })}
                         </div>
                       </div>
-
-                      <div className="rounded-xl border border-[#3D1A26] bg-[#14050A] p-4 space-y-3">
-                        <div className="text-xs font-semibold text-white">Izin Operasi Data</div>
-                        <label className="flex items-center justify-between gap-3 cursor-pointer">
-                          <span className="text-xs text-[#FAF2F5]">Izinkan Tambah Data Baru</span>
-                          <input
-                            type="checkbox"
-                            checked={editUserPerms.canCreate}
-                            onChange={(e) =>
-                              setEditUserPerms((p) => ({ ...p, canCreate: e.target.checked }))
-                            }
-                            className="w-4 h-4 accent-[#800020]"
-                          />
-                        </label>
-                        <label className="flex items-center justify-between gap-3 cursor-pointer">
-                          <span className="text-xs text-[#FAF2F5]">Izinkan Edit Data</span>
-                          <input
-                            type="checkbox"
-                            checked={editUserPerms.canEdit}
-                            onChange={(e) =>
-                              setEditUserPerms((p) => ({ ...p, canEdit: e.target.checked }))
-                            }
-                            className="w-4 h-4 accent-[#800020]"
-                          />
-                        </label>
-                        <label className="flex items-center justify-between gap-3 cursor-pointer">
-                          <span className="text-xs text-[#FAF2F5]">Izinkan Hapus Data</span>
-                          <input
-                            type="checkbox"
-                            checked={editUserPerms.canDelete}
-                            onChange={(e) =>
-                              setEditUserPerms((p) => ({ ...p, canDelete: e.target.checked }))
-                            }
-                            className="w-4 h-4 accent-[#800020]"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Atur Ulang Kata Sandi (Opsional)
-                    </label>
-                    <input
-                      type="password"
-                      minLength={6}
-                      value={editUserNewPassword}
-                      onChange={(e) => setEditUserNewPassword(e.target.value)}
-                      placeholder="Kosongkan jika tidak mengubah kata sandi"
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div className="pt-2 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingManagedUser(null)}
-                      className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingManagedUser}
-                      className="px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white font-semibold"
-                    >
-                      {savingManagedUser ? 'Menyimpan...' : 'Simpan Perubahan'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </Modal>
-          </div>
-        )}
-
-        {settingsTab === 'profil' && (isAdminUtama ? (
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
-              <div>
-                <h2 className="font-semibold text-white">
-                  Identitas Gugus Depan &amp; Modul Agenda
-                </h2>
-                <p className="text-xs text-[#B894A1] mt-0.5">
-                  Seluruh perubahan disimpan dan disinkronkan secara real-time ke Firebase Cloud
-                  Firestore (project <span className="font-mono text-white">sipram</span>) di
-                  semua perangkat.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Nama Gugus Depan
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.namaGugusDepan}
-                    onChange={(e) => onUpdatePengaturan({ namaGugusDepan: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Template Kartu Peserta
-                  </label>
-                  <select
-                    value={settings.templateKartu}
-                    onChange={(e) =>
-                      onUpdatePengaturan({
-                        templateKartu: e.target.value as PengaturanAgenda['templateKartu'],
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="Cokelat Klasik Pramuka">Cokelat Klasik Pramuka</option>
-                    <option value="Krem Eksekutif">Krem Eksekutif</option>
-                    <option value="Putih Minimalis">Putih Minimalis</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Nama Admin / Pembina
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.namaAdmin}
-                    onChange={(e) => onUpdatePengaturan({ namaAdmin: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Jabatan Admin
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.jabatanAdmin}
-                    onChange={(e) => onUpdatePengaturan({ jabatanAdmin: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                    Email Admin Pengirim (Atas Nama Pengiriman Undangan)
-                  </label>
-                  <input
-                    type="email"
-                    value={settings.emailAdmin ?? authAccountEmail}
-                    onChange={(e) => onUpdatePengaturan({ emailAdmin: e.target.value })}
-                    placeholder={authAccountEmail || 'admin@gugusdepan.sch.id'}
-                    className={inputClass}
-                  />
-                  <p className="text-[11px] text-[#9C7683] mt-1">
-                    Digunakan sebagai identitas pengirim &amp; alamat balasan (Reply-To) saat
-                    mengirim undangan email kepada Anggota dan Pembina.
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-[#331520] space-y-3">
-                <label className="flex items-center justify-between gap-4 cursor-pointer">
-                  <div>
-                    <div className="text-sm font-medium text-[#FAF2F5]">
-                      Otomatisasi Kode QR Peserta
-                    </div>
-                    <div className="text-xs text-[#B894A1]">
-                      Buat kode QR &amp; identitas peserta otomatis saat mendaftar
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.autoGenerateQR}
-                    onChange={(e) => onUpdatePengaturan({ autoGenerateQR: e.target.checked })}
-                    className="w-4 h-4 accent-[#800020]"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between gap-4 cursor-pointer">
-                  <div>
-                    <div className="text-sm font-medium text-[#FAF2F5]">
-                      Wajib Validasi NTA Aktif
-                    </div>
-                    <div className="text-xs text-[#B894A1]">
-                      Mengharuskan input NTA saat pendaftaran peserta
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.wajibVerifikasiNTA}
-                    onChange={(e) => onUpdatePengaturan({ wajibVerifikasiNTA: e.target.checked })}
-                    className="w-4 h-4 accent-[#800020]"
-                  />
-                </label>
-              </div>
-            </div>
-        ) : (
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex items-start gap-3">
-            <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs">
-              <div className="font-semibold text-white">
-                Pengaturan Sistem &amp; Manajemen Akun Dikunci
-              </div>
-              <p className="text-[#B894A1]">
-                Konfigurasi identitas gugus depan, sinkronisasi endpoint, pemulihan database, serta
-                pembuatan akun hanya dapat diakses oleh Admin Utama.
-              </p>
-            </div>
-          </div>
-        ))}
-
-        {/* TAB 1: PROFIL — Link Publik Formulir Anggota: Menjadi Anggota DKR Selaawi */}
-        {settingsTab === 'profil' && (() => {
-          const isFormulirAktif = settings.formulirAnggotaAktif !== false;
-          const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-          const publicMemberFormUrl = buildPublicMemberFormUrl(settings.publicFormBaseUrl);
-
-          const handleSavePublicFormDomain = () => {
-            const raw = publicFormDomainDraft.trim();
-            if (!raw) {
-              onUpdatePengaturan({ publicFormBaseUrl: '' });
-              setIsEditingPublicFormDomain(false);
-              onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
-              return;
-            }
-            const normalized = normalizeBaseOrigin(raw);
-            if (!normalized) {
-              onNotify(
-                'Masukkan URL domain yang valid, contoh: https://siap-garut-psi.vercel.app',
-                'error'
-              );
-              return;
-            }
-            onUpdatePengaturan({ publicFormBaseUrl: normalized });
-            setPublicFormDomainDraft(normalized);
-            setIsEditingPublicFormDomain(false);
-            onNotify('Domain QR formulir anggota berhasil diperbarui.', 'success');
-          };
-
-          return (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 sm:p-6">
-              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-6">
-                <div className="flex-1 min-w-0 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex items-center justify-center text-rose-300 shrink-0">
-                        <Link2 className="w-4 h-4" />
-                      </div>
-                      <h2 className="font-semibold text-white truncate">
-                        Formulir Anggota
-                      </h2>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
-                      <span
-                        className={`text-xs font-medium ${
-                          isFormulirAktif ? 'text-emerald-400' : 'text-[#B894A1]'
-                        }`}
+                    <div>
+                      <div className={sectionTitleCls}>Otomatisasi Agenda</div>
+                      <div
+                        className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
                       >
-                        {isFormulirAktif ? 'Aktif' : 'Ditutup'}
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={isFormulirAktif}
-                        onChange={(e) =>
-                          onUpdatePengaturan({ formulirAnggotaAktif: e.target.checked })
-                        }
-                        className="w-4 h-4 accent-[#800020]"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-medium text-[#B894A1]">
-                        Tautan Publik
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!isEditingPublicFormDomain) {
-                            setPublicFormDomainDraft(
-                              normalizeBaseOrigin(settings.publicFormBaseUrl) ||
-                                (!isDevOrPreviewOrigin(currentOrigin)
-                                  ? currentOrigin
-                                  : VERCEL_PRODUCTION_URL)
-                            );
-                          }
-                          setIsEditingPublicFormDomain((prev) => !prev);
-                        }}
-                        className="text-[11px] font-medium text-rose-300 hover:text-rose-200 transition-colors cursor-pointer"
-                      >
-                        {isEditingPublicFormDomain ? 'Batal' : 'Ubah Domain'}
-                      </button>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={publicMemberFormUrl}
-                        onFocus={(e) => e.currentTarget.select()}
-                        aria-label="Link publik formulir Menjadi Anggota DKR Selaawi"
-                        className={`${inputClass} font-mono text-xs flex-1 min-w-0`}
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const ok = await copyJSONToClipboard(publicMemberFormUrl);
-                          if (ok) {
-                            setCopiedPublicFormUrl(true);
-                            onNotify('Link formulir berhasil disalin.', 'success');
-                            window.setTimeout(() => setCopiedPublicFormUrl(false), 2000);
-                          } else {
-                            onNotify('Gagal menyalin link ke clipboard.', 'error');
-                          }
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#2A1019] border border-[#4E2231] hover:bg-[#361320] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                      >
-                        {copiedPublicFormUrl ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        <span>{copiedPublicFormUrl ? 'Disalin' : 'Salin'}</span>
-                      </button>
-                    </div>
-
-                    {isEditingPublicFormDomain && (
-                      <div className="mt-2 p-3 rounded-lg border border-[#3D1A26] bg-[#16070C] space-y-2">
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <input
-                            type="url"
-                            value={publicFormDomainDraft}
-                            onChange={(e) => setPublicFormDomainDraft(e.target.value)}
-                            placeholder="https://nama-app.vercel.app"
-                            aria-label="Domain publik aplikasi"
-                            className={`${inputClass} font-mono text-xs flex-1 min-w-0`}
-                          />
-                          <button
-                            type="button"
-                            onClick={handleSavePublicFormDomain}
-                            className="px-4 py-2 rounded-lg bg-[#800020] hover:bg-[#9B1234] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                          >
-                            Simpan
-                          </button>
+                        <div className="px-4 py-3 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-medium news-ink">
+                              Otomatisasi Kode QR Peserta
+                            </div>
+                            <p className="text-[11.5px] news-muted mt-0.5">
+                              Buat kode QR &amp; identitas peserta otomatis saat mendaftar.
+                            </p>
+                          </div>
+                          {renderSwitch(
+                            settings.autoGenerateQR,
+                            'Otomatisasi Kode QR Peserta',
+                            (next) => onUpdatePengaturan({ autoGenerateQR: next })
+                          )}
                         </div>
-                        {settings.publicFormBaseUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onUpdatePengaturan({ publicFormBaseUrl: '' });
-                              setIsEditingPublicFormDomain(false);
-                              onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
-                            }}
-                            className="text-[11px] font-medium text-rose-300 hover:underline cursor-pointer"
-                          >
-                            Reset otomatis
-                          </button>
-                        )}
+
+                        <div className="px-4 py-3 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-medium news-ink">
+                              Wajib Validasi NTA Aktif
+                            </div>
+                            <p className="text-[11.5px] news-muted mt-0.5">
+                              Mengharuskan input NTA saat pendaftaran peserta kegiatan.
+                            </p>
+                          </div>
+                          {renderSwitch(
+                            settings.wajibVerifikasiNTA,
+                            'Wajib Validasi NTA Aktif',
+                            (next) => onUpdatePengaturan({ wajibVerifikasiNTA: next })
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    {onOpenPublicMemberForm && (
-                      <button
-                        type="button"
-                        onClick={onOpenPublicMemberForm}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Pratinjau</span>
-                      </button>
-                    )}
-
-                    <a
-                      href={publicMemberFormUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#4E2231] hover:bg-[#2C101A] text-xs font-medium text-[#FAF2F5] whitespace-nowrap shrink-0 transition-colors"
+                    </div>
+                  </>
+                ) : (
+                  <div className={`rounded-[20px] p-4 flex items-start gap-3 ${groupSurface}`}>
+                    <span
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Buka</span>
-                    </a>
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <div className="text-xs space-y-0.5">
+                      <div className="font-semibold news-ink">
+                        Pengaturan Sistem Dikunci
+                      </div>
+                      <p className="news-muted">Hanya dapat diubah oleh Admin Utama.</p>
+                    </div>
                   </div>
-                </div>
-
-                <div className="shrink-0 flex flex-col items-center justify-center rounded-xl border border-[#3D1A26] bg-[#16070C] p-3.5 gap-2.5 self-center md:self-auto">
-                  <div ref={publicFormQrRef} className="rounded-lg bg-white p-1.5 shadow-sm">
-                    <QRCodeSVG
-                      value={publicMemberFormUrl}
-                      size={120}
-                      level="M"
-                      marginSize={3}
-                      bgColor="#FFFFFF"
-                      fgColor="#000000"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadPublicFormQr(publicMemberFormUrl)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-[11px] font-semibold text-[#FAF2F5] whitespace-nowrap transition-colors cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Unduh QR</span>
-                  </button>
-                </div>
+                )}
               </div>
-            </div>
-          );
-        })()}
+            )}
 
-        {/* TAB 2: AKSES — Akun Login & Keamanan */}
-        {settingsTab === 'akses' && authUser && onUpdateAuthAccount && (
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="flex items-center justify-center text-rose-300 shrink-0">
-                  <KeyRound className="w-4 h-4" />
-                </div>
+            {/* TAB 2: TAMPILAN (Visual AppleOS Appearance Picker) */}
+            {settingsTab === 'tampilan' && (
+              <div className="space-y-5 max-w-3xl">
                 <div>
-                  <h2 className="font-semibold text-white">Akun Masuk &amp; Keamanan Saya</h2>
-                  <p className="text-xs text-[#B894A1]">
-                    {isAdminUtama
-                      ? 'Ubah username, alamat email, atau kata sandi masuk dashboard SIPRAM.'
-                      : 'Ubah kata sandi akun Pengelola Data Anda. Username & email dikelola oleh Admin Utama.'}
+                  <div className={sectionTitleCls}>Mode Warna</div>
+                  <div className={`rounded-[20px] p-4 ${groupSurface}`}>
+                    <div className="grid grid-cols-2 gap-4 max-w-md">
+                      {(
+                        [
+                          {
+                            id: 'light' as const,
+                            label: 'Terang',
+                            desc: 'Bersih & cerah untuk siang hari',
+                            isDark: false,
+                          },
+                          {
+                            id: 'dark' as const,
+                            label: 'Gelap',
+                            desc: 'Nyaman untuk ruangan redup',
+                            isDark: true,
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const active = isLightMode ? !opt.isDark : opt.isDark;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onUpdatePengaturan({ themeMode: opt.id })}
+                            className="group text-left space-y-2 cursor-pointer focus:outline-none"
+                          >
+                            <div
+                              className={`p-1 rounded-[16px] transition-all ${
+                                active
+                                  ? 'ring-2 ring-[#9b0923] shadow-[0_6px_18px_-6px_rgba(155,9,35,0.45)]'
+                                  : 'opacity-80 group-hover:opacity-100'
+                              }`}
+                            >
+                              <div
+                                className={`h-24 rounded-[12px] p-2.5 flex gap-2 ${
+                                  opt.isDark ? 'bg-[#17080d]' : 'bg-[#f4eff0]'
+                                }`}
+                              >
+                                <div
+                                  className={`w-1/4 rounded-lg p-1.5 space-y-1.5 ${
+                                    opt.isDark ? 'bg-white/[0.07]' : 'bg-white/90'
+                                  }`}
+                                >
+                                  <div className="h-1.5 w-full rounded bg-[#9b0923]/80" />
+                                  <div
+                                    className={`h-1.5 w-3/4 rounded ${
+                                      opt.isDark ? 'bg-white/20' : 'bg-slate-900/15'
+                                    }`}
+                                  />
+                                  <div
+                                    className={`h-1.5 w-2/3 rounded ${
+                                      opt.isDark ? 'bg-white/15' : 'bg-slate-900/10'
+                                    }`}
+                                  />
+                                </div>
+                                <div
+                                  className={`flex-1 rounded-lg p-2 flex flex-col justify-between ${
+                                    opt.isDark ? 'bg-white/[0.05]' : 'bg-white/95'
+                                  }`}
+                                >
+                                  <div className="space-y-1.5">
+                                    <div
+                                      className={`h-2 w-1/2 rounded ${
+                                        opt.isDark ? 'bg-white/30' : 'bg-slate-900/25'
+                                      }`}
+                                    />
+                                    <div
+                                      className={`h-1.5 w-4/5 rounded ${
+                                        opt.isDark ? 'bg-white/15' : 'bg-slate-900/10'
+                                      }`}
+                                    />
+                                  </div>
+                                  <div className="flex justify-end">
+                                    <div className="h-3.5 w-10 rounded bg-[#9b0923]" />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="px-1 flex items-center justify-between gap-2">
+                              <div>
+                                <div
+                                  className={`text-[13px] font-semibold ${
+                                    active ? 'news-accent' : 'news-ink'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </div>
+                                <div className="text-[11px] news-muted">{opt.desc}</div>
+                              </div>
+                              {active && (
+                                <CheckCircle2 className="w-4 h-4 text-[#9b0923] shrink-0" />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <p className="px-3 mt-1.5 text-[11px] news-muted leading-relaxed">
+                    Preferensi mode warna disimpan lokal di perangkat ini tanpa mengubah tampilan
+                    pengguna lain.
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-                <Shield className="w-3.5 h-3.5" />
-                <span>{authUser.username}</span>
-              </span>
-            </div>
+            )}
 
-            {authUser.isEnvAdmin ? (
-              <div className="rounded-lg border border-[#3D1A26] bg-[#16070C] p-3.5 text-xs text-[#DFC7CF]">
-                Anda sedang masuk menggunakan kredensial Environment Variables (
-                <code className="font-mono">ADMIN_USERNAME</code> /{' '}
-                <code className="font-mono">ADMIN_PASSCODE</code>). Anda dapat membuat akun Admin
-                Utama atau Pengelola Data pada panel Manajemen Akses di atas.
-              </div>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!currentPassword) {
-                    onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+            {/* TAB 3: FORMULIR PUBLIK */}
+            {settingsTab === 'formulir' &&
+              (() => {
+                const isFormulirAktif = settings.formulirAnggotaAktif !== false;
+                const currentOrigin =
+                  typeof window !== 'undefined' ? window.location.origin : '';
+                const publicMemberFormUrl = buildPublicMemberFormUrl(settings.publicFormBaseUrl);
+
+                const handleSavePublicFormDomain = () => {
+                  const raw = publicFormDomainDraft.trim();
+                  if (!raw) {
+                    onUpdatePengaturan({ publicFormBaseUrl: '' });
+                    setIsEditingPublicFormDomain(false);
+                    onNotify('Domain QR dikembalikan ke deteksi otomatis.', 'info');
                     return;
                   }
-                  if (newPassword && newPassword.length < 6) {
-                    onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                  const normalized = normalizeBaseOrigin(raw);
+                  if (!normalized) {
+                    onNotify(
+                      'Masukkan URL domain yang valid, contoh: https://siap-garut-psi.vercel.app',
+                      'error'
+                    );
                     return;
                   }
-                  if (newPassword && newPassword !== confirmNewPassword) {
-                    onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                    return;
-                  }
-                  setSavingAccount(true);
-                  const res = await onUpdateAuthAccount({
-                    currentPassword,
-                    newUsername: isAdminUtama ? accountUsername.trim() || undefined : undefined,
-                    newEmail: isAdminUtama ? accountEmail.trim() || undefined : undefined,
-                    newPassword: newPassword || undefined,
-                  });
-                  setSavingAccount(false);
-                  if (res.ok) {
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setConfirmNewPassword('');
-                    onNotify('Kredensial akun berhasil diperbarui.', 'success');
-                  } else {
-                    onNotify(res.error || 'Gagal memperbarui kredensial akun.', 'error');
-                  }
-                }}
-                className="space-y-4 text-sm"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {isAdminUtama && (
-                    <>
-                      <div>
-                        <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                          Username Baru
-                        </label>
+                  onUpdatePengaturan({ publicFormBaseUrl: normalized });
+                  setPublicFormDomainDraft(normalized);
+                  setIsEditingPublicFormDomain(false);
+                  onNotify('Domain QR formulir anggota berhasil diperbarui.', 'success');
+                };
+
+                return (
+                  <div className="space-y-5 max-w-3xl">
+                    <div>
+                      <div className={sectionTitleCls}>Akses Pendaftaran</div>
+                      <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                        <div className="px-4 py-3 flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-medium news-ink">
+                                Formulir Pendaftaran Terbuka
+                              </div>
+                              <div
+                                className={`text-[11.5px] font-medium ${
+                                  isFormulirAktif ? 'text-emerald-500' : 'news-muted'
+                                }`}
+                              >
+                                {isFormulirAktif
+                                  ? 'Aktif — menerima pendaftaran baru'
+                                  : 'Ditutup sementara'}
+                              </div>
+                            </div>
+                          </div>
+                          {renderSwitch(
+                            isFormulirAktif,
+                            'Aktifkan Formulir Anggota Publik',
+                            (next) => onUpdatePengaturan({ formulirAnggotaAktif: next })
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className={sectionTitleCls}>Tautan &amp; QR Code Formulir</div>
+                      <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                        <div className="px-4 py-4 flex flex-col md:flex-row gap-5 items-stretch md:items-center">
+                          <div className="flex-1 min-w-0 space-y-3">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium news-muted">
+                                  Tautan Publik
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!isEditingPublicFormDomain) {
+                                      setPublicFormDomainDraft(
+                                        normalizeBaseOrigin(settings.publicFormBaseUrl) ||
+                                          (!isDevOrPreviewOrigin(currentOrigin)
+                                            ? currentOrigin
+                                            : VERCEL_PRODUCTION_URL)
+                                      );
+                                    }
+                                    setIsEditingPublicFormDomain((prev) => !prev);
+                                  }}
+                                  className="text-[11.5px] font-medium news-accent hover:underline cursor-pointer"
+                                >
+                                  {isEditingPublicFormDomain ? 'Batal' : 'Ubah Domain'}
+                                </button>
+                              </div>
+
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={publicMemberFormUrl}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  aria-label="Link publik formulir Menjadi Anggota DKR Selaawi"
+                                  className={`${filledInputCls} font-mono text-xs flex-1 min-w-0`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const ok = await copyJSONToClipboard(publicMemberFormUrl);
+                                    if (ok) {
+                                      setCopiedPublicFormUrl(true);
+                                      onNotify('Link formulir berhasil disalin.', 'success');
+                                      window.setTimeout(
+                                        () => setCopiedPublicFormUrl(false),
+                                        2000
+                                      );
+                                    } else {
+                                      onNotify('Gagal menyalin link ke clipboard.', 'error');
+                                    }
+                                  }}
+                                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${secondaryBtnCls}`}
+                                >
+                                  {copiedPublicFormUrl ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5 news-muted" />
+                                  )}
+                                  <span>{copiedPublicFormUrl ? 'Disalin' : 'Salin'}</span>
+                                </button>
+                              </div>
+
+                              {isEditingPublicFormDomain && (
+                                <div className="pt-1.5 space-y-2">
+                                  <div className="flex flex-col sm:flex-row gap-2">
+                                    <input
+                                      type="url"
+                                      value={publicFormDomainDraft}
+                                      onChange={(e) => setPublicFormDomainDraft(e.target.value)}
+                                      placeholder="https://nama-app.vercel.app"
+                                      aria-label="Domain publik aplikasi"
+                                      className={`${filledInputCls} font-mono text-xs flex-1 min-w-0`}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={handleSavePublicFormDomain}
+                                      className="px-4 py-2 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                                    >
+                                      Simpan
+                                    </button>
+                                  </div>
+                                  {settings.publicFormBaseUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onUpdatePengaturan({ publicFormBaseUrl: '' });
+                                        setIsEditingPublicFormDomain(false);
+                                        onNotify(
+                                          'Domain QR dikembalikan ke deteksi otomatis.',
+                                          'info'
+                                        );
+                                      }}
+                                      className="text-[11px] font-medium news-accent hover:underline cursor-pointer"
+                                    >
+                                      Reset otomatis
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {onOpenPublicMemberForm && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenPublicMemberForm}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Pratinjau</span>
+                                </button>
+                              )}
+                              <a
+                                href={publicMemberFormUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-medium whitespace-nowrap transition-colors ${secondaryBtnCls}`}
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Buka</span>
+                              </a>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 flex flex-col items-center gap-2 self-center md:self-auto">
+                            <div
+                              ref={publicFormQrRef}
+                              className="rounded-xl bg-white p-2 shadow-sm"
+                            >
+                              <QRCodeSVG
+                                value={publicMemberFormUrl}
+                                size={116}
+                                level="M"
+                                marginSize={2}
+                                bgColor="#FFFFFF"
+                                fgColor="#000000"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadPublicFormQr(publicMemberFormUrl)}
+                              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${secondaryBtnCls}`}
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Unduh QR</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="px-3 mt-1.5 text-[11px] news-muted leading-relaxed">
+                        Calon anggota dapat memindai QR Code atau membuka tautan di atas untuk
+                        mendaftar tanpa perlu masuk ke dashboard admin.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* TAB 4: PENGGUNA & AKSES */}
+            {settingsTab === 'akses' && (
+              <div className="space-y-5 max-w-3xl">
+                {authUser && (
+                  <div>
+                    <div className={sectionTitleCls}>Akun Aktif</div>
+                    <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                      <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                          >
+                            {isAdminUtama ? (
+                              <ShieldCheck className="w-4.5 h-4.5" />
+                            ) : (
+                              <ShieldAlert className="w-4.5 h-4.5" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-bold news-ink truncate">
+                              {authUser.username}
+                            </div>
+                            <div className="text-[11.5px] news-muted truncate">
+                              {isAdminUtama
+                                ? 'Admin Utama · Akses Penuh'
+                                : `${ACCOUNT_TYPE_LABELS[authUser.accountType]} · Menu Terpilih`}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-[11.5px] news-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-12 sm:pl-0 shrink-0">
+                          <span>
+                            Tambah:{' '}
+                            <strong className={canCreate ? 'text-emerald-500' : 'news-muted'}>
+                              {canCreate ? 'Aktif' : 'Dibatasi'}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Edit:{' '}
+                            <strong className={canEdit ? 'text-emerald-500' : 'text-rose-500'}>
+                              {canEdit ? 'Aktif' : 'Dibatasi'}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Hapus:{' '}
+                            <strong className={canDelete ? 'text-emerald-500' : 'text-rose-500'}>
+                              {canDelete ? 'Aktif' : 'Dibatasi'}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {isAdminUtama && (
+                  <div>
+                    <div className="px-3 mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider news-muted">
+                        Manajemen Akses &amp; Akun Pengguna
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void fetchManagedUsers()}
+                          disabled={loadingUsers}
+                          title="Muat ulang daftar akun"
+                          aria-label="Muat ulang daftar akun"
+                          className={`p-1.5 rounded-lg transition-colors disabled:opacity-50 cursor-pointer ${secondaryBtnCls}`}
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetCreateUserForm();
+                            setCreateUserModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-all"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>Buat Akun</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {usersError && (
+                      <div className="mb-2.5 rounded-[14px] bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-200">
+                        {usersError}
+                      </div>
+                    )}
+
+                    {managedUsers.length > 2 && (
+                      <div className="relative mb-2.5">
+                        <Search className="w-3.5 h-3.5 news-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
-                          value={accountUsername}
-                          onChange={(e) => setAccountUsername(e.target.value)}
-                          placeholder={authUser.username}
-                          className={inputClass}
+                          value={managedUserSearch}
+                          onChange={(e) => setManagedUserSearch(e.target.value)}
+                          placeholder="Cari username, email, atau peran..."
+                          className={`w-full pl-8 pr-8 py-2 rounded-xl text-[13px] focus:outline-none transition-all ${searchInputCls}`}
                         />
+                        {managedUserSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setManagedUserSearch('')}
+                            aria-label="Hapus pencarian akun"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 news-muted hover:news-ink cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <div>
-                        <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                          Email Baru
-                        </label>
-                        <input
-                          type="email"
-                          value={accountEmail}
-                          onChange={(e) => setAccountEmail(e.target.value)}
-                          placeholder={authUser.email}
-                          className={inputClass}
-                        />
-                      </div>
-                    </>
-                  )}
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Kata Sandi Baru {isAdminUtama ? '(Opsional)' : ''}
-                    </label>
-                    <input
-                      type="password"
-                      required={!isAdminUtama}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder={
-                        isAdminUtama
-                          ? 'Kosongkan jika tidak mengubah sandi'
-                          : 'Minimal 6 karakter'
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Konfirmasi Kata Sandi Baru
-                    </label>
-                    <input
-                      type="password"
-                      required={!isAdminUtama}
-                      value={confirmNewPassword}
-                      onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      placeholder="Ulangi kata sandi baru"
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
+                    )}
 
-                <div className="pt-2 border-t border-[#331520] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                  <div className="flex-1 max-w-sm">
-                    <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                      Kata Sandi Saat Ini (Wajib Konfirmasi)
-                    </label>
-                    <input
-                      required
-                      type="password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi saat ini"
-                      className={inputClass}
-                    />
+                    <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                      {loadingUsers && managedUsers.length === 0 ? (
+                        <div className="p-4 space-y-2.5">
+                          <div className="h-12 rounded-xl bg-black/10 dark:bg-white/[0.05] animate-pulse" />
+                          <div className="h-12 rounded-xl bg-black/10 dark:bg-white/[0.05] animate-pulse" />
+                        </div>
+                      ) : managedUsers.length === 0 ? (
+                        <div className="p-6 text-center text-xs news-muted">
+                          Belum ada akun pengguna terdaftar di database.
+                        </div>
+                      ) : filteredManagedUsers.length === 0 ? (
+                        <div className="p-6 text-center text-xs news-muted">
+                          Tidak ada akun yang cocok dengan &ldquo;{managedUserSearch}&rdquo;.
+                        </div>
+                      ) : (
+                        <div className={`divide-y ${dividerCls}`}>
+                          {filteredManagedUsers.map((u) => {
+                            const isSelf =
+                              (authUser?.id && u.id === authUser.id) ||
+                              u.username.toLowerCase() === authUser?.username.toLowerCase();
+                            const isTargetAdmin = u.accountType === 'admin_utama';
+                            const isConfirmingDelete = confirmDeleteUserId === u.id;
+                            const userMenus = resolveAllowedMenus(u.accountType, u.allowedMenus);
+                            const activeMenuLabels = isTargetAdmin
+                              ? 'Seluruh menu'
+                              : MANAGED_MENU_OPTIONS.filter((opt) => userMenus.includes(opt.id))
+                                  .map((opt) => opt.label.replace(/^Menu\s+/i, ''))
+                                  .join(', ');
+
+                            return (
+                              <div
+                                key={u.id}
+                                className={`px-4 py-3.5 space-y-2.5 transition-colors ${rowHoverCls}`}
+                              >
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span
+                                      className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                                    >
+                                      <Users className="w-4 h-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="text-[13.5px] font-semibold news-ink truncate">
+                                        {u.username}
+                                        {isSelf && (
+                                          <span className="ml-1.5 text-[11px] font-medium news-accent">
+                                            (Anda)
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[11.5px] news-muted truncate">
+                                        {u.role || ACCOUNT_TYPE_LABELS[u.accountType]} · {u.email}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditManagedUserModal(u)}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                                    >
+                                      <Pencil className="w-3 h-3 news-accent" />
+                                      <span>Atur Akses</span>
+                                    </button>
+                                    {!isSelf &&
+                                      (isConfirmingDelete ? (
+                                        <div className="inline-flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            disabled={savingManagedUser}
+                                            onClick={() => void handleDeleteManagedUser(u.id)}
+                                            className="px-2.5 py-1.5 rounded-[10px] bg-rose-700 hover:bg-rose-600 text-white text-[11.5px] font-semibold cursor-pointer"
+                                          >
+                                            Hapus
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmDeleteUserId(null)}
+                                            className={`px-2 py-1.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer ${secondaryBtnCls}`}
+                                          >
+                                            Batal
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteUserId(u.id)}
+                                          title={`Hapus akun ${u.username}`}
+                                          aria-label={`Hapus akun ${u.username}`}
+                                          className={`p-1.5 rounded-[10px] transition-colors cursor-pointer ${
+                                            isLightMode
+                                              ? 'bg-rose-500/[0.08] text-rose-600 hover:bg-rose-500/[0.15]'
+                                              : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                                          }`}
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      ))}
+                                  </div>
+                                </div>
+
+                                <div className="pl-11 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+                                  <span className="news-muted">
+                                    Menu:{' '}
+                                    <span className="news-ink-secondary">{activeMenuLabels}</span>
+                                  </span>
+                                  {!isTargetAdmin && (
+                                    <div className="inline-flex flex-wrap items-center gap-1.5">
+                                      {(
+                                        [
+                                          ['canCreate', 'Tambah'],
+                                          ['canEdit', 'Edit'],
+                                          ['canDelete', 'Hapus'],
+                                        ] as const
+                                      ).map(([permKey, permLabel]) => {
+                                        const granted = u.permissions[permKey];
+                                        return (
+                                          <button
+                                            key={permKey}
+                                            type="button"
+                                            onClick={() =>
+                                              void handleQuickTogglePermission(u, permKey)
+                                            }
+                                            className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
+                                              granted
+                                                ? isLightMode
+                                                  ? 'bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20'
+                                                  : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                                : isLightMode
+                                                  ? 'bg-black/[0.05] text-slate-500 hover:text-slate-800'
+                                                  : 'bg-white/[0.06] text-white/45 hover:text-white'
+                                            }`}
+                                          >
+                                            {granted ? '✓' : '✕'} {permLabel}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Modal Buat Akun Pengguna Baru */}
+                    <Modal
+                      isOpen={createUserModalOpen}
+                      title="Buat Akun Pengguna Baru"
+                      onClose={() => setCreateUserModalOpen(false)}
+                      maxWidthClass="max-w-lg"
+                    >
+                      <form onSubmit={handleCreateManagedUser} className="space-y-4 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Username <span className="text-rose-400">*</span>
+                            </label>
+                            <input
+                              required
+                              type="text"
+                              value={newUserUsername}
+                              onChange={(e) => setNewUserUsername(e.target.value)}
+                              placeholder="Contoh: pengelola_admin"
+                              className={inputClass}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Email <span className="text-rose-400">*</span>
+                            </label>
+                            <input
+                              required
+                              type="email"
+                              value={newUserEmail}
+                              onChange={(e) => setNewUserEmail(e.target.value)}
+                              placeholder="pengguna@gugusdepan.id"
+                              className={inputClass}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Tipe Akun
+                            </label>
+                            <select
+                              value={newUserType}
+                              onChange={(e) => {
+                                const val = e.target.value as AccountType;
+                                setNewUserType(val);
+                                setNewUserRole(ACCOUNT_TYPE_LABELS[val]);
+                                setNewUserMenus(getDefaultMenusForRole(val));
+                              }}
+                              className={inputClass}
+                            >
+                              <option value="pengelola_administrasi">
+                                Pengelola Data Administrasi
+                              </option>
+                              <option value="pengelola_keuangan">Pengelola Data Keuangan</option>
+                              <option value="admin_utama">Admin Utama (Akses Penuh)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Label Peran / Jabatan
+                            </label>
+                            <input
+                              type="text"
+                              value={newUserRole}
+                              onChange={(e) => setNewUserRole(e.target.value)}
+                              placeholder="Pengelola Data Administrasi"
+                              className={inputClass}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                            Kata Sandi Awal <span className="text-rose-400">*</span>
+                          </label>
+                          <div className="relative">
+                            <input
+                              required
+                              minLength={6}
+                              type={showNewUserPass ? 'text' : 'password'}
+                              value={newUserPassword}
+                              onChange={(e) => setNewUserPassword(e.target.value)}
+                              placeholder="Minimal 6 karakter"
+                              className={`${inputClass} pr-10`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowNewUserPass((prev) => !prev)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white"
+                              aria-label={showNewUserPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                            >
+                              {showNewUserPass ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {newUserType !== 'admin_utama' ? (
+                          <div className="space-y-3">
+                            <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
+                              <div>
+                                <div className="text-xs font-semibold text-white">
+                                  Pilihan Menu yang Ditampilkan untuk Pengguna
+                                </div>
+                                <p className="text-[11px] text-[#B894A1] mt-0.5">
+                                  Menu yang dicentang akan tampil beserta seluruh submenunya. Menu
+                                  yang tidak dicentang otomatis disembunyikan.
+                                </p>
+                              </div>
+
+                              <div className="space-y-2 pt-1">
+                                {MANAGED_MENU_OPTIONS.map((opt) => {
+                                  const checked = newUserMenus.includes(opt.id);
+                                  return (
+                                    <label
+                                      key={opt.id}
+                                      className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-medium text-[#FAF2F5]">
+                                          {opt.label}
+                                        </div>
+                                        <div className="text-[11px] text-[#9C7683] truncate">
+                                          {opt.submenusSummary}
+                                        </div>
+                                      </div>
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setNewUserMenus((prev) => toggleMenuInList(prev, opt.id))
+                                        }
+                                        className="w-4 h-4 accent-[#9b0923] shrink-0"
+                                      />
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
+                              <div className="text-xs font-semibold text-white">
+                                Izin Operasi Data
+                              </div>
+                              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                <div>
+                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                    Izinkan Tambah Data Baru
+                                  </div>
+                                  <div className="text-[11px] text-[#9C7683]">
+                                    Dapat menambahkan entri pada menu yang diizinkan
+                                  </div>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={newUserPerms.canCreate}
+                                  onChange={(e) =>
+                                    setNewUserPerms((p) => ({ ...p, canCreate: e.target.checked }))
+                                  }
+                                  className="w-4 h-4 accent-[#9b0923]"
+                                />
+                              </label>
+                              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                <div>
+                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                    Izinkan Edit Data
+                                  </div>
+                                  <div className="text-[11px] text-[#9C7683]">
+                                    Dapat mengubah data pada menu yang diizinkan
+                                  </div>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={newUserPerms.canEdit}
+                                  onChange={(e) =>
+                                    setNewUserPerms((p) => ({ ...p, canEdit: e.target.checked }))
+                                  }
+                                  className="w-4 h-4 accent-[#9b0923]"
+                                />
+                              </label>
+                              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                <div>
+                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                    Izinkan Hapus Data
+                                  </div>
+                                  <div className="text-[11px] text-[#9C7683]">
+                                    Jika nonaktif, tombol Hapus pada semua tabel data dinonaktifkan
+                                  </div>
+                                </div>
+                                <input
+                                  type="checkbox"
+                                  checked={newUserPerms.canDelete}
+                                  onChange={(e) =>
+                                    setNewUserPerms((p) => ({ ...p, canDelete: e.target.checked }))
+                                  }
+                                  className="w-4 h-4 accent-[#9b0923]"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                            Akun <strong>Admin Utama</strong> memiliki akses penuh atas seluruh
+                            menu, data, pengaturan sistem, dan pengelolaan akun pengguna lainnya.
+                          </div>
+                        )}
+
+                        <div className="pt-2 flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCreateUserModalOpen(false)}
+                            className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingManagedUser}
+                            className="px-4 py-2 rounded-lg bg-[#9b0923] hover:bg-[#b4102e] disabled:opacity-60 text-white font-semibold"
+                          >
+                            {savingManagedUser ? 'Menyimpan...' : 'Buat Akun'}
+                          </button>
+                        </div>
+                      </form>
+                    </Modal>
+
+                    {/* Modal Edit Hak Akses & Sandi Akun */}
+                    <Modal
+                      isOpen={Boolean(editingManagedUser)}
+                      title={`Atur Hak Akses — ${editingManagedUser?.username ?? ''}`}
+                      onClose={() => setEditingManagedUser(null)}
+                      maxWidthClass="max-w-lg"
+                    >
+                      {editingManagedUser && (
+                        <form onSubmit={handleUpdateManagedUser} className="space-y-4 text-sm">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                                Email Akun
+                              </label>
+                              <input
+                                required
+                                type="email"
+                                value={editUserEmail}
+                                onChange={(e) => setEditUserEmail(e.target.value)}
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                                Label Peran / Jabatan
+                              </label>
+                              <input
+                                type="text"
+                                value={editUserRole}
+                                onChange={(e) => setEditUserRole(e.target.value)}
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Tipe Akun
+                            </label>
+                            <select
+                              value={editUserType}
+                              disabled={
+                                (authUser?.id && editingManagedUser.id === authUser.id) ||
+                                editingManagedUser.username.toLowerCase() ===
+                                  authUser?.username.toLowerCase()
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value as AccountType;
+                                setEditUserType(val);
+                                setEditUserRole(ACCOUNT_TYPE_LABELS[val]);
+                                setEditUserMenus(getDefaultMenusForRole(val));
+                              }}
+                              className={inputClass}
+                            >
+                              <option value="pengelola_administrasi">
+                                Pengelola Data Administrasi
+                              </option>
+                              <option value="pengelola_keuangan">Pengelola Data Keuangan</option>
+                              <option value="admin_utama">Admin Utama (Akses Penuh)</option>
+                              {editUserType === 'pengelola_data' && (
+                                <option value="pengelola_data">Pengelola Data (Kustom)</option>
+                              )}
+                            </select>
+                          </div>
+
+                          {editUserType !== 'admin_utama' && (
+                            <div className="space-y-3">
+                              <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
+                                <div>
+                                  <div className="text-xs font-semibold text-white">
+                                    Menu yang Ditampilkan untuk Pengguna
+                                  </div>
+                                  <p className="text-[11px] text-[#B894A1] mt-0.5">
+                                    Menu yang tidak dipilih otomatis disembunyikan bagi akun ini.
+                                  </p>
+                                </div>
+
+                                <div className="space-y-2 pt-1">
+                                  {MANAGED_MENU_OPTIONS.map((opt) => {
+                                    const checked = editUserMenus.includes(opt.id);
+                                    return (
+                                      <label
+                                        key={opt.id}
+                                        className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-xs font-medium text-[#FAF2F5]">
+                                            {opt.label}
+                                          </div>
+                                          <div className="text-[11px] text-[#9C7683] truncate">
+                                            {opt.submenusSummary}
+                                          </div>
+                                        </div>
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={() =>
+                                            setEditUserMenus((prev) =>
+                                              toggleMenuInList(prev, opt.id)
+                                            )
+                                          }
+                                          className="w-4 h-4 accent-[#9b0923] shrink-0"
+                                        />
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-3">
+                                <div className="text-xs font-semibold text-white">
+                                  Izin Operasi Data
+                                </div>
+                                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                  <span className="text-xs text-[#FAF2F5]">
+                                    Izinkan Tambah Data Baru
+                                  </span>
+                                  <input
+                                    type="checkbox"
+                                    checked={editUserPerms.canCreate}
+                                    onChange={(e) =>
+                                      setEditUserPerms((p) => ({
+                                        ...p,
+                                        canCreate: e.target.checked,
+                                      }))
+                                    }
+                                    className="w-4 h-4 accent-[#9b0923]"
+                                  />
+                                </label>
+                                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                  <span className="text-xs text-[#FAF2F5]">Izinkan Edit Data</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={editUserPerms.canEdit}
+                                    onChange={(e) =>
+                                      setEditUserPerms((p) => ({ ...p, canEdit: e.target.checked }))
+                                    }
+                                    className="w-4 h-4 accent-[#9b0923]"
+                                  />
+                                </label>
+                                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                  <span className="text-xs text-[#FAF2F5]">Izinkan Hapus Data</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={editUserPerms.canDelete}
+                                    onChange={(e) =>
+                                      setEditUserPerms((p) => ({
+                                        ...p,
+                                        canDelete: e.target.checked,
+                                      }))
+                                    }
+                                    className="w-4 h-4 accent-[#9b0923]"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              Atur Ulang Kata Sandi (Opsional)
+                            </label>
+                            <input
+                              type="password"
+                              minLength={6}
+                              value={editUserNewPassword}
+                              onChange={(e) => setEditUserNewPassword(e.target.value)}
+                              placeholder="Kosongkan jika tidak mengubah kata sandi"
+                              className={inputClass}
+                            />
+                          </div>
+
+                          <div className="pt-2 flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingManagedUser(null)}
+                              className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingManagedUser}
+                              className="px-4 py-2 rounded-lg bg-[#9b0923] hover:bg-[#b4102e] disabled:opacity-60 text-white font-semibold"
+                            >
+                              {savingManagedUser ? 'Menyimpan...' : 'Simpan Perubahan'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </Modal>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={savingAccount}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap"
-                  >
-                    {savingAccount ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
-                  </button>
-                </div>
-              </form>
+                )}
+
+                {/* Akun Masuk & Keamanan Saya */}
+                {authUser && onUpdateAuthAccount && (
+                  <div>
+                    <div className={sectionTitleCls}>Akun Masuk &amp; Keamanan Saya</div>
+                    <div
+                      className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                    >
+                      <div className="px-4 py-3 flex items-center gap-3">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium news-ink">
+                            {authUser.username}
+                          </div>
+                          <div className="text-[11.5px] news-muted">
+                            {isAdminUtama
+                              ? 'Ubah username, email, atau kata sandi masuk dashboard SIPRAM.'
+                              : 'Ubah kata sandi akun Pengelola Data Anda.'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {authUser.isEnvAdmin ? (
+                        <div className="px-4 py-3.5 text-xs news-muted leading-relaxed">
+                          Anda sedang masuk menggunakan kredensial Environment Variables (
+                          <code className="font-mono news-ink-secondary">ADMIN_USERNAME</code> /{' '}
+                          <code className="font-mono news-ink-secondary">ADMIN_PASSCODE</code>).
+                          Anda dapat membuat akun Admin Utama atau Pengelola Data pada daftar di
+                          atas.
+                        </div>
+                      ) : (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!currentPassword) {
+                              onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                              return;
+                            }
+                            if (newPassword && newPassword.length < 6) {
+                              onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                              return;
+                            }
+                            if (newPassword && newPassword !== confirmNewPassword) {
+                              onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                              return;
+                            }
+                            setSavingAccount(true);
+                            const res = await onUpdateAuthAccount({
+                              currentPassword,
+                              newUsername: isAdminUtama
+                                ? accountUsername.trim() || undefined
+                                : undefined,
+                              newEmail: isAdminUtama ? accountEmail.trim() || undefined : undefined,
+                              newPassword: newPassword || undefined,
+                            });
+                            setSavingAccount(false);
+                            if (res.ok) {
+                              setCurrentPassword('');
+                              setNewPassword('');
+                              setConfirmNewPassword('');
+                              onNotify('Kredensial akun berhasil diperbarui.', 'success');
+                            } else {
+                              onNotify(
+                                res.error || 'Gagal memperbarui kredensial akun.',
+                                'error'
+                              );
+                            }
+                          }}
+                          className={`divide-y ${dividerCls}`}
+                        >
+                          {isAdminUtama && (
+                            <>
+                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                                  Username Baru
+                                </label>
+                                <input
+                                  type="text"
+                                  value={accountUsername}
+                                  onChange={(e) => setAccountUsername(e.target.value)}
+                                  placeholder={authUser.username}
+                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                                />
+                              </div>
+                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                                  Email Baru
+                                </label>
+                                <input
+                                  type="email"
+                                  value={accountEmail}
+                                  onChange={(e) => setAccountEmail(e.target.value)}
+                                  placeholder={authUser.email}
+                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                                />
+                              </div>
+                            </>
+                          )}
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Kata Sandi Baru
+                            </label>
+                            <input
+                              type="password"
+                              required={!isAdminUtama}
+                              value={newPassword}
+                              onChange={(e) => setNewPassword(e.target.value)}
+                              placeholder={
+                                isAdminUtama
+                                  ? 'Opsional — kosongkan bila tetap'
+                                  : 'Minimal 6 karakter'
+                              }
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Konfirmasi Sandi Baru
+                            </label>
+                            <input
+                              type="password"
+                              required={!isAdminUtama}
+                              value={confirmNewPassword}
+                              onChange={(e) => setConfirmNewPassword(e.target.value)}
+                              placeholder="Ulangi kata sandi baru"
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Kata Sandi Saat Ini
+                            </label>
+                            <input
+                              required
+                              type="password"
+                              value={currentPassword}
+                              onChange={(e) => setCurrentPassword(e.target.value)}
+                              placeholder="Wajib untuk konfirmasi"
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-3 flex justify-end">
+                            <button
+                              type="submit"
+                              disabled={savingAccount}
+                              className="px-4 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition-all"
+                            >
+                              {savingAccount ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {/* TAB 3: EKSPOR/IMPOR — Ekspor/Impor Data & Sinkronisasi Cloud Firestore */}
-        {settingsTab === 'ekspor-impor' && (
-          <>
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-5">
-              <h2 className="font-semibold text-white">Ekspor &amp; Impor Data</h2>
+            {/* TAB 5: PENYIMPANAN & DATA (Unified Storage + Sync + Backup + Restore + Reset) */}
+            {settingsTab === 'data' && (
+              <div className="space-y-5 max-w-3xl">
+                <div>
+                  <div className={sectionTitleCls}>Cloud Firestore &amp; Ringkasan Data</div>
+                  <div
+                    className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                  >
+                    <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <Cloud className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium news-ink">
+                            Status Sinkronisasi
+                          </div>
+                          <div className="text-[11.5px] news-muted truncate tabular-nums">
+                            {firestoreError ? (
+                              <span className="text-rose-500">{firestoreError}</span>
+                            ) : data.lastSyncedAt ? (
+                              `Sinkronisasi terakhir: ${new Date(data.lastSyncedAt).toLocaleString('id-ID')}`
+                            ) : (
+                              'Terhubung ke Firebase Cloud Firestore'
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSyncing}
+                        onClick={() => onSyncGas('')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                        <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
+                      </button>
+                    </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 space-y-3 flex flex-col justify-between">
-                  <div className="text-sm font-semibold text-white">Ekspor JSON</div>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        downloadJSON('ekspor_data_sipramya', data);
-                        onNotify('File ekspor JSON berhasil diunduh.', 'success');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-semibold whitespace-nowrap"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Unduh Ekspor JSON</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await copyJSONToClipboard(JSON.stringify(data, null, 2));
-                        onNotify(
-                          ok
-                            ? 'Seluruh data JSON berhasil disalin ke clipboard.'
-                            : 'Gagal menyalin data JSON.',
-                          ok ? 'success' : 'error'
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-xs font-semibold text-[#F8EEF1] whitespace-nowrap"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Salin JSON</span>
-                    </button>
+                    {storageStats && (
+                      <div className="px-4 py-3 space-y-2.5">
+                        <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                          <span className="font-medium news-ink">
+                            Total {storageStats.totalItems} entri tersimpan
+                          </span>
+                          <span className="font-mono news-muted">{storageStats.sizeLabel}</span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums pt-0.5">
+                          <div>
+                            <div className="text-[11px] news-muted">Pengurus &amp; Pembina</div>
+                            <div className="font-mono font-semibold news-ink mt-0.5">
+                              {data.pengurus.length} / {data.pembina.length}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] news-muted">Anggota &amp; Org</div>
+                            <div className="font-mono font-semibold news-ink mt-0.5">
+                              {data.anggota.length} / {data.organisasi.length}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] news-muted">Inventaris</div>
+                            <div className="font-mono font-semibold news-ink mt-0.5">
+                              {data.inventaris.length} item
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] news-muted">Agenda &amp; Peserta</div>
+                            <div className="font-mono font-semibold news-ink mt-0.5">
+                              {data.agenda.length} / {data.pesertaAgenda.length}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] p-4 space-y-3 flex flex-col justify-between">
-                  <div className="text-sm font-semibold text-white">Impor JSON</div>
-                  <div className="pt-1">
+                <div>
+                  <div className={sectionTitleCls}>Cadangkan &amp; Pulihkan</div>
+                  <div
+                    className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                  >
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -2728,168 +3178,224 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         e.target.value = '';
                       }}
                     />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadJSON('backup_sipramuka_lengkap', data);
+                        onNotify('File cadangan JSON lengkap berhasil diunduh.', 'success');
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </span>
+                        <div>
+                          <div className="text-[13px] font-medium news-ink">
+                            Unduh Cadangan Database (JSON)
+                          </div>
+                          <div className="text-[11.5px] news-muted">
+                            Simpan seluruh data aplikasi ke perangkat sebagai arsip cadangan.
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 news-muted opacity-60 shrink-0" />
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#4E2231] bg-[#1F0B12] hover:bg-[#2C101A] text-xs font-semibold text-[#F8EEF1] whitespace-nowrap"
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Pilih &amp; Impor File JSON</span>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                        </span>
+                        <div>
+                          <div className="text-[13px] font-medium news-ink">
+                            Pulihkan dari File JSON
+                          </div>
+                          <div className="text-[11.5px] news-muted">
+                            Muat ulang seluruh data dari file cadangan JSON sebelumnya.
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 news-muted opacity-60 shrink-0" />
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* Status Sinkronisasi Cloud Firestore */}
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex items-center justify-center text-emerald-400 shrink-0">
-                    <Cloud className="w-4 h-4" />
-                  </div>
+                {isAdminUtama && (
                   <div>
-                    <h2 className="font-semibold text-white">Sinkronisasi Data</h2>
-                    {firestoreError && (
-                      <p className="text-xs text-rose-400 mt-0.5">{firestoreError}</p>
-                    )}
+                    <div className={sectionTitleCls}>Pemulihan Template Awal</div>
+                    <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                      <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-medium news-ink">
+                              Reset Template Awal
+                            </div>
+                            <div className="text-[11.5px] news-muted">
+                              Mengembalikan seluruh data contoh ke kondisi awal.
+                            </div>
+                          </div>
+                        </div>
+                        <div className="shrink-0 self-start sm:self-center">
+                          {confirmResetSeed ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmResetSeed(false);
+                                  onResetSeed();
+                                }}
+                                className="px-3.5 py-1.5 rounded-[10px] bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                              >
+                                Konfirmasi Reset
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResetSeed(false)}
+                                className={`px-3 py-1.5 rounded-[10px] text-xs font-medium whitespace-nowrap cursor-pointer ${secondaryBtnCls}`}
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmResetSeed(true)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                                isLightMode
+                                  ? 'bg-rose-500/[0.08] text-rose-600 hover:bg-rose-500/[0.15]'
+                                  : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                              }`}
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Muat Template</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isSyncing}
-                  onClick={() => onSyncGas('')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Firestore'}</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
-                <div className="rounded-lg border border-[#3D1A26] bg-[#16070C] px-3 py-2">
-                  <div className="text-[#9C7683]">Pengurus &amp; Pembina</div>
-                  <div className="font-mono font-semibold text-white mt-0.5">
-                    {data.pengurus.length} / {data.pembina.length}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#3D1A26] bg-[#16070C] px-3 py-2">
-                  <div className="text-[#9C7683]">Anggota &amp; Org</div>
-                  <div className="font-mono font-semibold text-white mt-0.5">
-                    {data.anggota.length} / {data.organisasi.length}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#3D1A26] bg-[#16070C] px-3 py-2">
-                  <div className="text-[#9C7683]">Inventaris</div>
-                  <div className="font-mono font-semibold text-white mt-0.5">
-                    {data.inventaris.length} item
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#3D1A26] bg-[#16070C] px-3 py-2">
-                  <div className="text-[#9C7683]">Agenda &amp; Peserta</div>
-                  <div className="font-mono font-semibold text-white mt-0.5">
-                    {data.agenda.length} / {data.pesertaAgenda.length}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* TAB 4: RESET/BACKUP — Cadangan Database & Muat Template Awal */}
-        {settingsTab === 'reset-backup' && (
-          <>
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="font-semibold text-white">Backup Database</h2>
-                {data.lastSyncedAt && (
-                  <p className="text-[11px] text-[#9C7683] tabular-nums">
-                    Sinkronisasi terakhir:{' '}
-                    <span className="font-mono text-[#DFC7CF]">
-                      {new Date(data.lastSyncedAt).toLocaleString('id-ID')}
-                    </span>
-                  </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  downloadJSON('backup_sipramuka_lengkap', data);
-                  onNotify('File cadangan JSON berhasil diunduh.', 'success');
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-xs font-semibold text-white whitespace-nowrap shrink-0 self-start sm:self-center"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Backup JSON</span>
-              </button>
-            </div>
+            )}
 
-            {isAdminUtama && (
-              <div className="bg-[#1F0B12] rounded-xl border border-rose-900/60 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h2 className="font-semibold text-white">Reset Template Awal</h2>
+            {/* TAB 6: TENTANG (Clean AppleOS General > About) */}
+            {settingsTab === 'tentang' && (
+              <div className="space-y-5 max-w-3xl">
+                <div className={`rounded-[20px] p-5 flex items-center gap-4 ${groupSurface}`}>
+                  <div
+                    className={`w-14 h-14 rounded-[16px] flex items-center justify-center p-2 shrink-0 overflow-hidden ${
+                      isLightMode ? 'bg-[#9b0923]/[0.08]' : 'bg-[#9b0923]/25'
+                    }`}
+                  >
+                    <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[17px] font-bold tracking-tight news-ink">
+                      {settings.memberAppName || 'SIPRAM'}
+                    </div>
+                    <div className="text-xs news-muted truncate">
+                      {settings.namaGugusDepan || 'DKR Selaawi'} · Sistem Informasi &amp; Kegiatan
+                    </div>
+                  </div>
                 </div>
 
-                <div className="shrink-0 self-start sm:self-center">
-                  {confirmResetSeed ? (
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmResetSeed(false);
-                          onResetSeed();
-                        }}
-                        className="px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold whitespace-nowrap"
-                      >
-                        Konfirmasi Reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmResetSeed(false)}
-                        className="px-3 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:text-white text-xs font-medium whitespace-nowrap"
-                      >
-                        Batal
-                      </button>
+                <div>
+                  <div className={sectionTitleCls}>Informasi Sistem</div>
+                  <div
+                    className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                  >
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-4 text-[13px]">
+                      <span className="news-ink">Gugus Depan</span>
+                      <span className="news-muted truncate">{settings.namaGugusDepan || '-'}</span>
                     </div>
-                  ) : (
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-4 text-[13px]">
+                      <span className="news-ink">Email Kontak Admin</span>
+                      <span className="news-muted truncate">
+                        {settings.emailAdmin || authAccountEmail || '-'}
+                      </span>
+                    </div>
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-4 text-[13px]">
+                      <span className="news-ink">Basis Data Cloud</span>
+                      <span
+                        className={`text-[12px] font-medium ${
+                          firestoreError ? 'text-rose-500' : 'text-emerald-500'
+                        }`}
+                      >
+                        {firestoreError ? 'Gangguan koneksi' : 'Cloud Firestore aktif'}
+                      </span>
+                    </div>
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-4 text-[13px]">
+                      <span className="news-ink">Status Aplikasi Perangkat</span>
+                      <span className="news-muted text-[12px]">
+                        {pwaInstall?.isInstalled ? 'Terpasang' : 'Berjalan di browser'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className={sectionTitleCls}>Pasang di Perangkat</div>
+                  <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
                     <button
                       type="button"
-                      onClick={() => setConfirmResetSeed(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-900/70 text-rose-400 hover:bg-rose-950/60 text-xs font-semibold whitespace-nowrap"
+                      onClick={() => setIsAppDownloadModalOpen(true)}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Muat Template Awal</span>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                        </span>
+                        <div>
+                          <div className="text-[13px] font-medium news-ink">
+                            Unduh &amp; Panduan Instalasi
+                          </div>
+                          <div className="text-[11.5px] news-muted">
+                            Android, iOS, Windows, dan macOS
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 news-muted opacity-60 shrink-0" />
                     </button>
-                  )}
+                  </div>
                 </div>
+
+                <p className="text-center text-[11px] news-muted pt-1">
+                  © {new Date().getFullYear()} {settings.namaGugusDepan || 'DKR Selaawi'}
+                </p>
               </div>
             )}
-          </>
-        )}
 
-        {/* Footer Khusus Menu Pengaturan */}
-        <SipramyaDownloadCard
-          pwaInstall={pwaInstall}
-          appUrl={typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota'}
-          installerUrls={{
-            android: settings.downloadUrlAndroidApk,
-            windows: settings.downloadUrlWindows,
-            macos: settings.downloadUrlMacos,
-            ios: settings.downloadUrlIos,
-          }}
-          organizationName={settings.namaGugusDepan}
-          contactEmail={settings.emailAdmin ?? authAccountEmail}
-          publicFormUrl={buildPublicMemberFormUrl(settings.publicFormBaseUrl)}
-          onOpenPublicMemberForm={onOpenPublicMemberForm}
-          onNavigateSettingsTab={(tab) => {
-            setSettingsTab(tab);
-            if (typeof window !== 'undefined') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          }}
-          onNotify={onNotify}
-        />
+            <SipramyaAppDownloadModal
+              isOpen={isAppDownloadModalOpen}
+              onClose={() => setIsAppDownloadModalOpen(false)}
+              pwaInstall={pwaInstall}
+              appUrl={appMemberUrl}
+              installerUrls={{
+                android: settings.downloadUrlAndroidApk,
+                windows: settings.downloadUrlWindows,
+                macos: settings.downloadUrlMacos,
+                ios: settings.downloadUrlIos,
+              }}
+              onNotify={onNotify}
+            />
+          </div>
         </div>
       </div>
     );
@@ -2928,7 +3434,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-white">Daftar Agenda Kegiatan Pramuka</h2>
           <p className="text-xs text-[#B894A1] mt-0.5 tabular-nums">
@@ -2967,7 +3473,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               ref={(el) => {
                 agendaCardRefs.current[ev.id] = el;
               }}
-              className={`bg-[#1F0B12] rounded-xl border p-5 space-y-4 scroll-mt-24 transition-all duration-300 ${
+              className={`bg-[#1F0B12] rounded-[20px] border p-5 space-y-4 scroll-mt-24 transition-all duration-300 ${
                 isHighlighted
                   ? 'border-rose-400 ring-2 ring-rose-500/70 shadow-lg shadow-rose-500/20'
                   : 'border-[#3D1A26]'

@@ -552,7 +552,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
       {currentTab === 'surat-menyurat' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Arsip Surat</span>
                 <FileText className="w-4 h-4 text-rose-300" />
@@ -561,7 +561,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {suratStats.total}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Surat Masuk</span>
                 <ArrowDownLeft className="w-4 h-4 text-emerald-400" />
@@ -570,7 +570,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {suratStats.masuk}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Surat Keluar</span>
                 <ArrowUpRight className="w-4 h-4 text-amber-400" />
@@ -579,7 +579,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {suratStats.keluar}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Lampiran PDF</span>
                 <Paperclip className="w-4 h-4 text-amber-400" />
@@ -590,7 +590,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -653,7 +653,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
@@ -775,7 +775,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
       {currentTab === 'e-proposal-lpj' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Dokumen</span>
                 <FileSpreadsheet className="w-4 h-4 text-rose-300" />
@@ -784,7 +784,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {dokStats.total}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Diajukan</span>
                 <Clock className="w-4 h-4 text-amber-400" />
@@ -793,7 +793,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {dokStats.diajukan}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Perlu Revisi</span>
                 <ClipboardList className="w-4 h-4 text-amber-400" />
@@ -802,7 +802,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {dokStats.revisi}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Disetujui</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -813,7 +813,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -900,7 +900,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 return (
                   <div
                     key={dok.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
@@ -1036,7 +1036,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
       {currentTab === 'notulensi-rapat' && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Arsip Rapat</span>
                 <ClipboardList className="w-4 h-4 text-rose-300" />
@@ -1045,7 +1045,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {notulensiStats.total}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Tingkat Kehadiran</span>
                 <UserCheck className="w-4 h-4 text-emerald-400" />
@@ -1054,7 +1054,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 {notulensiStats.rataKehadiran}%
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Rapat Terakhir</span>
                 <Calendar className="w-4 h-4 text-amber-400" />
@@ -1065,7 +1065,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -1114,7 +1114,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 return (
                   <div
                     key={rapat.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-4"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-4"
                   >
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
@@ -1939,7 +1939,7 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                 </form>
               )}
 
-              <div className="rounded-xl border border-[#331520] bg-[#16070C] overflow-hidden">
+              <div className="rounded-[20px] border border-[#331520] bg-[#16070C] overflow-hidden">
                 {detailNotulensi.daftarHadir.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#9C7683]">
                     Belum ada peserta pada daftar hadir rapat ini.

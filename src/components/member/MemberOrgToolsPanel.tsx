@@ -162,7 +162,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
       </div>
 
       {/* Kotak Masuk Izin, Surat & Aspirasi */}
-      <section className="mref-card rounded-3xl p-5 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
@@ -195,7 +195,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
         {loadingInbox ? (
           <div className="py-6 text-center text-xs mref-muted">Memuat kotak masuk unit...</div>
         ) : filteredInbox.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-6 text-center space-y-1">
+          <div className="rounded-[20px] mref-surface-muted p-6 text-center space-y-1">
             <Inbox className="w-6 h-6 mx-auto mref-muted opacity-70" />
             <div className="text-xs font-bold mref-ink">Belum Ada Pengajuan Masuk</div>
             <p className="text-[11px] mref-muted">
@@ -207,7 +207,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
             {filteredInbox.map((item) => (
               <div
                 key={item.id}
-                className="rounded-2xl mref-surface-muted p-4 space-y-2.5 border mref-hairline"
+                className="rounded-[20px] mref-surface-muted p-4 space-y-2.5 border mref-hairline"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -277,7 +277,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
       </section>
 
       {/* Antrean Uji SKU / TKK Anggota Unit */}
-      <section className="mref-card rounded-3xl p-5 space-y-3.5">
+      <section className="mref-card rounded-[20px] p-5 space-y-3.5">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
             <Award className="w-4 h-4" />
@@ -293,7 +293,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
         </div>
 
         {unitKarierRequests.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-6 text-center text-xs mref-muted">
+          <div className="rounded-[20px] mref-surface-muted p-6 text-center text-xs mref-muted">
             Belum ada pengajuan uji SKU/TKK dari anggota {activeOrgName}.
           </div>
         ) : (
@@ -301,7 +301,7 @@ export const OrgAspirasiSkuView: React.FC<OrgAspirasiSkuViewProps> = ({
             {unitKarierRequests.map((kr) => (
               <div
                 key={kr.id}
-                className="rounded-2xl mref-surface-muted p-4 space-y-2.5 border mref-hairline"
+                className="rounded-[20px] mref-surface-muted p-4 space-y-2.5 border mref-hairline"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -433,7 +433,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
       </div>
 
       {/* Peminjaman Aktif Unit */}
-      <section className="mref-card rounded-3xl p-5 space-y-3.5">
+      <section className="mref-card rounded-[20px] p-5 space-y-3.5">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
             <ClipboardList className="w-4 h-4" />
@@ -449,7 +449,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
         </div>
 
         {unitLoans.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-6 text-center text-xs mref-muted">
+          <div className="rounded-[20px] mref-surface-muted p-6 text-center text-xs mref-muted">
             Belum ada catatan peminjaman inventaris oleh anggota unit ini.
           </div>
         ) : (
@@ -462,7 +462,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
               return (
                 <div
                   key={loan.id}
-                  className={`rounded-2xl mref-surface-muted p-4 flex flex-wrap items-center justify-between gap-3 border ${
+                  className={`rounded-[20px] mref-surface-muted p-4 flex flex-wrap items-center justify-between gap-3 border ${
                     isOverdue ? 'border-rose-500/40' : 'mref-hairline'
                   }`}
                 >
@@ -519,7 +519,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
       </section>
 
       {/* Daftar Perlengkapan Sanggar */}
-      <section className="mref-card rounded-3xl p-5 space-y-3.5">
+      <section className="mref-card rounded-[20px] p-5 space-y-3.5">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
             <Box className="w-4 h-4" />
@@ -531,7 +531,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
         </div>
 
         {unitInventaris.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-6 text-center text-xs mref-muted">
+          <div className="rounded-[20px] mref-surface-muted p-6 text-center text-xs mref-muted">
             Belum ada data inventaris tercatat.
           </div>
         ) : (
@@ -544,7 +544,7 @@ export const OrgInventarisUnitView: React.FC<OrgInventarisUnitViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl mref-surface-muted p-3.5 flex items-center justify-between gap-2 border mref-hairline"
+                  className="rounded-[20px] mref-surface-muted p-3.5 flex items-center justify-between gap-2 border mref-hairline"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-extrabold mref-ink truncate">{item.nama}</div>

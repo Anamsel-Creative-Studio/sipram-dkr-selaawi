@@ -138,7 +138,7 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
         <article
           className={`${
             isDesktopLayout ? 'xl:col-span-8' : ''
-          } mref-card rounded-[26px] overflow-hidden min-w-0`}
+          } mref-card rounded-[20px] overflow-hidden min-w-0`}
         >
           {/* Article Cover Image */}
           <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-slate-900/15">
@@ -254,7 +254,7 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectArticle(item)}
-                  className="group w-full text-left mref-card-interactive rounded-[22px] p-3 flex items-center gap-3 cursor-pointer"
+                  className="group w-full text-left mref-card-interactive rounded-[20px] p-3 flex items-center gap-3 cursor-pointer"
                 >
                   <div className="w-20 h-[72px] rounded-[14px] overflow-hidden shrink-0 bg-slate-900/10">
                     <EditorialCoverImage

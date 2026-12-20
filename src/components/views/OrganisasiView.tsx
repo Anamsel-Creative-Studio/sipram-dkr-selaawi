@@ -54,7 +54,7 @@ interface OrganisasiViewProps {
 const inputClass =
   'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
-const sectionCardClass = 'rounded-xl border border-[#3D1A26] bg-[#18070D] overflow-hidden';
+const sectionCardClass = 'rounded-[20px] border border-[#3D1A26] bg-[#18070D] overflow-hidden';
 
 const sectionHeaderClass = 'px-5 py-3.5 border-b border-[#331520] flex items-center gap-2.5';
 
@@ -549,7 +549,7 @@ const PasbaraMemberForm: React.FC<PasbaraMemberFormProps> = ({
             />
 
             {isProcessingPhoto ? (
-              <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
+              <div className="rounded-[20px] border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
                 <div className="flex items-center justify-center text-rose-300">
                   <Loader2 className="w-5 h-5 animate-spin" />
                 </div>
@@ -561,7 +561,7 @@ const PasbaraMemberForm: React.FC<PasbaraMemberFormProps> = ({
                 </p>
               </div>
             ) : foto ? (
-              <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div className="rounded-[20px] border border-[#4E2231] bg-[#14050A] p-4 flex flex-col sm:flex-row items-center gap-4">
                 <div className="w-24 h-24 rounded-lg border border-[#4E2231] bg-[#1D0B12] bg-[radial-gradient(#4E2231_1px,transparent_1px)] [background-size:10px_10px] overflow-hidden shrink-0 flex items-end justify-center">
                   <img
                     src={foto}
@@ -1394,7 +1394,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
             </div>
 
             {canAddPengurus && showAddPengurus && (
-              <div className="glass-modal-subcard rounded-xl border border-[#4E2231] bg-[#18070D] p-4 space-y-3.5">
+              <div className="glass-modal-subcard rounded-[20px] border border-[#4E2231] bg-[#18070D] p-4 space-y-3.5">
                 <div>
                   <h5 className="text-xs font-semibold text-white">
                     Pilih Anggota dari Kelola Anggota
@@ -1542,7 +1542,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
             )}
 
             {matchingPengurus.length === 0 ? (
-              <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] p-6 text-center space-y-1.5">
+              <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] p-6 text-center space-y-1.5">
                 <p className="text-xs font-medium text-[#FAF2F5]">
                   Belum ada pengurus yang terhubung dengan satuan ini.
                 </p>
@@ -1551,7 +1551,7 @@ const OrganisasiForm: React.FC<OrganisasiFormProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
+              <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
                 {matchingPengurus.map((p) => (
                   <div
                     key={p.id}
@@ -1951,13 +1951,13 @@ const OrganisasiDetailContent: React.FC<OrganisasiDetailContentProps> = ({
               </div>
 
               {totalPembinaCount === 0 ? (
-                <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] p-5 text-center">
+                <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] p-5 text-center">
                   <p className="text-xs text-[#B894A1]">
                     Belum ada data pembina yang terhubung dengan organisasi ini.
                   </p>
                 </div>
               ) : (
-                <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
+                <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
                   {matchingPembina.map((pb) => (
                     <div
                       key={pb.id}
@@ -2029,13 +2029,13 @@ const OrganisasiDetailContent: React.FC<OrganisasiDetailContentProps> = ({
               </div>
 
               {matchingPengurus.length === 0 ? (
-                <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] p-5 text-center">
+                <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] p-5 text-center">
                   <p className="text-xs text-[#B894A1]">
                     Belum ada pengurus yang terhubung dengan organisasi ini.
                   </p>
                 </div>
               ) : (
-                <div className="glass-modal-subcard rounded-xl border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
+                <div className="glass-modal-subcard rounded-[20px] border border-[#3D1A26] bg-[#18070D] divide-y divide-[#331520] overflow-hidden">
                   {matchingPengurus.map((p) => (
                     <div
                       key={p.id}
@@ -2387,7 +2387,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
         <>
           {currentTab === 'ambacana' ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Total Unit Ambacana</span>
                   <Shield className="w-4 h-4 text-rose-300" />
@@ -2396,7 +2396,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   {orgStats.totalUnit}
                 </div>
               </div>
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Total Anggota Ambacana</span>
                   <Users className="w-4 h-4 text-emerald-400" />
@@ -2405,7 +2405,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   {orgStats.totalAnggota}
                 </div>
               </div>
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Pembina Terhubung</span>
                   <Building2 className="w-4 h-4 text-amber-400" />
@@ -2417,7 +2417,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Total Satuan</span>
                   <Building2 className="w-4 h-4 text-rose-300" />
@@ -2426,7 +2426,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   {orgStats.totalSatuan}
                 </div>
               </div>
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Unit Ambalan</span>
                   <Flag className="w-4 h-4 text-emerald-400" />
@@ -2435,7 +2435,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   {orgStats.ambalanCount}
                 </div>
               </div>
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Unit Racana</span>
                   <Layers className="w-4 h-4 text-amber-400" />
@@ -2444,7 +2444,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                   {orgStats.racanaCount}
                 </div>
               </div>
-              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+              <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
                 <div className="flex items-center justify-between text-xs text-[#B894A1]">
                   <span>Total Anggota</span>
                   <Users className="w-4 h-4 text-rose-400" />
@@ -2456,7 +2456,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
             </div>
           )}
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2574,7 +2574,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 return (
                   <div
                     key={org.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden"
                   >
                     {/* Header Organisasi */}
                     <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2806,7 +2806,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
       {currentTab === 'pasbara-14' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Angkatan</span>
                 <Layers className="w-4 h-4 text-rose-300" />
@@ -2815,7 +2815,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 {pasbaraStats.totalAngkatan}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Angkatan Aktif</span>
                 <Flag className="w-4 h-4 text-emerald-400" />
@@ -2824,7 +2824,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 {pasbaraStats.aktifAngkatan}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Total Anggota Pasbara 14</span>
                 <Users className="w-4 h-4 text-amber-400" />
@@ -2833,7 +2833,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 {pasbaraStats.totalAnggota}
               </div>
             </div>
-            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-xl p-4">
+            <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-4">
               <div className="flex items-center justify-between text-xs text-[#B894A1]">
                 <span>Komposisi Pa / Pi</span>
                 <Shield className="w-4 h-4 text-rose-400" />
@@ -2844,7 +2844,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-md">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2936,7 +2936,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                 return (
                   <div
                     key={angkatan.id}
-                    className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden"
+                    className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden"
                   >
                     {/* Header Angkatan */}
                     <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -3439,7 +3439,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                         Belum ada panitia pelaksana ditambahkan.
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] divide-y divide-[#331520] overflow-hidden">
+                      <div className="rounded-[20px] border border-[#3D1A26] bg-[#16070C] divide-y divide-[#331520] overflow-hidden">
                         {editingAngkatan.panitiaPelaksana.map((panitia) => (
                           <div
                             key={panitia.id}
@@ -3523,7 +3523,7 @@ export const OrganisasiView: React.FC<OrganisasiViewProps> = ({
                       )}
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-[#3D1A26] bg-[#16070C] divide-y divide-[#331520] overflow-hidden">
+                    <div className="rounded-[20px] border border-[#3D1A26] bg-[#16070C] divide-y divide-[#331520] overflow-hidden">
                       {editingAngkatan.anggota.map((m, mIdx) => (
                         <div key={m.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
                           <div className="flex items-center gap-3 min-w-0">

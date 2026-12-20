@@ -462,7 +462,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
       {/* Kolom Kiri: Scanner Webcam, Input Manual, & Tautan Check-in Google Lens */}
       <div className="lg:col-span-7 space-y-5">
         {/* Card 1: Scanner Kamera Laptop / Webcam */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-4">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-white">Scanner Kamera Laptop / Webcam</h2>
             <span
@@ -602,7 +602,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
         </div>
 
         {/* Card 2: Input Manual ID Peserta / Token / URL Hasil Scan */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-3">
           <label
             htmlFor="manual-checkin-input"
             className="block text-sm font-semibold text-white"
@@ -628,7 +628,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
         </div>
 
         {/* Card 3: Tautan QR KTA & Check-in via Kamera HP / Google Lens */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-3">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white">
             Tautan QR KTA &amp; Check-in via Kamera HP / Google Lens
           </h3>
@@ -664,7 +664,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
       {/* Kolom Kanan: Hasil Verifikasi Terakhir (KTA) & Log Pemindaian Terbaru */}
       <div className="lg:col-span-5 space-y-5">
         {/* Card 1: Hasil Verifikasi Terakhir */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-5 space-y-4">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-white">Hasil Verifikasi Terakhir</h3>
             {lastResult && (
@@ -743,7 +743,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
         </div>
 
         {/* Card 2: Log Pemindaian Terbaru */}
-        <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+        <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
           <div className="px-5 py-4 border-b border-[#3D1A26] flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-white">Log Pemindaian Terbaru</h3>
             <span className="text-xs font-mono text-[#9C7683] tabular-nums">

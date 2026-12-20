@@ -686,6 +686,102 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
     [addToast]
   );
 
+  const registerPublicOrg = useCallback(
+    async (payload: {
+      nama: string;
+      jenis: Organisasi['jenis'];
+      pangkalan: string;
+      pembina: string;
+      ketua?: string;
+      email: string;
+      telepon: string;
+      alamat?: string;
+      kode?: string;
+      username?: string;
+      password?: string;
+      logo?: string;
+    }): Promise<{
+      ok: boolean;
+      organisasi?: Organisasi;
+      credentials?: { username: string; password: string; loginUrl: string };
+      emailSent?: boolean;
+      emailError?: string;
+      error?: string;
+    }> => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
+      try {
+        const preparedLogo =
+          payload.logo && payload.logo.length > 450_000
+            ? await compressImageDataUrlForFirestore(payload.logo)
+            : payload.logo;
+
+        const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+        const res = await fetch('/api/auth/public-org-register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            ...payload,
+            logo: preparedLogo,
+            appOrigin,
+          }),
+        });
+
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          organisasi?: Organisasi;
+          credentials?: { username: string; password: string; loginUrl: string };
+          emailSent?: boolean;
+          emailError?: string;
+          error?: string;
+        };
+
+        if (!res.ok || !json.ok || !json.organisasi) {
+          return {
+            ok: false,
+            error: json.error || 'Terjadi kendala saat menyimpan pendaftaran organisasi.',
+          };
+        }
+
+        const createdOrg = json.organisasi;
+        setData((prev) => ({
+          ...prev,
+          organisasi: prev.organisasi.some((existing) => existing.id === createdOrg.id)
+            ? prev.organisasi
+            : [...prev.organisasi, createdOrg],
+          lastSyncedAt: new Date().toISOString(),
+        }));
+
+        addToast(
+          json.emailSent
+            ? `Pendaftaran ${createdOrg.nama} berhasil & detail akun dikirim ke email.`
+            : `Pendaftaran ${createdOrg.nama} berhasil dan akun organisasi siap digunakan.`,
+          'success'
+        );
+
+        return {
+          ok: true,
+          organisasi: createdOrg,
+          credentials: json.credentials,
+          emailSent: json.emailSent,
+          emailError: json.emailError,
+        };
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        const msg = isAbort
+          ? 'Sinkronisasi server membutuhkan waktu terlalu lama. Silakan coba kembali.'
+          : err instanceof Error
+            ? err.message
+            : 'Gagal terhubung ke server pendaftaran.';
+        return { ok: false, error: msg };
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    },
+    [addToast]
+  );
+
   const updatePengurus = useCallback(
     (id: number, updates: Partial<Pengurus>) => {
       const current = dataRef.current;
@@ -2508,6 +2604,7 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
     addAnggota,
     submitPublicAnggota,
     registerPublicMember,
+    registerPublicOrg,
     updateAnggota,
     deleteAnggota,
     addPartisipanKarier,

@@ -239,7 +239,7 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        <div className="relative rounded-2xl overflow-hidden bg-black/80 border border-white/12 aspect-[4/3] flex items-center justify-center">
+        <div className="relative rounded-[20px] overflow-hidden bg-black/80 border border-white/12 aspect-[4/3] flex items-center justify-center">
           <video
             ref={videoRef}
             playsInline
@@ -250,13 +250,13 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
 
           {cameraStatus === 'active' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="w-48 h-48 rounded-2xl border-2 border-rose-400/80" />
+              <div className="w-48 h-48 rounded-[20px] border-2 border-rose-400/80" />
             </div>
           )}
 
           {cameraStatus !== 'active' && (
             <div className="p-6 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#9b0923]/20 border border-rose-500/35 flex items-center justify-center mx-auto text-[#ff455f]">
+              <div className="w-12 h-12 rounded-[20px] bg-[#9b0923]/20 border border-rose-500/35 flex items-center justify-center mx-auto text-[#ff455f]">
                 <QrCode className="w-6 h-6" />
               </div>
               <p className="text-xs text-[#AEAEB2] max-w-xs mx-auto leading-relaxed">

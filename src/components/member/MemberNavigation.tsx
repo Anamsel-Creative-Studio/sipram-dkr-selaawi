@@ -93,7 +93,7 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
     return null;
   }
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 relative z-10 m-3 mr-0 h-[calc(100%-24px)] rounded-[28px] mref-sidebar px-4 py-5 justify-between no-print">
+    <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 relative z-10 m-3 mr-0 h-[calc(100%-24px)] rounded-[20px] mref-sidebar px-4 py-5 justify-between no-print">
       <div className="space-y-6">
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-2">
@@ -165,7 +165,7 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('profil')}
-          className="w-full text-left mref-card-interactive rounded-[22px] p-3.5 space-y-3 cursor-pointer"
+          className="w-full text-left mref-card-interactive rounded-[20px] p-3.5 space-y-3 cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             {photoURL ? (

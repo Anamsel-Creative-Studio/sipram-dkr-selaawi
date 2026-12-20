@@ -321,7 +321,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
     <div className="space-y-4">
       {/* Hero Tier & Target Progress */}
       <section
-        className="rounded-3xl p-5 sm:p-6 text-white relative overflow-hidden"
+        className="rounded-[20px] p-5 sm:p-6 text-white relative overflow-hidden"
         style={{
           background: 'linear-gradient(135deg, #9b0923 0%, #6d0618 55%, #3d0410 100%)',
           boxShadow: '0 18px 34px -16px rgba(155, 9, 35, 0.55)',
@@ -346,7 +346,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
               </p>
             </div>
 
-            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-[20px] bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
               <Trophy className="w-6 h-6 text-amber-300" />
             </div>
           </div>
@@ -375,7 +375,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
       </section>
 
       {/* Rincian Sumber Poin */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 mref-accent" />
@@ -413,11 +413,11 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-2 border-t mref-hairline text-xs tabular-nums">
-          <div className="rounded-2xl mref-surface-muted px-3.5 py-2.5 flex items-center justify-between">
+          <div className="rounded-[20px] mref-surface-muted px-3.5 py-2.5 flex items-center justify-between">
             <span className="mref-muted">Tk. Ambalan</span>
             <span className="font-extrabold mref-ink">{entry.ambalanLevelPoints}</span>
           </div>
-          <div className="rounded-2xl mref-surface-muted px-3.5 py-2.5 flex items-center justify-between">
+          <div className="rounded-[20px] mref-surface-muted px-3.5 py-2.5 flex items-center justify-between">
             <span className="mref-muted">Tk. Kwartir</span>
             <span className="font-extrabold mref-accent">{entry.kwartirLevelPoints}</span>
           </div>
@@ -425,7 +425,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
       </section>
 
       {/* Misi Harian & Bulanan */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Target className="w-4 h-4 mref-accent" />
@@ -444,7 +444,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
             return (
               <div
                 key={m.id}
-                className="rounded-2xl mref-surface-muted border mref-hairline p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
+                className="rounded-[20px] mref-surface-muted border mref-hairline p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div
@@ -503,7 +503,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
       </section>
 
       {/* Koleksi Lencana Interaktif */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 mref-accent" />
@@ -540,7 +540,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
                 key={b.id}
                 type="button"
                 onClick={() => setSelectedBadgeId(selected ? null : b.id)}
-                className={`text-left rounded-2xl p-3 border transition-all cursor-pointer flex flex-col gap-2 ${
+                className={`text-left rounded-[20px] p-3 border transition-all cursor-pointer flex flex-col gap-2 ${
                   selected
                     ? 'ring-2 ring-[#9b0923] mref-surface-muted border-transparent'
                     : b.unlocked
@@ -579,7 +579,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
 
         {/* Selected Badge Detail Box */}
         {selectedBadge && (
-          <div className="rounded-2xl border border-[#9b0923]/25 bg-[#9b0923]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-[20px] border border-[#9b0923]/25 bg-[#9b0923]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-extrabold mref-ink">{selectedBadge.title}</span>

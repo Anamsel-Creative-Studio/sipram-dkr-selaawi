@@ -43,7 +43,7 @@ export const Modal: React.FC<ModalProps> = ({
       aria-labelledby="modal-heading"
     >
       <div
-        className={`glass-modal-panel animate-os-sheet mx-auto bg-[#230C15] text-[#F8EEF1] rounded-[26px] sm:rounded-[20px] border border-[#4E2231] shadow-2xl w-full ${maxWidthClass} overflow-hidden`}
+        className={`glass-modal-panel animate-os-sheet mx-auto bg-[#230C15] text-[#F8EEF1] rounded-[20px] sm:rounded-[20px] border border-[#4E2231] shadow-2xl w-full ${maxWidthClass} overflow-hidden`}
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
           <span className="w-9 h-1 rounded-full bg-slate-400/45" />

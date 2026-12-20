@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -64,6 +64,7 @@ interface LoginViewProps {
     memberProfile: MemberAccountProfile;
   }) => void;
   onOpenPublicForm?: () => void;
+  onOpenOrgPublicForm?: () => void;
 }
 
 const ROLE_OPTIONS: Array<{
@@ -115,6 +116,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onMemberAuthenticated,
   onOrgAuthenticated,
   onOpenPublicForm,
+  onOpenOrgPublicForm,
 }) => {
   const [selectedRole, setSelectedRole] = useState<LoginRole>(initialRole);
   const [biometricPref, setBiometricPref] = useState<BiometricPreference | null>(() =>
@@ -441,7 +443,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             backdropFilter: 'blur(26px) saturate(165%)',
             WebkitBackdropFilter: 'blur(26px) saturate(165%)',
           }}
-          className={`rounded-3xl p-6 sm:p-7 space-y-5 backdrop-blur-2xl transition-colors ${
+          className={`rounded-[20px] p-6 sm:p-7 space-y-5 backdrop-blur-2xl transition-colors ${
             isLight
               ? 'bg-white/70 text-slate-900 shadow-[0_20px_48px_-14px_rgba(15,23,42,0.14)]'
               : 'bg-[#180B10]/65 text-[#F8EEF1] shadow-[0_24px_52px_-14px_rgba(0,0,0,0.62)]'
@@ -473,7 +475,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div
             role="tablist"
             aria-label="Pilih peran masuk"
-            className={`grid grid-cols-3 gap-1 p-1 rounded-2xl border ${
+            className={`grid grid-cols-3 gap-1 p-1 rounded-[20px] border ${
               isLight
                 ? 'bg-slate-100 border-slate-200'
                 : 'bg-[#14050A] border-[#3A1723]'
@@ -656,26 +658,59 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </form>
           </div>
 
-          {onOpenPublicForm && (
-            <div
-              className={`border-t pt-4 space-y-2 ${
-                isLight ? 'border-slate-200' : 'border-[#331520]'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={onOpenPublicForm}
-                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                  isLight
-                    ? 'bg-rose-50 border-rose-200 text-[#800020] hover:bg-rose-100'
-                    : 'bg-gradient-to-r from-[#800020]/45 to-[#4C0519]/45 border-[#800020]/45 hover:border-rose-400 text-white'
+          <AnimatePresence mode="wait" initial={false}>
+            {selectedRole === 'anggota' && onOpenPublicForm && (
+              <motion.div
+                key="cta-anggota"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                className={`border-t pt-4 space-y-2 ${
+                  isLight ? 'border-slate-200' : 'border-[#331520]'
                 }`}
               >
-                <UserPlus className="w-4 h-4 shrink-0" />
-                <span>Daftar Anggota Baru</span>
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={onOpenPublicForm}
+                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    isLight
+                      ? 'bg-rose-50 border-rose-200 text-[#800020] hover:bg-rose-100'
+                      : 'bg-gradient-to-r from-[#800020]/45 to-[#4C0519]/45 border-[#800020]/45 hover:border-rose-400 text-white'
+                  }`}
+                >
+                  <UserPlus className="w-4 h-4 shrink-0" />
+                  <span>Daftar Anggota Baru</span>
+                </button>
+              </motion.div>
+            )}
+
+            {selectedRole === 'organisasi' && onOpenOrgPublicForm && (
+              <motion.div
+                key="cta-organisasi"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                className={`border-t pt-4 space-y-2 ${
+                  isLight ? 'border-slate-200' : 'border-[#331520]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={onOpenOrgPublicForm}
+                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    isLight
+                      ? 'bg-rose-50 border-rose-200 text-[#800020] hover:bg-rose-100'
+                      : 'bg-gradient-to-r from-[#800020]/45 to-[#4C0519]/45 border-[#800020]/45 hover:border-rose-400 text-white'
+                  }`}
+                >
+                  <Building2 className="w-4 h-4 shrink-0" />
+                  <span>Daftar Organisasi Baru</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 

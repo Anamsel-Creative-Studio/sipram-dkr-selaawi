@@ -75,7 +75,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold mref-ink">Direktori Anggota</h3>
@@ -116,7 +116,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
             value={ambalanFilter}
             onChange={(e) => setAmbalanFilter(e.target.value)}
             aria-label="Filter Ambalan"
-            className="mref-input px-3.5 py-2 rounded-2xl text-xs font-semibold"
+            className="mref-input px-3.5 py-2 rounded-[20px] text-xs font-semibold"
           >
             {ambalanOptions.map((opt) => (
               <option key={opt} value={opt}>
@@ -129,7 +129,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
             value={golonganFilter}
             onChange={(e) => setGolonganFilter(e.target.value)}
             aria-label="Filter Golongan"
-            className="mref-input px-3.5 py-2 rounded-2xl text-xs font-semibold"
+            className="mref-input px-3.5 py-2 rounded-[20px] text-xs font-semibold"
           >
             <option value="Semua">Semua Golongan</option>
             <option value="Siaga">Siaga</option>
@@ -141,12 +141,12 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
       </section>
 
       {loading ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+        <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
           <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-[#9b0923] animate-spin" />
           <div className="text-xs mref-muted">Memuat direktori anggota...</div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+        <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
           <Users className="w-8 h-8 mx-auto mref-muted opacity-70" />
           <div className="text-sm font-extrabold mref-ink">Anggota tidak ditemukan</div>
           <p className="text-xs mref-muted max-w-sm mx-auto">
@@ -162,7 +162,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
                 key={member.key}
                 type="button"
                 onClick={() => onSelectMember(member)}
-                className={`w-full text-left mref-card-interactive rounded-[22px] p-3.5 flex items-center justify-between gap-3 cursor-pointer ${
+                className={`w-full text-left mref-card-interactive rounded-[20px] p-3.5 flex items-center justify-between gap-3 cursor-pointer ${
                   member.isSelf ? 'ring-2 ring-[#9b0923]/35' : ''
                 }`}
               >

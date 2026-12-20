@@ -186,7 +186,7 @@ export function EditorialBottomDock<T extends string>({
       <nav
         role="tablist"
         aria-label={ariaLabel}
-        className={`kelola-mobile-dock-zoom pointer-events-auto mref-dock rounded-[28px] px-2 py-1.5 grid ${gridColsClass} items-center gap-0.5 flex-1 max-w-[500px]`}
+        className={`kelola-mobile-dock-zoom pointer-events-auto mref-dock rounded-[20px] px-2 py-1.5 grid ${gridColsClass} items-center gap-0.5 flex-1 max-w-[500px]`}
       >
         {items.map((item) => {
           const Icon = item.icon;
@@ -205,7 +205,7 @@ export function EditorialBottomDock<T extends string>({
               aria-current={isActive ? 'page' : undefined}
               className={`relative px-1 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
                 isActive
-                  ? 'mref-dock-active -my-3 min-h-[66px] rounded-[22px] z-10'
+                  ? 'mref-dock-active -my-3 min-h-[66px] rounded-[20px] z-10'
                   : 'min-h-[50px] rounded-[18px] mref-muted hover:mref-ink'
               }`}
             >

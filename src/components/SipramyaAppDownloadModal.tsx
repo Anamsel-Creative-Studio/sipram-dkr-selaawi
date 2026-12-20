@@ -558,7 +558,7 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
 
   return (
     <>
-      <footer className="mt-8 rounded-2xl border border-[#3D1A26] bg-[#1F0B12] overflow-hidden">
+      <footer className="mt-8 rounded-[20px] border border-[#3D1A26] bg-[#1F0B12] overflow-hidden">
         {/* Bagian Utama Footer */}
         <div className="px-6 py-7 grid grid-cols-1 md:grid-cols-12 gap-8">
           {/* Kolom 1: Identitas & Kontak */}

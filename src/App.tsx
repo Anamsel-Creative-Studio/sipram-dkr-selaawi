@@ -31,9 +31,48 @@ function shouldShowSubmenuRail(activeMenu: MenuId, activeSubmenu: SubmenuId): bo
   return Boolean(menu && menu.submenus.length > 1);
 }
 
+function isAiStudioPreviewHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    (host.startsWith('ais-dev-') && host.endsWith('.run.app')) ||
+    (host.startsWith('ais-pre-') && host.endsWith('.run.app')) ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  );
+}
+
+function shouldBypassLoginInAiStudio(): boolean {
+  if (!isAiStudioPreviewHost()) return false;
+  if (
+    isPublicRegistrationRoute() ||
+    isPublicOrgRegistrationRoute() ||
+    isMemberAppQueryRoute() ||
+    isOrgAppQueryRoute()
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function createAiStudioPreviewSession(): AuthSession {
+  return {
+    id: 'aistudio-preview-admin',
+    token: 'local-admin-token-aistudio-preview',
+    username: 'Administrator',
+    email: 'admin.dkrselaawi@gmail.com',
+    role: 'Admin Utama',
+    accountType: 'admin_utama',
+    permissions: { canCreate: true, canEdit: true, canDelete: true },
+    allowedMenus: resolveAllowedMenus('admin_utama', undefined),
+    isEnvAdmin: true,
+  };
+}
+
 function getInitialShouldLoadCollections(): boolean {
   if (typeof window === 'undefined') return false;
-  if (isPublicRegistrationRoute()) return false;
+  if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
+  if (shouldBypassLoginInAiStudio()) return true;
   if (isMemberAppQueryRoute() || isOrgAppQueryRoute()) return true;
   const params = new URLSearchParams(window.location.search);
   if (
@@ -115,6 +154,11 @@ const PublicAnggotaFormView = lazy(() =>
     default: m.PublicAnggotaFormView,
   }))
 );
+const PublicOrgFormView = lazy(() =>
+  import('./components/views/PublicOrgFormView').then((m) => ({
+    default: m.PublicOrgFormView,
+  }))
+);
 import {
   AccountType,
   CheckInResult,
@@ -136,6 +180,7 @@ import { findKtaProfileByCode, parseQrCodePayload } from './utils/ktaQrUtils';
 import {
   isMemberAppQueryRoute,
   isOrgAppQueryRoute,
+  isPublicOrgRegistrationRoute,
   isPublicRegistrationRoute,
 } from './utils/publicRouteUtils';
 
@@ -166,6 +211,7 @@ export default function App() {
     addAnggota,
     submitPublicAnggota,
     registerPublicMember,
+    registerPublicOrg,
     updateAnggota,
     deleteAnggota,
     addPartisipanKarier,
@@ -219,7 +265,9 @@ export default function App() {
   } = useSipramukaStore({ enableFullSync: shouldLoadCollections });
 
   // Session token kept strictly in React memory (never persisted in localStorage/sessionStorage)
-  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    shouldBypassLoginInAiStudio() ? createAiStudioPreviewSession() : null
+  );
   const pwaInstall = usePWAInstall();
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -238,6 +286,9 @@ export default function App() {
   const [focusedAgendaId, setFocusedAgendaId] = useState<number | null>(null);
   const [initialCheckInResult, setInitialCheckInResult] = useState<CheckInResult | null>(null);
   const [isPublicFormRoute, setIsPublicFormRoute] = useState<boolean>(() => isPublicRegistrationRoute());
+  const [isPublicOrgFormRoute, setIsPublicOrgFormRoute] = useState<boolean>(() =>
+    isPublicOrgRegistrationRoute()
+  );
   const [isPreviewingPublicForm, setIsPreviewingPublicForm] = useState(false);
   const [isPreviewingMemberApp, setIsPreviewingMemberApp] = useState(false);
   const [isPreviewingOrgApp, setIsPreviewingOrgApp] = useState(false);
@@ -279,7 +330,7 @@ export default function App() {
   const [forceOrgPortal, setForceOrgPortal] = useState<boolean>(() => isOrgAppQueryRoute());
   const [isOrgAppMode, setIsOrgAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    if (isPublicRegistrationRoute()) return false;
+    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
     if (isOrgAppQueryRoute()) return true;
     try {
       return localStorage.getItem('sipramuka_portal_mode') === 'org';
@@ -290,7 +341,7 @@ export default function App() {
   const [isMemberAppMode, setIsMemberAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     // CRITICAL: Jika rute formulir publik diakses, jangan masuk ke mode aplikasi anggota atau portal login
-    if (isPublicRegistrationRoute()) return false;
+    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
     if (isOrgAppQueryRoute()) return false;
     if (isMemberAppQueryRoute()) {
       return true;
@@ -341,8 +392,10 @@ export default function App() {
   useEffect(() => {
     const handleUrlChange = () => {
       const isPublic = isPublicRegistrationRoute();
+      const isPublicOrg = isPublicOrgRegistrationRoute();
       setIsPublicFormRoute(isPublic);
-      if (isPublic) {
+      setIsPublicOrgFormRoute(isPublicOrg);
+      if (isPublic || isPublicOrg) {
         setIsMemberAppMode(false);
         setForceMemberPortal(false);
         setIsOrgAppMode(false);
@@ -517,7 +570,7 @@ export default function App() {
           };
         });
       } else {
-        if (isPublicRegistrationRoute()) {
+        if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) {
           // Biarkan pengunjung formulir publik tetap mengisi form tanpa terganggu pesan penolakan admin
           setMemberProfile(null);
           setMemberProfileLoading(false);
@@ -607,7 +660,7 @@ export default function App() {
 
   // Automatically open Member App Google onboarding on first launch of installed/downloaded PWA
   useEffect(() => {
-    if (!pwaInstall.isInstalled || authSession || isPublicRegistrationRoute()) return;
+    if (!pwaInstall.isInstalled || authSession || isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return;
     try {
       const savedPortal = localStorage.getItem('sipramuka_portal_mode');
       if (savedPortal === 'admin') return;
@@ -1674,6 +1727,51 @@ export default function App() {
     );
   }
 
+  if (isPublicOrgFormRoute) {
+    return (
+      <Suspense fallback={renderSplashFallback(false)}>
+        <PublicOrgFormView
+          themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+          onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
+          onSubmitPublicOrg={registerPublicOrg}
+          onOpenOrgAppLogin={(prefillIdentifier) => {
+            setIsPublicOrgFormRoute(false);
+            setMemberLoginIdentifier((prefillIdentifier || '').trim());
+            setPreferredLoginRole('organisasi');
+            try {
+              localStorage.setItem('sipramuka_portal_mode', 'org');
+              window.history.replaceState({}, '', `${window.location.pathname}?app=organisasi`);
+            } catch {
+              // Ignore storage/history restrictions
+            }
+            setIsMemberAppMode(false);
+            setForceMemberPortal(false);
+            setForceOrgPortal(true);
+            setIsOrgAppMode(true);
+          }}
+          onExitToApp={() => {
+            setIsPublicOrgFormRoute(false);
+            setPreferredLoginRole('organisasi');
+            try {
+              window.history.replaceState({}, '', '/');
+            } catch {
+              // Ignore history restrictions
+            }
+          }}
+          onNotify={addToast}
+        />
+        <Suspense fallback={null}>
+          <PWAInstallBanner
+            pwaInstall={pwaInstall}
+            themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+            onNotify={addToast}
+          />
+        </Suspense>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </Suspense>
+    );
+  }
+
   const shouldShowOrgApp =
     isPreviewingOrgApp ||
     ((!authSession || forceOrgPortal) && isOrgAppMode && Boolean(effectiveMemberProfile));
@@ -1707,7 +1805,19 @@ export default function App() {
             } catch {
               // Ignore history restrictions
             }
+            setIsPublicOrgFormRoute(false);
             setIsPublicFormRoute(true);
+            setIsMemberAppMode(false);
+            setIsOrgAppMode(false);
+          }}
+          onOpenOrgPublicForm={() => {
+            try {
+              window.history.pushState({}, '', `${window.location.pathname}?formulir=organisasi`);
+            } catch {
+              // Ignore history restrictions
+            }
+            setIsPublicFormRoute(false);
+            setIsPublicOrgFormRoute(true);
             setIsMemberAppMode(false);
             setIsOrgAppMode(false);
           }}

@@ -231,6 +231,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     return map;
   }, [leaderboardEntries]);
 
+  const orgAccounts = useMemo(
+    () => memberAccounts.filter((acc) => acc.accountRole === 'ambalan'),
+    [memberAccounts]
+  );
+
   const organisasiOptions = useMemo(() => {
     const names = data.organisasi
       .map((o) => o.nama.trim())
@@ -672,7 +677,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       {activeTab === 'aplikasi-anggota' && (
         <div className="space-y-3.5">
           {/* Compact Professional Admin Toolbar */}
-          <div className="news-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="news-card rounded-[20px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold news-ink truncate">
@@ -787,7 +792,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
          ========================================================= */}
       {activeTab === 'aplikasi-organisasi' && (
         <div className="space-y-3.5">
-          <div className="news-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="news-card rounded-[20px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold news-ink truncate">
@@ -929,6 +934,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           adminEmail={authUser?.email}
           pwaInstall={pwaInstall}
           memberAppUrl={memberAppUrl}
+          orgAppUrl={orgAppUrl}
+          organisasiList={data.organisasi}
+          orgAccounts={orgAccounts}
+          accountsLoading={accountsLoading}
+          onDeleteOrgAccount={deleteMemberAccount}
           onOpenQrModal={() => setIsQrModalOpen(true)}
           onSavePengaturan={onUpdatePengaturan}
           onNotify={onNotify}
@@ -1529,7 +1539,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
         <div className="space-y-4 text-center">
           <div
             ref={qrContainerRef}
-            className="mx-auto w-fit p-4 rounded-2xl bg-white shadow-inner"
+            className="mx-auto w-fit p-4 rounded-[20px] bg-white shadow-inner"
           >
             <QRCodeSVG value={memberAppUrl} size={200} level="M" includeMargin={false} />
           </div>

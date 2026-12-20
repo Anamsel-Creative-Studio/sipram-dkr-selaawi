@@ -237,7 +237,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header & Summary */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold mref-ink">
@@ -260,17 +260,17 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
         </div>
 
         <div className="grid grid-cols-3 gap-2.5 tabular-nums">
-          <div className="rounded-2xl mref-surface-muted p-3 text-center">
+          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
             <div className="text-[10.5px] font-semibold mref-muted">Program SKU/TKK</div>
             <div className="text-lg sm:text-xl font-extrabold mref-ink mt-0.5">
               {karierList.length}
             </div>
           </div>
-          <div className="rounded-2xl mref-surface-muted p-3 text-center">
+          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
             <div className="text-[10.5px] font-semibold mref-muted">Rata Progres</div>
             <div className="text-lg sm:text-xl font-extrabold mref-accent mt-0.5">{avgProgres}%</div>
           </div>
-          <div className="rounded-2xl mref-surface-muted p-3 text-center">
+          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
             <div className="text-[10.5px] font-semibold mref-muted">Riwayat Diklat</div>
             <div className="text-lg sm:text-xl font-extrabold mref-ink mt-0.5">
               {diklatList.length}
@@ -280,7 +280,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
       </section>
 
       {/* Buku Saku SKU Interaktif */}
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 mref-accent shrink-0" />
@@ -332,7 +332,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
                 key={point.id}
                 type="button"
                 onClick={() => toggleSkuPoint(point.id)}
-                className={`w-full text-left rounded-2xl p-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                className={`w-full text-left rounded-[20px] p-3 flex items-start gap-3 transition-colors cursor-pointer ${
                   checked
                     ? 'bg-emerald-500/10 border border-emerald-500/25'
                     : 'mref-surface-muted border border-transparent'
@@ -415,7 +415,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
       </section>
 
       {/* Daftar SKU / TKK / Garuda */}
-      <section className="mref-card rounded-3xl overflow-hidden">
+      <section className="mref-card rounded-[20px] overflow-hidden">
         <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 mref-accent shrink-0" />
@@ -487,7 +487,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
                     )}
                   </div>
                   {item.catatan && (
-                    <p className="text-[11px] mref-ink-secondary rounded-xl mref-surface-muted px-3 py-2">
+                    <p className="text-[11px] mref-ink-secondary rounded-[20px] mref-surface-muted px-3 py-2">
                       {item.catatan}
                     </p>
                   )}
@@ -499,7 +499,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
       </section>
 
       {/* Riwayat Diklat */}
-      <section className="mref-card rounded-3xl overflow-hidden">
+      <section className="mref-card rounded-[20px] overflow-hidden">
         <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GraduationCap className="w-4 h-4 mref-accent shrink-0" />
@@ -589,7 +589,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             <select
               value={kategori}
               onChange={(e) => setKategori(e.target.value as KategoriKarier)}
-              className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+              className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
             >
               <option value="SKU / SKK">SKU / SKK</option>
               <option value="Pramuka Garuda">Pramuka Garuda</option>
@@ -606,7 +606,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={program}
               onChange={(e) => setProgram(e.target.value)}
               placeholder="Contoh: Uji SKU Penegak Bantara Poin 1-10"
-              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+              className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
             />
           </div>
           <div>
@@ -618,7 +618,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={tkkWajib}
               onChange={(e) => setTkkWajib(e.target.value)}
               placeholder="Contoh: P3K, Berkemah, Pengatur Ruangan"
-              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
+              className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
             />
           </div>
           <div>
@@ -628,7 +628,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Siap diuji pada latihan rutin hari Sabtu..."
-              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+              className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
             />
           </div>
         </div>
@@ -702,7 +702,7 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div>
           <h3 className="text-base sm:text-lg font-extrabold mref-ink">Status Iuran &amp; Kas Anggota</h3>
           <p className="text-xs mref-muted">
@@ -711,26 +711,26 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 tabular-nums">
-          <div className="rounded-2xl mref-surface-muted p-3.5">
+          <div className="rounded-[20px] mref-surface-muted p-3.5">
             <div className="text-[10.5px] font-semibold mref-muted">Total Lunas</div>
             <div className="text-base font-extrabold text-emerald-600 mt-0.5">
               {formatRupiah(summary.lunas)}
             </div>
           </div>
-          <div className="rounded-2xl mref-surface-muted p-3.5">
+          <div className="rounded-[20px] mref-surface-muted p-3.5">
             <div className="text-[10.5px] font-semibold mref-muted">Tagihan Aktif</div>
             <div className="text-base font-extrabold mref-accent mt-0.5">
               {formatRupiah(summary.belumLunas)}
             </div>
           </div>
-          <div className="rounded-2xl mref-surface-muted p-3.5">
+          <div className="rounded-[20px] mref-surface-muted p-3.5">
             <div className="text-[10.5px] font-semibold mref-muted">Menunggu Verifikasi</div>
             <div className="text-base font-extrabold mref-ink mt-0.5">{summary.menunggu} item</div>
           </div>
         </div>
 
         {matchedOrg?.nomorRekening && (
-          <div className="rounded-2xl mref-surface-muted p-4 flex items-start gap-3">
+          <div className="rounded-[20px] mref-surface-muted p-4 flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
               <Landmark className="w-4 h-4" />
             </div>
@@ -747,7 +747,7 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
         )}
       </section>
 
-      <section className="mref-card rounded-3xl overflow-hidden">
+      <section className="mref-card rounded-[20px] overflow-hidden">
         <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 mref-accent shrink-0" />
@@ -1001,7 +1001,7 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
 
   return (
     <div className="space-y-4">
-      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold mref-ink">
@@ -1030,7 +1030,7 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
 
       {/* Riwayat Peminjaman Saya */}
       {myBorrowings.length > 0 && (
-        <section className="mref-card rounded-3xl overflow-hidden">
+        <section className="mref-card rounded-[20px] overflow-hidden">
           <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 mref-accent shrink-0" />
@@ -1075,7 +1075,7 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
       {/* Katalog Perlengkapan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {filteredCatalog.length === 0 ? (
-          <div className="sm:col-span-2 mref-card rounded-3xl p-8 text-center space-y-1.5">
+          <div className="sm:col-span-2 mref-card rounded-[20px] p-8 text-center space-y-1.5">
             <Package className="w-7 h-7 mx-auto mref-muted opacity-70" />
             <div className="text-sm font-extrabold mref-ink">Barang tidak ditemukan</div>
           </div>
@@ -1085,7 +1085,7 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
             const available = Math.max(0, item.jumlah - borrowed);
             const canBorrow = available > 0 && item.kondisi !== 'Rusak' && !isGuestPreview && Boolean(onRequestBorrow);
             return (
-              <div key={item.id} className="mref-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+              <div key={item.id} className="mref-card rounded-[20px] p-4 flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <span className="mref-cat-chip px-2 py-0.5 rounded-full text-[10px] font-bold">

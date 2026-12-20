@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -158,6 +158,8 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [sumberFilter, setSumberFilter] = useState<'Semua' | 'Kwartir' | 'Ambalan'>('Semua');
   const [composerOpen, setComposerOpen] = useState(false);
@@ -189,8 +191,24 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       ? visibleNews.filter((item) => !activeHero || item.id !== activeHero.id)
       : [];
 
+  const scrollToSlide = (targetIdx: number, behavior: ScrollBehavior = 'smooth') => {
+    if (featuredSlides.length === 0) return;
+    const normalized = (targetIdx + featuredSlides.length) % featuredSlides.length;
+    setSlideIndex(normalized);
+    const container = carouselRef.current;
+    const el = slideRefs.current[normalized];
+    if (!container || !el) return;
+    container.scrollTo({
+      left: el.offsetLeft,
+      behavior,
+    });
+  };
+
   useEffect(() => {
     setSlideIndex(0);
+    if (carouselRef.current) {
+      carouselRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
   }, [selectedCategory, search, sumberFilter]);
 
   useEffect(() => {
@@ -202,7 +220,15 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       return;
     }
     const timer = window.setInterval(() => {
-      setSlideIndex((curr) => (curr + 1) % featuredSlides.length);
+      setSlideIndex((curr) => {
+        const next = (curr + 1) % featuredSlides.length;
+        const container = carouselRef.current;
+        const el = slideRefs.current[next];
+        if (container && el) {
+          container.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
+        }
+        return next;
+      });
     }, 6000);
     return () => window.clearInterval(timer);
   }, [heroPaused, featuredSlides.length]);
@@ -213,7 +239,26 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       if (activeHero) onOpenArticle(activeHero);
       return;
     }
-    setSlideIndex((curr) => (curr + 1) % featuredSlides.length);
+    scrollToSlide(safeSlideIndex + 1);
+  };
+
+  const handleCarouselScroll = () => {
+    const container = carouselRef.current;
+    if (!container || featuredSlides.length <= 1) return;
+    const scrollLeft = container.scrollLeft;
+    let closestIdx = 0;
+    let minDiff = Number.POSITIVE_INFINITY;
+    slideRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const diff = Math.abs(el.offsetLeft - scrollLeft);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestIdx = idx;
+      }
+    });
+    if (closestIdx !== slideIndex) {
+      setSlideIndex(closestIdx);
+    }
   };
 
   const handleComposerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -275,29 +320,32 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
     }
   };
 
+  const cardClass =
+    'rounded-[20px] overflow-hidden border-0 bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] shadow-[var(--mref-shadow-card)]';
+
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Top Page Header (clean minimalist like Screen 1) */}
+    <div className="space-y-3 sm:space-y-3.5">
+      {/* Top Page Header (clean minimalist AppleOS) */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] sm:text-[32px] font-extrabold tracking-tight mref-ink leading-none">
+          <h1 className="text-[26px] sm:text-[30px] font-bold tracking-tight mref-ink leading-none">
             Berita
           </h1>
-          <p className="text-xs mref-muted mt-1 hidden sm:block">
+          <p className="text-[11.5px] mref-muted mt-1 hidden sm:block">
             Kabar terbaru &amp; informasi kegiatan {gugusDepanName}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {/* Desktop / Tablet inline search */}
-          <div className="relative hidden md:block w-56 lg:w-64">
-            <Search className="w-4 h-4 mref-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative hidden md:block w-52 lg:w-60">
+            <Search className="w-3.5 h-3.5 mref-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => onChangeSearch(e.target.value)}
               placeholder="Cari berita..."
-              className="mref-input w-full pl-9 pr-8 py-2 rounded-full text-xs font-medium"
+              className="mref-input w-full pl-8 pr-7 py-1.5 rounded-full text-xs font-medium"
             />
             {search && (
               <button
@@ -327,8 +375,8 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
         </div>
       </div>
 
-      {/* Category Filter Pills (exact Screen 1 row with icon pills) */}
-      <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
+      {/* Category Filter Pills (compact AppleOS horizontal row) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar pb-0.5 -mx-1 px-1">
         {CATEGORY_TABS.map((cat) => {
           const Icon = cat.icon;
           const active = selectedCategory === cat.id && sumberFilter === 'Semua';
@@ -340,8 +388,10 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 onSelectCategory(cat.id);
                 setSumberFilter('Semua');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ${
-                active ? 'mref-pill-active' : 'mref-pill'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap shrink-0 min-h-[34px] transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#9b0923] text-white shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]'
+                  : 'bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] mref-ink hover:bg-[var(--mref-surface-elevated)] shadow-[var(--mref-shadow-card)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -354,8 +404,10 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           onClick={() =>
             setSumberFilter((prev) => (prev === 'Ambalan' ? 'Semua' : 'Ambalan'))
           }
-          className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ${
-            sumberFilter === 'Ambalan' ? 'mref-pill-active' : 'mref-pill'
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap shrink-0 min-h-[34px] transition-colors cursor-pointer ${
+            sumberFilter === 'Ambalan'
+              ? 'bg-[#9b0923] text-white shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]'
+              : 'bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] mref-ink hover:bg-[var(--mref-surface-elevated)] shadow-[var(--mref-shadow-card)]'
           }`}
         >
           <Building2 className="w-3.5 h-3.5 shrink-0" />
@@ -363,17 +415,17 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
         </button>
       </div>
 
-      {/* Expandable Mobile Search (hidden by default to mirror reference Screen 1) */}
+      {/* Expandable Mobile Search */}
       {(mobileSearchOpen || search) && (
         <div className="relative md:hidden">
-          <Search className="w-4 h-4 mref-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 mref-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => onChangeSearch(e.target.value)}
             placeholder="Cari judul berita atau penulis..."
             autoFocus={mobileSearchOpen && !search}
-            className="mref-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
+            className="mref-input w-full pl-9 pr-8 py-2 rounded-full text-xs font-medium"
           />
           {search && (
             <button
@@ -388,202 +440,182 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
         </div>
       )}
 
-      {/* Akun Ambalan Quick Publish CTA (+25 Poin Ambalan) */}
-      {isAmbalanAccount && onPublishAmbalanBerita && (
-        <div className="mref-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-              <PenSquare className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold mref-ink truncate">
-                Akun Ambalan · {ambalanName || gugusDepanName}
+      {/* Compact Utility Cards (Grouped tightly without outer border lines) */}
+      {(Boolean(isAmbalanAccount && onPublishAmbalanBerita) || Boolean(announcementText)) && (
+        <div className={`${cardClass} divide-y divide-[var(--mref-border-outer)]`}>
+          {/* Akun Ambalan Quick Publish Row */}
+          {isAmbalanAccount && onPublishAmbalanBerita && (
+            <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                  <PenSquare className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[12.5px] font-semibold mref-ink truncate">
+                    Akun Ambalan · {ambalanName || gugusDepanName}
+                  </div>
+                  <p className="text-[11px] mref-muted truncate">
+                    Bagikan berita kegiatan &amp; raih{' '}
+                    <strong className="mref-accent">+{ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN} Poin</strong>
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] mref-muted">
-                Bagikan berita kegiatan pangkalanmu &amp; raih{' '}
-                <strong className="mref-accent">+{ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN} Poin Ambalan</strong>!
-              </p>
+              <button
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                className="bg-[#9b0923] hover:bg-[#800020] text-white inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap cursor-pointer shrink-0 transition-colors shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tulis Berita</span>
+              </button>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setComposerOpen(true)}
-            className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tulis Berita</span>
-          </button>
-        </div>
-      )}
+          )}
 
-      {/* Optional Announcement Banner */}
-      {announcementText && (
-        <div className="mref-card rounded-2xl p-3.5 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-            <Megaphone className="w-4 h-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold mref-accent">Pengumuman Pengurus</div>
-            <p className="text-xs sm:text-sm mref-ink-secondary mt-0.5 leading-relaxed">
-              {announcementText}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Compact Member Summary & Quick Shortcuts */}
-      {(onOpenAchievements || onOpenDirectory || onOpenAspirasi) && (
-        <div className="mref-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-extrabold mref-ink tabular-nums">
-              <span className="inline-flex items-center gap-1 text-amber-600">
-                <Flame className="w-3.5 h-3.5" />
-                {dailyStreak}h
-              </span>
-              <span className="opacity-30">|</span>
-              <span className="inline-flex items-center gap-1 mref-accent">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                {userTotalPoints.toLocaleString('id-ID')}
-              </span>
+          {/* Optional Announcement Row */}
+          {announcementText && (
+            <div className="px-3.5 py-2.5 flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                <Megaphone className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wide mref-accent">
+                  Pengumuman Pengurus
+                </div>
+                <p className="text-[12px] sm:text-[12.5px] mref-ink-secondary mt-0.5 leading-snug">
+                  {announcementText}
+                </p>
+              </div>
             </div>
-            {memberName && (
-              <span className="text-xs mref-muted truncate hidden sm:inline">
-                Halo, <strong className="mref-ink">{memberName.split(' ')[0]}</strong>
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
-            {onOpenAchievements && (
-              <button
-                type="button"
-                onClick={onOpenAchievements}
-                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
-              >
-                <Sparkles className="w-3 h-3 mref-accent" />
-                Misi
-              </button>
-            )}
-            {onOpenAspirasi && (
-              <button
-                type="button"
-                onClick={onOpenAspirasi}
-                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
-              >
-                <MessageSquarePlus className="w-3 h-3 mref-accent" />
-                Izin/Aspirasi
-              </button>
-            )}
-            {onOpenDirectory && (
-              <button
-                type="button"
-                onClick={onOpenDirectory}
-                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
-              >
-                <Users className="w-3 h-3 mref-accent" />
-                Anggota
-              </button>
-            )}
-          </div>
+          )}
         </div>
       )}
 
-      {/* Main Content Layout: 1-col Mobile, Full Hero + 2-col Tablet, Hero + Right Rail Desktop */}
+      {/* Main Content Layout: Tight AppleOS Grid */}
       {!activeHero ? (
-        <div className="mref-card rounded-3xl p-10 text-center space-y-2.5">
-          <Newspaper className="w-9 h-9 mx-auto mref-muted opacity-70" />
-          <div className="text-sm font-extrabold mref-ink">Tidak ada berita ditemukan</div>
-          <p className="text-xs mref-muted max-w-sm mx-auto">
+        <div className={`${cardClass} p-8 text-center space-y-2`}>
+          <Newspaper className="w-8 h-8 mx-auto mref-muted opacity-65" />
+          <div className="text-[13.5px] font-semibold mref-ink">Tidak ada berita ditemukan</div>
+          <p className="text-[12px] mref-muted max-w-sm mx-auto">
             Coba ubah kata kunci pencarian atau pilih kategori Semua.
           </p>
         </div>
       ) : (
         <div
           className={`grid grid-cols-1 ${
-            previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-6' : ''
-          } gap-5 items-start`}
+            previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-4' : ''
+          } gap-3.5 items-start`}
         >
           {/* Primary Feed Column */}
-          <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-4 min-w-0`}>
-            {/* Hero Featured Story Card (matches reference Screen 1) */}
-            <div className="space-y-3">
-              <article
-                onClick={() => onOpenArticle(activeHero)}
+          <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-3 min-w-0`}>
+            {/* Hero Featured Story Horizontal Card Carousel (next cards sit side-by-side to the right) */}
+            <div className="space-y-2">
+              <div
+                ref={carouselRef}
+                onScroll={handleCarouselScroll}
                 onMouseEnter={() => setHeroPaused(true)}
                 onMouseLeave={() => setHeroPaused(false)}
-                className="group relative rounded-[24px] overflow-hidden aspect-[16/11.5] sm:aspect-[16/9] lg:aspect-[16/8.6] cursor-pointer"
-                style={{
-                  boxShadow:
-                    '0 14px 30px -12px rgba(0, 0, 0, 0.34), 0 4px 10px -4px rgba(0, 0, 0, 0.14)',
-                }}
+                onTouchStart={() => setHeroPaused(true)}
+                onTouchEnd={() => setHeroPaused(false)}
+                className="relative flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory news-no-scrollbar pb-1"
               >
-                <EditorialCoverImage
-                  src={activeHero.gambar}
-                  alt={activeHero.judul}
-                  fallbackLabel={activeHero.judul}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-                />
+                {featuredSlides.map((slide, idx) => {
+                  const total = featuredSlides.length;
+                  const isActive = idx === safeSlideIndex;
 
-                {/* Smooth contrast scrim */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(0,0,0,0.04) 24%, rgba(0,0,0,0.44) 60%, rgba(0,0,0,0.88) 100%)',
-                  }}
-                />
-
-                {/* Overlay Content */}
-                <div className="mref-hero-overlay absolute inset-0 p-4 sm:p-6 flex flex-col justify-end">
-                  <div className="flex items-end justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mref-hero-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                          <span>{activeHero.unggulan ? 'Berita Utama' : activeHero.kategori}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/35 backdrop-blur-sm text-white/90 text-[10.5px] font-semibold">
-                          <Clock className="w-3 h-3" />
-                          {estimateReadMinutes(activeHero)} mnt baca
-                        </span>
-                      </div>
-
-                      <h2 className="text-[19px] sm:text-2xl font-extrabold leading-[1.22] tracking-tight line-clamp-2 [text-wrap:balance]">
-                        {activeHero.judul}
-                      </h2>
-
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs font-medium opacity-92 tabular-nums">
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                          <span>{formatShortDate(activeHero.tanggal)}</span>
-                        </span>
-                        <span aria-hidden="true" className="opacity-55">
-                          |
-                        </span>
-                        <span className="inline-flex items-center gap-1 truncate max-w-[190px] sm:max-w-[260px]">
-                          <MapPin className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">{activeHero.penulis || gugusDepanName}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Circular translucent chevron button like reference */}
-                    <button
-                      type="button"
-                      onClick={handleNextSlide}
-                      aria-label={featuredSlides.length > 1 ? 'Berita utama berikutnya' : 'Baca berita'}
-                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/30 hover:bg-white/45 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  return (
+                    <article
+                      key={slide.id}
+                      ref={(el) => {
+                        slideRefs.current[idx] = el;
+                      }}
+                      onClick={() => {
+                        if (isActive || total === 1) {
+                          onOpenArticle(slide);
+                        } else {
+                          scrollToSlide(idx);
+                        }
+                      }}
+                      className={`group relative rounded-[20px] overflow-hidden shrink-0 snap-start aspect-[16/11] sm:aspect-[16/9] lg:aspect-[16/8.6] cursor-pointer transition-all duration-300 ${
+                        total > 1 ? 'w-[86%] sm:w-[82%] lg:w-[78%]' : 'w-full'
+                      } ${
+                        isActive
+                          ? 'opacity-100 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.34),0_4px_10px_-4px_rgba(0,0,0,0.14)]'
+                          : 'opacity-85 hover:opacity-100 shadow-[0_10px_22px_-12px_rgba(0,0,0,0.24)]'
+                      }`}
                     >
-                      <ChevronRight className="w-5 h-5 text-white" strokeWidth={2.5} />
-                    </button>
-                  </div>
-                </div>
-              </article>
+                      <EditorialCoverImage
+                        src={slide.gambar}
+                        alt={slide.judul}
+                        fallbackLabel={slide.judul}
+                        className="w-full h-full object-cover select-none group-hover:scale-[1.03] transition-transform duration-500"
+                      />
 
-              {/* Carousel Pagination Dots (circular dots matching reference) */}
+                      {/* Smooth contrast scrim */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(0,0,0,0.04) 24%, rgba(0,0,0,0.44) 60%, rgba(0,0,0,0.88) 100%)',
+                        }}
+                      />
+
+                      {/* Overlay Content */}
+                      <div className="mref-hero-overlay absolute inset-0 p-4 sm:p-5 flex flex-col justify-end">
+                        <div className="flex items-end justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="mref-hero-chip inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                <span>{slide.unggulan ? 'Berita Utama' : slide.kategori}</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/35 backdrop-blur-sm text-white/90 text-[10px] font-medium">
+                                <Clock className="w-2.5 h-2.5" />
+                                {estimateReadMinutes(slide)} mnt baca
+                              </span>
+                            </div>
+
+                            <h2 className="text-[17px] sm:text-[21px] font-bold leading-[1.2] tracking-tight line-clamp-2 [text-wrap:balance]">
+                              {slide.judul}
+                            </h2>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium opacity-92 tabular-nums">
+                              <span className="inline-flex items-center gap-1">
+                                <CalendarDays className="w-3 h-3 shrink-0" />
+                                <span>{formatShortDate(slide.tanggal)}</span>
+                              </span>
+                              <span aria-hidden="true" className="opacity-50">
+                                ·
+                              </span>
+                              <span className="inline-flex items-center gap-1 truncate max-w-[170px] sm:max-w-[240px]">
+                                <MapPin className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{slide.penulis || gugusDepanName}</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Circular translucent chevron button on active card */}
+                          {isActive && (
+                            <button
+                              type="button"
+                              onClick={handleNextSlide}
+                              aria-label={total > 1 ? 'Berita utama berikutnya' : 'Baca berita'}
+                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/30 hover:bg-white/45 backdrop-blur-md flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                            >
+                              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-white" strokeWidth={2.5} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Carousel Pagination Dots */}
               {featuredSlides.length > 1 && (
                 <div
-                  className="flex items-center justify-center gap-2 pt-0.5"
+                  className="flex items-center justify-center gap-1.5"
                   role="tablist"
                   aria-label="Slide berita utama"
                 >
@@ -596,11 +628,11 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                         role="tab"
                         aria-selected={isActive}
                         aria-label={`Tampilkan berita utama ${idx + 1}`}
-                        onClick={() => setSlideIndex(idx)}
+                        onClick={() => scrollToSlide(idx)}
                         className={`rounded-full transition-all cursor-pointer ${
                           isActive
-                            ? 'w-2.5 h-2.5 bg-[#9b0923] shadow-sm'
-                            : 'w-2 h-2 bg-slate-400/50 hover:bg-slate-400/80'
+                            ? 'w-4 h-1.5 bg-[#9b0923]'
+                            : 'w-1.5 h-1.5 bg-slate-400/45 hover:bg-slate-400/75'
                         }`}
                       />
                     );
@@ -611,30 +643,32 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
 
             {/* Mobile/Tablet Upcoming Agendas Horizontal Strip */}
             {safeUpcomingAgendas.length > 0 && (
-              <div className="xl:hidden space-y-2">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-xs font-extrabold mref-ink">Agenda Terdekat</span>
+              <div className="xl:hidden space-y-1.5">
+                <div className="flex items-center justify-between px-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider mref-muted">
+                    Agenda Terdekat
+                  </span>
                   <button
                     type="button"
                     onClick={onOpenAgendaTab}
-                    className="text-[11px] font-bold mref-accent cursor-pointer"
+                    className="text-[11px] font-semibold mref-accent cursor-pointer"
                   >
                     Semua Agenda →
                   </button>
                 </div>
-                <div className="flex items-stretch gap-2.5 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
+                <div className="flex items-stretch gap-2 overflow-x-auto news-no-scrollbar pb-0.5 -mx-1 px-1">
                   {safeUpcomingAgendas.slice(0, 4).map((ev) => (
                     <button
                       key={ev.id}
                       type="button"
                       onClick={() => onFocusAgenda(ev.id)}
-                      className="mref-card rounded-2xl p-3 flex items-center gap-2.5 shrink-0 w-[235px] text-left cursor-pointer hover:opacity-90 transition-opacity"
+                      className={`${cardClass} px-3 py-2.5 flex items-center gap-2.5 shrink-0 w-[224px] text-left cursor-pointer hover:bg-[#9b0923]/[0.05] transition-colors`}
                     >
-                      <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
                         <CalendarDays className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-extrabold mref-ink truncate">{ev.nama}</div>
+                        <div className="text-[12.5px] font-semibold mref-ink truncate">{ev.nama}</div>
                         <div className="text-[10.5px] mref-muted truncate tabular-nums">
                           {formatShortDate(ev.tanggal)}
                         </div>
@@ -645,163 +679,183 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               </div>
             )}
 
-            {/* Secondary News Card List */}
+            {/* Secondary News Grouped Inset List (AppleOS / Apple News style) */}
             {listItems.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-3">
-                {listItems.map((item) => {
-                  const CatIcon =
-                    CATEGORY_TABS.find((c) => c.id === item.kategori)?.icon ?? Newspaper;
-                  return (
-                    <article
-                      key={item.id}
-                      onClick={() => onOpenArticle(item)}
-                      className="group mref-card-interactive rounded-[22px] p-2.5 sm:p-3 flex items-center gap-3 sm:gap-3.5 cursor-pointer"
-                    >
-                      {/* Thumbnail */}
-                      <div className="w-[92px] h-[86px] sm:w-[108px] sm:h-[92px] rounded-[16px] overflow-hidden shrink-0 bg-slate-900/10">
-                        <EditorialCoverImage
-                          src={item.gambar}
-                          alt={item.judul}
-                          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
-                        />
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="mref-cat-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold truncate">
-                              <CatIcon className="w-2.5 h-2.5 shrink-0" />
-                              <span>{item.kategori}</span>
-                            </span>
-                            {resolveBeritaSumber(item) === 'Ambalan' && (
-                              <span className="text-[10px] font-bold mref-accent truncate">
-                                · {item.ambalan || 'Ambalan'}
-                              </span>
-                            )}
+              <div>
+                <h3 className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted">
+                  Berita Terbaru
+                </h3>
+                <div className={cardClass}>
+                  {listItems.map((item, idx) => {
+                    const CatIcon =
+                      CATEGORY_TABS.find((c) => c.id === item.kategori)?.icon ?? Newspaper;
+                    return (
+                      <React.Fragment key={item.id}>
+                        {idx > 0 && (
+                          <div className="ml-[108px] sm:ml-[124px] h-px bg-[var(--mref-border-outer)]" />
+                        )}
+                        <article
+                          onClick={() => onOpenArticle(item)}
+                          className="group px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                        >
+                          {/* Compact Thumbnail */}
+                          <div className="w-[84px] h-[72px] sm:w-[98px] sm:h-[78px] rounded-[12px] overflow-hidden shrink-0 bg-slate-900/10">
+                            <EditorialCoverImage
+                              src={item.gambar}
+                              alt={item.judul}
+                              className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                            />
                           </div>
-                          <span className="inline-flex items-center gap-1 mref-muted tabular-nums whitespace-nowrap shrink-0">
-                            <CalendarDays className="w-2.5 h-2.5 shrink-0" />
-                            <span>{formatShortDate(item.tanggal)}</span>
-                          </span>
-                        </div>
 
-                        <h3 className="text-[13.5px] sm:text-[14.5px] font-extrabold mref-ink leading-[1.28] line-clamp-2 group-hover:mref-accent transition-colors">
-                          {item.judul}
-                        </h3>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="inline-flex items-center gap-1 font-semibold mref-accent truncate">
+                                  <CatIcon className="w-2.5 h-2.5 shrink-0" />
+                                  <span>{item.kategori}</span>
+                                </span>
+                                {resolveBeritaSumber(item) === 'Ambalan' && (
+                                  <span className="text-[10px] font-medium mref-muted truncate">
+                                    · {item.ambalan || 'Ambalan'}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="mref-muted tabular-nums whitespace-nowrap shrink-0">
+                                {formatShortDate(item.tanggal)}
+                              </span>
+                            </div>
 
-                        <p className="text-[11px] sm:text-[11.5px] mref-muted leading-[1.38] line-clamp-2">
-                          {item.ringkasan}
-                        </p>
-                      </div>
+                            <h3 className="text-[13.5px] sm:text-[14px] font-semibold mref-ink leading-[1.28] line-clamp-2 group-hover:mref-accent transition-colors">
+                              {item.judul}
+                            </h3>
 
-                      {/* Single clean right crimson arrow button (matches reference) */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenArticle(item);
-                        }}
-                        aria-label={`Baca ${item.judul}`}
-                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full mref-accent-soft flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5 cursor-pointer"
-                      >
-                        <ArrowRight className="w-4 h-4 mref-accent" strokeWidth={2.5} />
-                      </button>
-                    </article>
-                  );
-                })}
+                            <p className="text-[11px] sm:text-[11.5px] mref-muted leading-[1.35] line-clamp-1 sm:line-clamp-2">
+                              {item.ringkasan}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenArticle(item);
+                            }}
+                            aria-label={`Baca ${item.judul}`}
+                            className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5 cursor-pointer"
+                          >
+                            <ArrowRight className="w-4 h-4 mref-muted opacity-60 group-hover:mref-accent group-hover:opacity-100" strokeWidth={2.2} />
+                          </button>
+                        </article>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Desktop Right Rail: Upcoming Agendas & Stats */}
+          {/* Desktop Right Rail: Borderless AppleOS Grouped Sections */}
           <div
             className={`${
               previewViewport === 'desktop' ? 'hidden xl:block xl:col-span-4' : 'hidden'
             } space-y-4 sticky top-6`}
           >
-            <section className="mref-card rounded-3xl p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold mref-ink">Agenda Terdekat</h3>
+            {/* Agenda Terdekat */}
+            <div>
+              <div className="px-3 mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider mref-muted">
+                  Agenda Terdekat
+                </h3>
                 <button
                   type="button"
                   onClick={onOpenAgendaTab}
-                  className="text-xs font-bold mref-accent hover:opacity-80 cursor-pointer"
+                  className="text-[11px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
                 >
                   Lihat Semua →
                 </button>
               </div>
+              <section className={cardClass}>
+                {safeUpcomingAgendas.length === 0 ? (
+                  <p className="px-4 py-4 text-xs mref-muted">Belum ada agenda aktif saat ini.</p>
+                ) : (
+                  <div>
+                    {safeUpcomingAgendas.slice(0, 4).map((ev, idx) => (
+                      <React.Fragment key={ev.id}>
+                        {idx > 0 && (
+                          <div className="ml-[58px] h-px bg-[var(--mref-border-outer)]" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onFocusAgenda(ev.id)}
+                          className="w-full text-left flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                            <CalendarDays className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-semibold mref-ink truncate">
+                              {ev.nama}
+                            </div>
+                            <div className="text-[11px] mref-muted truncate tabular-nums">
+                              {formatShortDate(ev.tanggal)} · {ev.terdaftar ?? 0}/{ev.kuota ?? 0}
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 mref-muted opacity-55 shrink-0" strokeWidth={2.2} />
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
 
-              {safeUpcomingAgendas.length === 0 ? (
-                <p className="text-xs mref-muted">Belum ada agenda aktif saat ini.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {safeUpcomingAgendas.slice(0, 4).map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={() => onFocusAgenda(ev.id)}
-                      className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl mref-surface-muted hover:opacity-90 transition-opacity cursor-pointer"
-                    >
-                      <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                        <CalendarDays className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-extrabold mref-ink truncate">{ev.nama}</div>
-                        <div className="text-[11px] mref-muted truncate tabular-nums">
-                          {formatShortDate(ev.tanggal)} · {ev.terdaftar ?? 0}/{ev.kuota ?? 0}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 mref-accent shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="mref-card rounded-3xl p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-extrabold mref-ink flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
-                  <span>Misi Poin Aktif</span>
-                </div>
+            {/* Misi Poin Aktif */}
+            <div>
+              <div className="px-3 mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider mref-muted">
+                  Misi Poin Aktif
+                </h3>
                 {onOpenLeaderboardTab && (
                   <button
                     type="button"
                     onClick={onOpenLeaderboardTab}
-                    className="text-xs font-bold mref-accent hover:opacity-80 cursor-pointer"
+                    className="text-[11px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
                   >
                     Peringkat →
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-                <div className="rounded-2xl mref-surface-muted p-3">
-                  <div className="text-[11px] mref-muted">Total Poin</div>
-                  <div className="text-xl font-extrabold mref-accent mt-0.5">
-                    {userTotalPoints.toLocaleString('id-ID')}
+              <section className={cardClass}>
+                <div className="grid grid-cols-2 divide-x divide-[var(--mref-border-outer)] tabular-nums">
+                  <div className="px-3.5 py-3">
+                    <div className="text-[11px] mref-muted">Total Poin</div>
+                    <div className="text-[20px] font-bold mref-accent mt-0.5 leading-tight">
+                      {userTotalPoints.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                  <div className="px-3.5 py-3">
+                    <div className="text-[11px] mref-muted">Streak Harian</div>
+                    <div className="text-[20px] font-bold mref-ink mt-0.5 leading-tight inline-flex items-center gap-1">
+                      <Flame className="w-4 h-4 text-amber-500" />
+                      <span>{dailyStreak}h</span>
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-2xl mref-surface-muted p-3">
-                  <div className="text-[11px] mref-muted">Streak Harian</div>
-                  <div className="text-xl font-extrabold mref-ink mt-0.5 inline-flex items-center gap-1">
-                    <Flame className="w-4 h-4 text-amber-500" />
-                    <span>{dailyStreak}h</span>
+                <div className="h-px bg-[var(--mref-border-outer)]" />
+                <div className="divide-y divide-[var(--mref-border-outer)] text-[11.5px] mref-muted">
+                  <div className="px-3.5 py-2 flex items-center justify-between">
+                    <span>Berita dibaca</span>
+                    <span className="font-semibold mref-ink tabular-nums">
+                      {readBeritaCount} (+{ACTIVITY_POINT_RULES.READ_BERITA}/berita)
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2 flex items-center justify-between">
+                    <span>Total berita tayang</span>
+                    <span className="font-semibold mref-ink tabular-nums">{safeNewsItems.length} artikel</span>
                   </div>
                 </div>
-              </div>
-              <div className="space-y-1.5 text-[11px] mref-muted">
-                <div className="flex items-center justify-between">
-                  <span>Berita dibaca</span>
-                  <span className="font-bold mref-ink tabular-nums">
-                    {readBeritaCount} (+{ACTIVITY_POINT_RULES.READ_BERITA}/berita)
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Total berita tayang</span>
-                  <span className="font-bold mref-ink tabular-nums">{safeNewsItems.length} artikel</span>
-                </div>
-              </div>
-            </section>
+              </section>
+            </div>
           </div>
         </div>
       )}

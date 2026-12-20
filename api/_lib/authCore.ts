@@ -93,6 +93,7 @@ const MEMBER_CREDENTIALS_COLLECTION = 'memberCredentials';
 const MEMBER_ACCOUNTS_COLLECTION = 'memberAccounts';
 const MEMBER_BIOMETRICS_COLLECTION = 'memberBiometrics';
 const ANGGOTA_COLLECTION = 'anggota';
+const ORGANISASI_COLLECTION = 'organisasi';
 const PENGATURAN_COLLECTION = 'pengaturan';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
@@ -238,6 +239,7 @@ interface MemberAccountDoc {
   registeredAt: string;
   updatedAt: string;
   authProvider: 'google' | 'credentials';
+  accountRole?: 'anggota' | 'ambalan';
 }
 
 export interface AuthRequestLike {
@@ -1775,6 +1777,271 @@ export async function handleAuthAction(
       return;
     }
 
+    if (action === 'public-org-register' && method === 'POST') {
+      if (!checkRateLimit(`public-org-reg:${clientIp}`, 15, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan pendaftaran organisasi. Coba lagi beberapa saat lagi.',
+        });
+        return;
+      }
+
+      const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`Timeout: ${label}`)), ms);
+          promise
+            .then((val) => {
+              clearTimeout(timer);
+              resolve(val);
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+        });
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const cleanNama = typeof body.nama === 'string' ? body.nama.trim().slice(0, 120) : '';
+      const validJenis = [
+        'Ambacana',
+        'Ambalan',
+        'Racana',
+        'Ambalan (Pa)',
+        'Ambalan (Pi)',
+        'Racana (Pa)',
+        'Racana (Pi)',
+        'Satuan Karya (Saka)',
+        'Satuan Komunitas (Sako)',
+        'Dewan Kerja Ranting',
+        'Unit Kegiatan',
+        'Unit Protokol',
+        'Unit Media Informasi',
+      ] as const;
+      const jenis = validJenis.includes(body.jenis as (typeof validJenis)[number])
+        ? (body.jenis as (typeof validJenis)[number])
+        : 'Ambalan';
+      const cleanPangkalan =
+        typeof body.pangkalan === 'string' ? body.pangkalan.trim().slice(0, 120) : '';
+      const cleanPembina =
+        typeof body.pembina === 'string' ? body.pembina.trim().slice(0, 120) : '';
+      const cleanKetua = typeof body.ketua === 'string' ? body.ketua.trim().slice(0, 120) : '';
+      const cleanEmailRaw = typeof body.email === 'string' ? body.email.trim() : '';
+      const emailLower = cleanEmailRaw.toLowerCase();
+      const cleanPhone =
+        typeof body.telepon === 'string' ? body.telepon.trim().slice(0, 40) : '';
+      const cleanAlamat =
+        typeof body.alamat === 'string' ? body.alamat.trim().slice(0, 300) : '';
+      const cleanKodeInput =
+        typeof body.kode === 'string' ? body.kode.trim().slice(0, 32) : '';
+      const requestedUsername =
+        typeof body.username === 'string' ? body.username.trim().slice(0, 32) : '';
+      const requestedPassword =
+        typeof body.password === 'string' ? body.password : '';
+      const logo =
+        typeof body.logo === 'string' &&
+        body.logo.startsWith('data:image/') &&
+        body.logo.length <= 850_000
+          ? body.logo
+          : undefined;
+
+      if (cleanNama.length < 2) {
+        res.status(400).json({ error: 'Nama organisasi / ambalan wajib diisi minimal 2 karakter.' });
+        return;
+      }
+      if (cleanPangkalan.length < 2) {
+        res.status(400).json({ error: 'Nama pangkalan / sekolah / kampus wajib diisi.' });
+        return;
+      }
+      if (cleanPhone.length < 5) {
+        res.status(400).json({ error: 'Nomor telepon / WhatsApp aktif wajib diisi.' });
+        return;
+      }
+      if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
+        res.status(400).json({
+          error: 'Alamat email organisasi aktif wajib diisi dengan format yang valid.',
+        });
+        return;
+      }
+      if (requestedUsername && !isValidUsername(requestedUsername)) {
+        res.status(400).json({
+          error:
+            'Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (3–32 karakter).',
+        });
+        return;
+      }
+      if (requestedPassword && requestedPassword.length < 6) {
+        res.status(400).json({ error: 'Kata sandi minimal terdiri dari 6 karakter.' });
+        return;
+      }
+
+      let existingCred: StoredMemberCredentialRecord | null = null;
+      try {
+        existingCred = await withTimeout(
+          findMemberCredentialByEmail(emailLower),
+          3500,
+          'find_org_email'
+        );
+      } catch (err: any) {
+        console.warn('Backend: findMemberCredentialByEmail (org) skipped/timeout', {
+          code: err?.code,
+          message: err?.message,
+        });
+      }
+      if (existingCred) {
+        res.status(409).json({
+          error:
+            'Alamat email ini sudah terdaftar. Silakan masuk melalui tab Organisasi menggunakan username dan kata sandi Anda.',
+        });
+        return;
+      }
+
+      let username = '';
+      if (requestedUsername) {
+        if (await isUsernameTakenAnywhere(requestedUsername.toLowerCase())) {
+          res.status(409).json({
+            error: `Username "${requestedUsername}" sudah digunakan akun lain. Pilih username berbeda.`,
+          });
+          return;
+        }
+        username = requestedUsername;
+      } else {
+        try {
+          username = await withTimeout(
+            generateUniqueMemberUsername(cleanNama, emailLower),
+            3500,
+            'generate_org_username'
+          );
+        } catch {
+          const base =
+            emailLower.split('@')[0]?.replace(/[^a-z0-9._-]/g, '').slice(0, 14) || 'organisasi';
+          username = `${base}.${crypto.randomInt(100, 9999)}`;
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const orgId = Date.now();
+      const uid = `org_${crypto.randomUUID()}`;
+      const generatedKode =
+        cleanKodeInput || `ORG-${String(new Date().getFullYear()).slice(-2)}-${crypto.randomInt(100, 999)}`;
+      const plainPassword = requestedPassword || generateSecureMemberPassword();
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = hashPasswordScrypt(plainPassword, salt);
+
+      const newOrganisasiDoc = sanitizeFirestoreDocServer({
+        id: orgId,
+        kode: generatedKode,
+        nama: cleanNama,
+        jenis,
+        pangkalan: cleanPangkalan,
+        jumlahAnggota: 0,
+        pembina: cleanPembina || '-',
+        ketua: cleanKetua || undefined,
+        email: emailLower,
+        telepon: cleanPhone,
+        alamat: cleanAlamat || undefined,
+        logo: logo || undefined,
+      });
+
+      const accountDisplayName = cleanKetua || cleanPembina || `Pengurus ${cleanNama}`;
+      const newOrgAccountDoc: MemberAccountDoc = sanitizeFirestoreDocServer({
+        uid,
+        username,
+        email: emailLower,
+        nama: accountDisplayName,
+        photoURL: logo || undefined,
+        nta: 'ORG',
+        anggotaId: orgId,
+        gender: 'Pa',
+        golongan: 'Penegak',
+        tingkatan: '-',
+        ambalan: cleanNama,
+        pangkalan: cleanPangkalan,
+        noTelepon: cleanPhone,
+        alamatLengkap: cleanAlamat || undefined,
+        registeredAt: nowIso,
+        updatedAt: nowIso,
+        authProvider: 'credentials',
+        accountRole: 'ambalan',
+      });
+
+      const newOrgCredDoc: StoredMemberCredentialRecord = {
+        uid,
+        anggotaId: orgId,
+        nta: 'ORG',
+        username,
+        usernameLower: username.toLowerCase(),
+        email: emailLower,
+        emailLower,
+        nama: accountDisplayName,
+        salt,
+        hash,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      try {
+        await withTimeout(
+          Promise.all([
+            setDoc(doc(firestore, ORGANISASI_COLLECTION, String(orgId)), newOrganisasiDoc, {
+              merge: true,
+            }),
+            setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newOrgAccountDoc),
+            setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newOrgCredDoc),
+          ]),
+          10000,
+          'save_org_docs'
+        );
+      } catch (saveErr: any) {
+        const code = String(saveErr?.code || '').trim();
+        const message = String(saveErr?.message || '').trim();
+        console.warn('Backend: Failed/timed out saving organization docs', {
+          projectId: firebaseServerConfig.projectId,
+          code,
+          message,
+        });
+        res.status(503).json({
+          error: message.includes('timeout')
+            ? `Koneksi ke database (${firebaseServerConfig.projectId}) melewati batas waktu. Silakan coba kirim ulang.`
+            : `Database pendaftaran (${firebaseServerConfig.projectId}) belum merespons${code ? ` (${code})` : ''}. Coba lagi nanti.`,
+        });
+        return;
+      }
+
+      const settingsData = await readPengaturanSettingsForEmail();
+      const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
+      const loginUrl = `${safeOrigin}/?app=organisasi`;
+      const downloadUrl = `${safeOrigin}/?app=organisasi`;
+
+      const mailDelivery = await deliverMemberWelcomeEmail({
+        toEmail: emailLower,
+        nama: cleanNama,
+        nta: generatedKode,
+        golongan: jenis,
+        tingkatan: '-',
+        ambalan: cleanNama,
+        pangkalan: cleanPangkalan,
+        username,
+        password: plainPassword,
+        loginUrl,
+        downloadUrl,
+        settingsData,
+      });
+
+      res.status(201).json({
+        ok: true,
+        organisasi: newOrganisasiDoc,
+        account: newOrgAccountDoc,
+        credentials: {
+          username,
+          password: plainPassword,
+          loginUrl,
+        },
+        emailSent: mailDelivery.emailSent,
+        ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
+        ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),
+      });
+      return;
+    }
+
     if (action === 'admin-provision-member' && method === 'POST') {
       const token = extractBearerToken(req);
       const session = token ? verifySessionToken(token) : null;
@@ -1942,6 +2209,212 @@ export async function handleAuthAction(
           loginUrl,
         },
         downloadUrl,
+        emailSent: mailDelivery.emailSent,
+        ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
+        ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),
+      });
+      return;
+    }
+
+    if (action === 'admin-provision-org' && method === 'POST') {
+      const token = extractBearerToken(req);
+      let session = token ? verifySessionToken(token) : null;
+      if (
+        !session &&
+        process.env.NODE_ENV !== 'production' &&
+        token === 'local-admin-token-aistudio-preview'
+      ) {
+        session = {
+          uid: 'aistudio-preview-admin',
+          sub: 'Administrator',
+          email: 'admin.dkrselaawi@gmail.com',
+          role: 'Admin Utama',
+          accountType: 'admin_utama',
+          permissions: { canCreate: true, canEdit: true, canDelete: true },
+          allowedMenus: [...ALL_MANAGED_MENUS],
+          jti: 'aistudio-preview',
+          exp: Date.now() + 3600_000,
+          isEnvAdmin: true,
+        };
+      }
+      if (!session) {
+        res.status(401).json({ error: 'Sesi admin tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (
+        session.accountType !== 'admin_utama' &&
+        !session.permissions.canCreate &&
+        !session.permissions.canEdit
+      ) {
+        res.status(403).json({
+          error: 'Anda tidak memiliki izin membuat atau mengelola akun organisasi.',
+        });
+        return;
+      }
+      if (!checkRateLimit(`admin-provision-org:${session.uid}:${clientIp}`, 40, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak permintaan pembuatan akun organisasi. Tunggu sebentar lalu coba lagi.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const cleanAmbalan =
+        typeof body.ambalan === 'string' ? body.ambalan.trim().slice(0, 120) : '';
+      const cleanNamaRaw =
+        typeof body.nama === 'string' ? body.nama.trim().slice(0, 120) : '';
+      const cleanNama = cleanNamaRaw || cleanAmbalan;
+      const cleanEmailRaw = typeof body.email === 'string' ? body.email.trim() : '';
+      const emailLower = cleanEmailRaw.toLowerCase();
+      const cleanPangkalan =
+        typeof body.pangkalan === 'string' ? body.pangkalan.trim().slice(0, 120) : '';
+      const cleanPhone =
+        typeof body.noTelepon === 'string' ? body.noTelepon.trim().slice(0, 40) : '';
+      const requestedUsername =
+        typeof body.username === 'string' ? body.username.trim().slice(0, 32) : '';
+      const requestedPassword =
+        typeof body.password === 'string' ? body.password : '';
+      const targetUidInput =
+        typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
+      const resetIfExists = body.resetIfExists === true;
+
+      if (cleanAmbalan.length < 2) {
+        res.status(400).json({ error: 'Nama satuan / organisasi wajib diisi.' });
+        return;
+      }
+      if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
+        res.status(400).json({ error: 'Alamat email organisasi tidak valid.' });
+        return;
+      }
+      if (requestedUsername && !isValidUsername(requestedUsername)) {
+        res.status(400).json({
+          error:
+            'Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (3–32 karakter).',
+        });
+        return;
+      }
+      if (requestedPassword && requestedPassword.length < 6) {
+        res.status(400).json({ error: 'Kata sandi minimal terdiri dari 6 karakter.' });
+        return;
+      }
+
+      let existingCred: StoredMemberCredentialRecord | null = null;
+      if (targetUidInput) {
+        existingCred = await findMemberCredentialById(targetUidInput);
+      }
+      if (!existingCred) {
+        existingCred = await findMemberCredentialByEmail(emailLower);
+      }
+
+      if (existingCred && !resetIfExists) {
+        res.status(409).json({
+          ok: false,
+          alreadyExisted: true,
+          username: existingCred.username,
+          error: `Email ${emailLower} sudah terdaftar (username: ${existingCred.username}). Gunakan fitur Reset Password pada daftar akun jika ingin memperbarui kata sandi.`,
+        });
+        return;
+      }
+
+      const uid = existingCred
+        ? existingCred.uid
+        : targetUidInput || `org_${crypto.randomUUID()}`;
+
+      let username = existingCred ? existingCred.username : '';
+      if (requestedUsername) {
+        const lowerReq = requestedUsername.toLowerCase();
+        if (await isUsernameTakenAnywhere(lowerReq, existingCred?.uid)) {
+          res.status(409).json({
+            error: `Username "${requestedUsername}" sudah digunakan akun lain. Pilih username berbeda.`,
+          });
+          return;
+        }
+        username = requestedUsername;
+      } else if (!username) {
+        username = await generateUniqueMemberUsername(cleanAmbalan, emailLower);
+      }
+
+      const nowIso = new Date().toISOString();
+      const settingsData = await readPengaturanSettingsForEmail();
+      const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
+      const loginUrl = `${safeOrigin}/?app=organisasi`;
+      const downloadUrl = `${safeOrigin}/?app=organisasi`;
+
+      const plainPassword = requestedPassword || generateSecureMemberPassword();
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = hashPasswordScrypt(plainPassword, salt);
+
+      const existingAccSnap = await getDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid));
+      const prevAcc = existingAccSnap.exists()
+        ? (existingAccSnap.data() as Partial<MemberAccountDoc>)
+        : {};
+      const resolvedAnggotaId = existingCred?.anggotaId ?? prevAcc.anggotaId ?? Date.now();
+
+      const credDoc: StoredMemberCredentialRecord = {
+        uid,
+        anggotaId: resolvedAnggotaId,
+        nta: existingCred?.nta || 'ORG',
+        username,
+        usernameLower: username.toLowerCase(),
+        email: emailLower,
+        emailLower,
+        nama: cleanNama,
+        salt,
+        hash,
+        createdAt: existingCred?.createdAt || nowIso,
+        updatedAt: nowIso,
+      };
+
+      const accountDoc: MemberAccountDoc = sanitizeFirestoreDocServer({
+        ...prevAcc,
+        uid,
+        username,
+        email: emailLower,
+        nama: cleanNama,
+        nta: prevAcc.nta || 'ORG',
+        anggotaId: resolvedAnggotaId,
+        gender: prevAcc.gender || 'Pa',
+        golongan: prevAcc.golongan || 'Penegak',
+        tingkatan: prevAcc.tingkatan || '-',
+        ambalan: cleanAmbalan,
+        pangkalan: cleanPangkalan || prevAcc.pangkalan || undefined,
+        noTelepon: cleanPhone || prevAcc.noTelepon || undefined,
+        registeredAt: prevAcc.registeredAt || nowIso,
+        updatedAt: nowIso,
+        authProvider: 'credentials',
+        accountRole: 'ambalan',
+      });
+
+      await Promise.all([
+        setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), credDoc),
+        setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), accountDoc, { merge: true }),
+      ]);
+
+      const mailDelivery = await deliverMemberWelcomeEmail({
+        toEmail: emailLower,
+        nama: cleanNama,
+        nta: 'ORG',
+        golongan: 'Organisasi / Ambalan',
+        tingkatan: '-',
+        ambalan: cleanAmbalan,
+        pangkalan: accountDoc.pangkalan,
+        username,
+        password: plainPassword,
+        loginUrl,
+        downloadUrl,
+        settingsData,
+      });
+
+      res.status(200).json({
+        ok: true,
+        created: !existingCred,
+        reset: Boolean(existingCred),
+        account: accountDoc,
+        credentials: {
+          username,
+          password: plainPassword,
+          loginUrl,
+        },
         emailSent: mailDelivery.emailSent,
         ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
         ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),

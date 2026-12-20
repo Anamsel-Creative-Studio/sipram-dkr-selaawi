@@ -169,7 +169,7 @@ export const KtaInfoPopupModal: React.FC<KtaInfoPopupModalProps> = ({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="animate-checkin-pop w-full max-w-xs rounded-3xl border border-[#3D1A26] bg-[#1F0B12] p-7 text-center shadow-2xl space-y-4"
+          className="animate-checkin-pop w-full max-w-xs rounded-[20px] border border-[#3D1A26] bg-[#1F0B12] p-7 text-center shadow-2xl space-y-4"
         >
           <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
             <span
@@ -235,7 +235,7 @@ export const KtaInfoPopupModal: React.FC<KtaInfoPopupModalProps> = ({
     >
       {!profile ? (
         <div className="p-6 sm:p-8 space-y-5">
-          <div className="rounded-xl border border-rose-800/60 bg-[#14050A] p-5 flex items-start gap-4">
+          <div className="rounded-[20px] border border-rose-800/60 bg-[#14050A] p-5 flex items-start gap-4">
             <div className="flex items-center justify-center shrink-0">
               <AlertCircle className="w-5 h-5 text-rose-400" />
             </div>

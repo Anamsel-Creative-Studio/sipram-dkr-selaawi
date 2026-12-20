@@ -42,7 +42,7 @@ export function ExportPanel<T extends Record<string, unknown>>({
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-[#B894A1]">
             <FileSpreadsheet className="w-4 h-4 text-rose-300" />
@@ -82,7 +82,7 @@ export function ExportPanel<T extends Record<string, unknown>>({
         </div>
       </div>
 
-      <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+      <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#3D1A26] flex items-center justify-between">
           <h3 className="text-sm font-semibold text-white">Pratinjau Data ({dataset.length})</h3>
           <span className="text-xs text-[#B894A1]">Format UTF-8 siap impor Excel / Google Sheets</span>

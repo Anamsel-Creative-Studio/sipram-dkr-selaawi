@@ -146,7 +146,7 @@ export class ErrorBoundary extends React.Component<
           }`}
         >
           <div
-            className={`max-w-md w-full rounded-2xl border p-6 text-center space-y-4 shadow-sm ${
+            className={`max-w-md w-full rounded-[20px] border p-6 text-center space-y-4 shadow-sm ${
               isLight
                 ? 'bg-white border-slate-200/90 text-slate-900'
                 : 'bg-[#1C1C1E] border-white/12 text-white'

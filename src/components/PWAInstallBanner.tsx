@@ -138,7 +138,7 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({
       className={`fixed ${positionClass} left-3 right-3 sm:left-auto sm:right-5 sm:w-[360px] z-50 no-print`}
     >
       <div
-        className={`rounded-2xl border shadow-xl backdrop-blur-xl p-3.5 space-y-2.5 ${
+        className={`rounded-[20px] border shadow-xl backdrop-blur-xl p-3.5 space-y-2.5 ${
           isLight
             ? 'border-slate-200/80 bg-white/95 text-slate-900'
             : 'border-white/12 bg-[#1C1C1E]/95 text-white'

@@ -57,7 +57,7 @@ interface KepengurusanViewProps {
 const inputClass =
   'w-full px-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#14050A] text-[#FAF2F5] placeholder:text-[#8E6774] text-sm focus:outline-none focus:border-[#800020] transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
-const sectionCardClass = 'rounded-xl border border-[#3D1A26] bg-[#18070D] overflow-hidden';
+const sectionCardClass = 'rounded-[20px] border border-[#3D1A26] bg-[#18070D] overflow-hidden';
 
 const sectionHeaderClass = 'px-5 py-3.5 border-b border-[#331520] flex items-center gap-2.5';
 
@@ -545,7 +545,7 @@ const PengurusForm: React.FC<PengurusFormProps> = ({
             />
 
             {isProcessingPhoto ? (
-              <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
+              <div className="rounded-[20px] border border-[#4E2231] bg-[#14050A] p-6 flex flex-col items-center justify-center text-center gap-2.5">
                 <div className="flex items-center justify-center text-rose-300">
                   <Loader2 className="w-5 h-5 animate-spin" />
                 </div>
@@ -557,7 +557,7 @@ const PengurusForm: React.FC<PengurusFormProps> = ({
                 </p>
               </div>
             ) : foto ? (
-              <div className="rounded-xl border border-[#4E2231] bg-[#14050A] p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div className="rounded-[20px] border border-[#4E2231] bg-[#14050A] p-4 flex flex-col sm:flex-row items-center gap-4">
                 <div className="w-24 h-24 rounded-lg border border-[#4E2231] bg-[#1D0B12] bg-[radial-gradient(#4E2231_1px,transparent_1px)] [background-size:10px_10px] overflow-hidden shrink-0 flex items-end justify-center">
                   <img
                     src={foto}
@@ -772,7 +772,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
         <>
           {/* Ringkasan Statistik Pembina */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4">
               <div className="text-xs text-[#B894A1]">Total Pembina Terdata</div>
               <div className="text-2xl font-bold text-white mt-1 tabular-nums">
                 {totalSeluruhPembina}
@@ -781,7 +781,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
                 Terpisah dari data pengurus &amp; anggota
               </div>
             </div>
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4">
               <div className="text-xs text-[#B894A1]">Pembina Aktif (Ber-NTA)</div>
               <div className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
                 {totalPembinaAktif}
@@ -790,7 +790,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
                 Siap cetak &amp; unduh KTA Pembina
               </div>
             </div>
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4">
               <div className="text-xs text-[#B894A1]">Satuan / Ambalan Terbina</div>
               <div className="text-2xl font-bold text-amber-400 mt-1 tabular-nums">
                 {totalSatuanTerbina}
@@ -802,7 +802,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
           </div>
 
           {/* Toolbar Pencarian & Tambah Pembina */}
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -846,7 +846,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
           </div>
 
           {/* Tabel Utama Data Pembina */}
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#3D1A26] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4 text-rose-400" />
@@ -989,7 +989,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
 
           {/* Pembina Tercatat pada menu Organisasi (belum punya entri NTA/KTA di Pembina) */}
           {orgPembinaUnlinked.length > 0 && (
-            <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+            <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
               <div className="px-5 py-3.5 border-b border-[#3D1A26] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-amber-400" />
@@ -1059,7 +1059,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
         </>
       ) : (
         <>
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 text-[#B894A1] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1102,7 +1102,7 @@ export const KepengurusanView: React.FC<KepengurusanViewProps> = ({
             )}
           </div>
 
-          <div className="bg-[#1F0B12] rounded-xl border border-[#3D1A26] overflow-hidden">
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] overflow-hidden">
             {filteredPengurus.length === 0 ? (
               <div className="p-10 text-center space-y-3">
                 <p className="text-sm text-[#B894A1]">Belum ada data pengurus yang cocok.</p>

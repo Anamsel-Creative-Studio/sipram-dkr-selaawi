@@ -204,7 +204,7 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Monthly Calendar */}
-      <section className="lg:col-span-7 mref-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+      <section className="lg:col-span-7 mref-card rounded-[20px] p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarDays className="w-4 h-4 mref-accent" />
@@ -313,7 +313,7 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
       </section>
 
       {/* Reminders List */}
-      <section className="lg:col-span-5 mref-card rounded-3xl p-4 sm:p-5 space-y-3">
+      <section className="lg:col-span-5 mref-card rounded-[20px] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BellRing className="w-4 h-4 mref-accent" />
@@ -325,7 +325,7 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
         </div>
 
         {remindedAgendas.length === 0 ? (
-          <div className="rounded-2xl mref-surface-muted p-5 text-center space-y-1.5">
+          <div className="rounded-[20px] mref-surface-muted p-5 text-center space-y-1.5">
             <Bell className="w-6 h-6 mx-auto mref-muted opacity-70" />
             <div className="text-xs font-bold mref-ink">Belum ada pengingat</div>
             <p className="text-[11px] mref-muted leading-relaxed">
@@ -339,7 +339,7 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
               return (
                 <div
                   key={ev.id}
-                  className="rounded-2xl mref-surface-muted p-3 flex items-start justify-between gap-2.5"
+                  className="rounded-[20px] mref-surface-muted p-3 flex items-start justify-between gap-2.5"
                 >
                   <button
                     type="button"

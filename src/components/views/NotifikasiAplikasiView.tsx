@@ -185,7 +185,7 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
           <button
             type="button"
             onClick={handleClickAnnouncement}
-            className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/60 hover:bg-[#2A0F19] ${
+            className={`w-full text-left rounded-[20px] border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/60 hover:bg-[#2A0F19] ${
               hasUnreadAnnouncement
                 ? 'bg-[#280F18] border-rose-500/40'
                 : 'bg-[#1F0B12] border-[#3D1A26]'
@@ -231,7 +231,7 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
               type="button"
               onClick={() => handleClickAgenda(ev.id)}
               disabled={!canOpenAgendaTarget}
-              className={`w-full text-left rounded-2xl border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/70 hover:bg-[#2A0F19] disabled:opacity-75 disabled:cursor-default ${
+              className={`w-full text-left rounded-[20px] border p-4 sm:p-5 flex items-start gap-4 transition-all hover:border-[#800020]/70 hover:bg-[#2A0F19] disabled:opacity-75 disabled:cursor-default ${
                 isUnread
                   ? 'bg-[#280F18] border-rose-500/45 shadow-sm'
                   : 'bg-[#1F0B12] border-[#3D1A26]'
@@ -315,7 +315,7 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
         })}
 
         {!showAnnouncementCard && visibleAgendas.length === 0 && (
-          <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-2xl p-10 text-center space-y-2.5">
+          <div className="bg-[#1F0B12] border border-[#3D1A26] rounded-[20px] p-10 text-center space-y-2.5">
             <Bell className="w-9 h-9 mx-auto text-[#9C7683] opacity-75" />
             <div className="text-sm font-bold text-white">
               {filter === 'belum-dibaca'

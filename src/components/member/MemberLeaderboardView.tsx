@@ -370,8 +370,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     key={item.nama}
                     className={`${
                       top
-                        ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6'
-                        : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                        ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6'
+                        : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
                     } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative`}
                   >
                     <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
@@ -421,8 +421,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     onClick={() => onSelectEntry?.(entry)}
                     className={`${
                       top
-                        ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6'
-                        : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                        ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6'
+                        : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
                     } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer transition-colors`}
                   >
                     <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
@@ -489,13 +489,13 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
 
           {/* Main Tab Content */}
           {accountsLoading ? (
-            <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+            <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
               <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-[#9b0923] animate-spin" />
               <div className="text-xs mref-muted">Memuat peringkat poin...</div>
             </div>
           ) : isAmbalanTab ? (
             filteredAmbalanRanking.length === 0 ? (
-              <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+              <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
                 <Building2 className="w-8 h-8 mx-auto mref-muted opacity-70" />
                 <div className="text-sm font-extrabold mref-ink">Belum ada data poin Ambalan</div>
                 <p className="text-xs mref-muted max-w-sm mx-auto">
@@ -554,7 +554,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               </div>
             )
           ) : activeIndividualRows.length === 0 ? (
-            <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+            <div className="mref-card rounded-[20px] p-10 text-center space-y-2">
               <Trophy className="w-8 h-8 mx-auto mref-muted opacity-70" />
               <div className="text-sm font-extrabold mref-ink">
                 {individualPool.length === 0
@@ -624,7 +624,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           )}
 
           {/* Total Footer Card (matches Screen 2 bottom card) */}
-          <div className="mref-card rounded-[22px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="mref-card rounded-[20px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <BarChart3 className="w-6 h-6 mref-accent shrink-0" strokeWidth={2.4} />
               <div className="leading-tight">
@@ -695,7 +695,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
 
         {/* Right Column (Desktop): 3-Category Rank Summary + Activity History + Point Guide */}
         <div className={`${previewViewport === 'desktop' ? 'xl:col-span-4' : ''} space-y-4`}>
-          <section className="mref-card rounded-3xl p-5 space-y-4">
+          <section className="mref-card rounded-[20px] p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold mref-ink flex items-center gap-2">
@@ -723,13 +723,13 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
 
             {/* 3-Category Rank Snapshot */}
             <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
-              <div className="rounded-2xl mref-surface-muted p-2.5">
+              <div className="rounded-[20px] mref-surface-muted p-2.5">
                 <div className="text-sm font-extrabold mref-accent">
                   #{myAmbalanRank?.rank ?? '-'}
                 </div>
                 <div className="text-[10px] mref-muted leading-tight mt-0.5">Ambalan</div>
               </div>
-              <div className="rounded-2xl mref-surface-muted p-2.5">
+              <div className="rounded-[20px] mref-surface-muted p-2.5">
                 <div className="text-sm font-extrabold mref-ink">
                   {activeEntry.account.accountRole === 'ambalan'
                     ? `${myAmbalanRank?.beritaCount ?? 0}`
@@ -739,7 +739,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                   {activeEntry.account.accountRole === 'ambalan' ? 'Berita' : 'Tk. Ambalan'}
                 </div>
               </div>
-              <div className="rounded-2xl mref-surface-muted p-2.5">
+              <div className="rounded-[20px] mref-surface-muted p-2.5">
                 <div className="text-sm font-extrabold mref-ink">
                   {activeEntry.account.accountRole === 'ambalan'
                     ? `${myAmbalanRank?.memberCount ?? 0}`
@@ -754,11 +754,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
             {/* Individual split bar */}
             {activeEntry.account.accountRole !== 'ambalan' && (
               <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
-                <div className="rounded-2xl mref-surface-muted px-3 py-2 flex items-center justify-between">
+                <div className="rounded-[20px] mref-surface-muted px-3 py-2 flex items-center justify-between">
                   <span className="mref-muted text-[10.5px]">Tk. Ambalan</span>
                   <span className="font-extrabold mref-ink">{activeEntry.ambalanLevelPoints}</span>
                 </div>
-                <div className="rounded-2xl mref-surface-muted px-3 py-2 flex items-center justify-between">
+                <div className="rounded-[20px] mref-surface-muted px-3 py-2 flex items-center justify-between">
                   <span className="mref-muted text-[10.5px]">Tk. Kwartir</span>
                   <span className="font-extrabold mref-accent">{activeEntry.kwartirLevelPoints}</span>
                 </div>
@@ -802,15 +802,15 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
 
             {/* Sumber Poin Pribadi */}
             <div className="pt-2.5 border-t mref-hairline grid grid-cols-3 gap-1.5 text-center tabular-nums">
-              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+              <div className="rounded-[20px] mref-surface-muted px-2 py-1.5">
                 <div className="text-xs font-extrabold mref-ink">{activeEntry.appPoints}</div>
                 <div className="text-[9.5px] mref-muted">Aplikasi</div>
               </div>
-              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+              <div className="rounded-[20px] mref-surface-muted px-2 py-1.5">
                 <div className="text-xs font-extrabold mref-ink">{activeEntry.checkInPoints}</div>
                 <div className="text-[9.5px] mref-muted">Cek-In</div>
               </div>
-              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+              <div className="rounded-[20px] mref-surface-muted px-2 py-1.5">
                 <div className="text-xs font-extrabold mref-accent">{activeEntry.karierPoints}</div>
                 <div className="text-[9.5px] mref-muted">SKU/Diklat</div>
               </div>
@@ -818,7 +818,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           </section>
 
           {/* Lencana Pencapaian */}
-          <section className="mref-card rounded-3xl p-5 space-y-3">
+          <section className="mref-card rounded-[20px] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 mref-accent shrink-0" />
@@ -851,7 +851,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           </section>
 
           {/* Activity History */}
-          <section className="mref-card rounded-3xl overflow-hidden">
+          <section className="mref-card rounded-[20px] overflow-hidden">
             <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 mref-accent shrink-0" />
@@ -910,7 +910,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           </section>
 
           {/* Rules Summary for All 3 Categories */}
-          <section className="mref-card rounded-3xl p-5 space-y-2.5">
+          <section className="mref-card rounded-[20px] p-5 space-y-2.5">
             <h3 className="text-xs font-extrabold mref-ink">Cara Mengumpulkan Poin</h3>
             <div className="space-y-2 text-[11px] mref-muted tabular-nums">
               <div className="flex items-center justify-between gap-2">
