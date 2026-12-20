@@ -17,7 +17,9 @@ import {
   Package,
   PieChart,
   QrCode,
+  Settings,
   Shield,
+  Smartphone,
   Tag,
   TrendingUp,
   UserCheck,
@@ -67,6 +69,9 @@ const SUBMENU_ICON_MAP: Record<string, React.ComponentType<{ className?: string 
   'iuran-anggota': Wallet,
   'anggaran-kegiatan': FileText,
   'kas-organisasi': Landmark,
+  'aplikasi-anggota': Smartphone,
+  'kelola-user': Users,
+  'pengaturan-aplikasi': Settings,
 };
 
 const DOCK_GRID_COLS: Record<number, string> = {
@@ -78,7 +83,6 @@ const DOCK_GRID_COLS: Record<number, string> = {
 };
 
 export function shouldShowSubmenuRail(activeMenu: MenuId, activeSubmenu: SubmenuId): boolean {
-  if (activeMenu === 'kelola-aplikasi') return false;
   if (activeMenu === 'agenda' && activeSubmenu === 'pengaturan') return false;
   const menu = MENU_STRUCTURE.find((item) => item.id === activeMenu);
   return Boolean(menu && menu.submenus.length > 1);
@@ -100,16 +104,19 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
   if (!menu) return null;
 
   const gridColsClass = DOCK_GRID_COLS[menu.submenus.length] || 'grid-cols-4';
+  const isKelolaAplikasi = activeMenu === 'kelola-aplikasi';
 
   return (
     <>
-      {/* Desktop: Submenu Horizontal di Atas Tampilan Menu (Ikon + Nama) */}
-      <div className="hidden lg:block no-print">
+      {/* Desktop: Submenu Horizontal di Atas Tampilan Menu (Ikon + Nama); juga tampil di mobile khusus Kelola Aplikasi agar tidak bertabrakan dengan dock Aplikasi Anggota */}
+      <div className={isKelolaAplikasi ? 'no-print' : 'hidden lg:block no-print'}>
         <nav
           role="tablist"
           aria-orientation="horizontal"
           aria-label={`Submenu ${menu.label}`}
-          className="news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1"
+          className={`news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1 ${
+            isKelolaAplikasi ? 'w-full lg:w-auto grid grid-cols-3 lg:inline-flex' : ''
+          }`}
         >
           {menu.submenus.map((sub) => {
             const Icon = SUBMENU_ICON_MAP[sub.id] || LayoutDashboard;
@@ -124,7 +131,7 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
                 whileTap={{ scale: 0.96 }}
                 transition={IOS_SPRING}
                 onClick={() => onSelectSubmenu(menu.id, sub.id)}
-                className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'news-nav-btn-active text-white'
                     : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'
@@ -145,14 +152,15 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
                 >
                   <Icon className={`w-4 h-4 ${active ? 'text-white' : 'news-muted'}`} />
                 </motion.span>
-                <span className="relative z-10">{sub.label}</span>
+                <span className="relative z-10 truncate">{sub.label}</span>
               </motion.button>
             );
           })}
         </nav>
       </div>
 
-      {/* Mobile & Tablet Floating Liquid Glass Dock (Ikon Saja + Animasi iOS 27) */}
+      {/* Mobile & Tablet Floating Liquid Glass Dock (Ikon Saja + Animasi iOS 27) — disembunyikan di Kelola Aplikasi karena embed Aplikasi Anggota memiliki dock sendiri */}
+      {!isKelolaAplikasi && (
       <div className="lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-center pointer-events-none no-print">
         <nav
           role="tablist"
@@ -203,6 +211,7 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
           })}
         </nav>
       </div>
+      )}
     </>
   );
 };

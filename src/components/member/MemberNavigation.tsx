@@ -7,9 +7,7 @@ import {
   Check,
   Download,
   Home,
-  Moon,
   Shield,
-  Sun,
   Trophy,
   User as UserIcon,
 } from 'lucide-react';
@@ -55,6 +53,10 @@ interface MemberDesktopSidebarProps {
   memberName: string;
   memberSubtitle: string;
   photoURL?: string;
+  appName?: string;
+  logoUrl?: string;
+  showDownloadButton?: boolean;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
 function getShortInitials(name: string): string {
@@ -82,18 +84,29 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
   memberName,
   memberSubtitle,
   photoURL,
+  appName = 'SIPRAM',
+  logoUrl,
+  showDownloadButton = true,
+  previewViewport = 'desktop',
 }) => {
+  if (previewViewport === 'tablet' || previewViewport === 'mobile') {
+    return null;
+  }
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 mref-sidebar h-full px-4 py-5 justify-between no-print">
+    <aside className="hidden lg:flex lg:flex-col lg:w-[264px] xl:w-[280px] shrink-0 relative z-10 m-3 mr-0 h-[calc(100%-24px)] rounded-[28px] mref-sidebar px-4 py-5 justify-between no-print">
       <div className="space-y-6">
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 rounded-xl mref-accent-soft flex items-center justify-center shrink-0 p-1.5">
-            <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+          <div className="w-10 h-10 rounded-[14px] mref-accent-soft border border-white/30 flex items-center justify-center shrink-0 p-1.5 overflow-hidden shadow-sm">
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="w-full h-full object-contain rounded-lg" />
+            ) : (
+              <RamyaLogo alt={appName} className="w-full h-full object-contain" />
+            )}
           </div>
           <div className="min-w-0 leading-tight">
             <div className="text-base font-extrabold tracking-tight mref-ink truncate">
-              SIPRAM
+              {appName}
             </div>
             <div className="text-[11px] font-medium mref-muted truncate">
               {isPreviewMode ? 'Pratinjau Anggota' : 'Aplikasi Anggota'}
@@ -102,37 +115,48 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
         </div>
 
         {/* Navigation Links */}
-        <nav aria-label="Navigasi Utama Anggota" className="space-y-1.5">
+        <nav aria-label="Navigasi Utama Anggota" className="space-y-1">
           {NAV_ENTRIES.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const showBadge = item.id === 'notifikasi' && unreadCount > 0;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.97 }}
+                transition={DOCK_SPRING}
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-bold transition-all cursor-pointer ${
+                className={`relative w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[18px] text-sm font-bold transition-colors cursor-pointer ${
                   active
-                    ? 'mref-crimson-btn'
-                    : 'mref-ink-secondary hover:bg-black/5'
+                    ? 'mref-nav-active'
+                    : isLight
+                      ? 'mref-ink-secondary hover:bg-white/45'
+                      : 'mref-ink-secondary hover:bg-white/10'
                 }`}
               >
-                <span className="flex items-center gap-3 min-w-0">
+                {active && (
+                  <motion.span
+                    layoutId="mref-sidebar-glass-pill"
+                    transition={DOCK_SPRING}
+                    className="pointer-events-none absolute inset-0 rounded-[18px] mref-crimson-btn"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-3 min-w-0">
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.3 : 1.9} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {showBadge && (
                   <span
-                    className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums shrink-0 ${
-                      active ? 'bg-white/25 text-white' : 'mref-notif-badge'
+                    className={`relative z-10 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums shrink-0 ${
+                      active ? 'bg-white/25' : 'mref-notif-badge'
                     }`}
                   >
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
-              </button>
+              </motion.button>
             );
           })}
         </nav>
@@ -141,7 +165,7 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('profil')}
-          className="w-full text-left mref-card-interactive rounded-2xl p-3.5 space-y-3 cursor-pointer"
+          className="w-full text-left mref-card-interactive rounded-[22px] p-3.5 space-y-3 cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             {photoURL ? (
@@ -183,40 +207,31 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
 
       {/* Bottom Utility Actions */}
       <div className="space-y-2 pt-4 border-t mref-hairline">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onCopyAppUrl}
-            className="mref-icon-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold cursor-pointer"
-            title="Salin Tautan Aplikasi"
-          >
-            {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedUrl ? 'Tersalin' : 'Salin Link'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="mref-icon-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold cursor-pointer"
-            title={isLight ? 'Mode Gelap' : 'Mode Terang'}
-          >
-            {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-            <span>{isLight ? 'Gelap' : 'Terang'}</span>
-          </button>
-        </div>
-
         <button
           type="button"
-          onClick={onOpenDownload}
-          className="mref-icon-btn w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
+          onClick={onCopyAppUrl}
+          className="mref-icon-btn w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[16px] text-xs font-bold cursor-pointer"
+          title="Salin Tautan Aplikasi"
         >
-          <Download className="w-3.5 h-3.5 mref-accent shrink-0" />
-          <span>Unduh Aplikasi SIPRAM</span>
+          {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          <span>{copiedUrl ? 'Tersalin' : 'Salin Link'}</span>
         </button>
+
+        {showDownloadButton && (
+          <button
+            type="button"
+            onClick={onOpenDownload}
+            className="mref-icon-btn w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-[16px] text-xs font-bold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 mref-accent shrink-0" />
+            <span>Unduh Aplikasi {appName}</span>
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onExitToAdmin}
-          className="mref-icon-btn w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
+          className="mref-icon-btn w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-[16px] text-xs font-bold cursor-pointer"
         >
           <Shield className="w-3.5 h-3.5 mref-accent shrink-0" />
           <span>{isPreviewMode ? 'Kembali ke Dashboard' : 'Portal Pengurus'}</span>
@@ -230,19 +245,29 @@ interface MemberBottomDockProps {
   activeTab: MemberNavTabId;
   onSelectTab: (tab: MemberNavTabId) => void;
   unreadCount: number;
+  embeddedInAdmin?: boolean;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
 export const MemberBottomDock: React.FC<MemberBottomDockProps> = ({
   activeTab,
   onSelectTab,
   unreadCount,
+  embeddedInAdmin = false,
+  previewViewport = 'desktop',
 }) => {
+  const forceShowDock = previewViewport === 'tablet' || previewViewport === 'mobile';
+  const isMobilePreview = previewViewport === 'mobile';
   return (
-    <div className="lg:hidden fixed bottom-3 inset-x-3 md:inset-x-6 z-40 flex justify-center pointer-events-none no-print">
+    <div
+      className={`${forceShowDock ? 'flex' : 'lg:hidden flex'} flex-col items-center gap-2 ${
+        embeddedInAdmin ? 'absolute bottom-2' : 'fixed bottom-2 sm:bottom-3'
+      } inset-x-3 md:inset-x-6 z-40 pointer-events-none no-print`}
+    >
       <nav
         role="tablist"
         aria-label="Navigasi Aplikasi Anggota"
-        className="pointer-events-auto mref-dock w-full max-w-[500px] rounded-[28px] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
+        className="pointer-events-auto mref-dock w-full max-w-[460px] rounded-full px-2 py-1.5 grid grid-cols-5 items-center gap-1"
       >
         {NAV_ENTRIES.map((item) => {
           const Icon = item.icon;
@@ -259,19 +284,26 @@ export const MemberBottomDock: React.FC<MemberBottomDockProps> = ({
               whileTap={{ scale: 0.92 }}
               transition={DOCK_SPRING}
               onClick={() => onSelectTab(item.id)}
-              className={`relative px-1 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+              className={`relative px-1 min-h-[50px] rounded-full flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                 active
-                  ? 'mref-dock-active -my-3 min-h-[68px] rounded-[22px] z-10'
-                  : 'min-h-[50px] rounded-[18px] mref-muted hover:mref-ink'
+                  ? 'mref-nav-active z-10'
+                  : 'mref-muted hover:mref-ink'
               }`}
             >
-              <span className="relative flex items-center justify-center">
-                <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.2 : 1.75} />
+              {active && (
+                <motion.span
+                  layoutId="mref-dock-glass-pill"
+                  transition={DOCK_SPRING}
+                  className="pointer-events-none absolute inset-0 rounded-full mref-dock-active"
+                />
+              )}
+              <span className="relative z-10 flex items-center justify-center">
+                <Icon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.75} />
                 {showBadge && (
                   <span
-                    className={`absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[9.5px] font-extrabold leading-none flex items-center justify-center tabular-nums ${
+                    className={`absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full text-[9.5px] font-extrabold leading-none flex items-center justify-center tabular-nums ${
                       active
-                        ? 'bg-white text-[#9b0923] shadow-sm'
+                        ? 'bg-white text-[#9b0923] shadow-sm mref-notif-active-badge'
                         : 'mref-notif-badge'
                     }`}
                   >
@@ -279,13 +311,17 @@ export const MemberBottomDock: React.FC<MemberBottomDockProps> = ({
                   </span>
                 )}
               </span>
-              <span className="text-[10px] font-bold leading-none tracking-tight whitespace-nowrap truncate max-w-full">
+              <span className="relative z-10 text-[10px] font-bold leading-none tracking-tight whitespace-nowrap truncate max-w-full">
                 {item.label}
               </span>
             </motion.button>
           );
         })}
       </nav>
+      <div
+        aria-hidden="true"
+        className={`mref-home-indicator ${isMobilePreview ? 'block' : 'md:hidden block'}`}
+      />
     </div>
   );
 };

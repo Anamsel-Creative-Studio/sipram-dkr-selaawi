@@ -1,9 +1,12 @@
 import { doc, runTransaction } from 'firebase/firestore';
 import { auth, db, FIRESTORE_COLLECTIONS } from '../lib/firebase';
 import {
+  Agenda,
   Anggota,
+  BeritaItem,
   MemberAccountProfile,
   MemberActivityBreakdown,
+  MemberActivityCategory,
   MemberActivityLogEntry,
   MemberActivityType,
   PesertaAgenda,
@@ -18,7 +21,12 @@ export const ACTIVITY_POINT_RULES = {
   STREAK_BONUS: 5,
   READ_BERITA: 5,
   SHARE_BERITA: 5,
+  PUBLISH_BERITA_AMBALAN: 25,
   REGISTER_AGENDA: 20,
+  AGENDA_AMBALAN_JOIN: 20,
+  AGENDA_AMBALAN_CHECKIN: 35,
+  AGENDA_KWARTIR_JOIN: 25,
+  AGENDA_KWARTIR_CHECKIN: 45,
   COMPLETE_PROFILE: 15,
   CHECKIN_AGENDA: 30,
   KARIER_BASE: 15,
@@ -26,6 +34,14 @@ export const ACTIVITY_POINT_RULES = {
   DIKLAT_BASE: 20,
   DIKLAT_LULUS_BONUS: 10,
 } as const;
+
+export function resolveAgendaLevel(agenda?: Pick<Agenda, 'tingkatKegiatan'> | null): 'Ambalan' | 'Kwartir' {
+  return agenda?.tingkatKegiatan === 'Ambalan' ? 'Ambalan' : 'Kwartir';
+}
+
+export function resolveBeritaSumber(item?: Pick<BeritaItem, 'sumber'> | null): 'Ambalan' | 'Kwartir' {
+  return item?.sumber === 'Ambalan' ? 'Ambalan' : 'Kwartir';
+}
 
 export const MAX_RECENT_ACTIVITIES = 15;
 const MAX_TRACKED_BERITA_IDS = 250;
@@ -167,16 +183,21 @@ export interface MemberLeaderboardEntry {
   account: MemberAccountProfile;
   anggotaRecord: Anggota | null;
   totalPoints: number;
+  ambalanLevelPoints: number;
+  kwartirLevelPoints: number;
   appPoints: number;
   bonusPoints: number;
   checkInPoints: number;
   karierPoints: number;
   checkInCount: number;
+  ambalanCheckInCount: number;
+  kwartirCheckInCount: number;
   karierCount: number;
   diklatCount: number;
   dailyVisits: number;
   beritaReadCount: number;
   beritaShareCount: number;
+  beritaPublishedCount: number;
   agendaJoinCount: number;
   streak: number;
   tier: ActivityTierInfo;
@@ -184,6 +205,20 @@ export interface MemberLeaderboardEntry {
   matchedCheckIns: PesertaAgenda[];
   matchedKarier: PartisipanKarier[];
   matchedDiklat: RiwayatDiklat[];
+}
+
+export interface AmbalanLeaderboardEntry {
+  rank: number;
+  nama: string;
+  pangkalan?: string;
+  totalPoints: number;
+  beritaCount: number;
+  beritaPoints: number;
+  bonusUnitPoints: number;
+  memberCount: number;
+  memberPoints: number;
+  ambalanAccountCount: number;
+  hasAmbalanAccount: boolean;
 }
 
 function normalizeText(value?: string): string {
@@ -231,11 +266,34 @@ export function computeMemberLeaderboardEntry(
   const matchedKarier = data.partisipanKarier.filter((k) => matchesMember(k.nta, k.nama));
   const matchedDiklat = data.diklat.filter((d) => matchesMember(d.nta, d.namaPeserta));
 
+  // Classify each check-in against the matching agenda's tingkatKegiatan
+  let ambalanCheckInCount = 0;
+  let kwartirCheckInCount = 0;
+  for (const ci of matchedCheckIns) {
+    const ciAcara = normalizeText(ci.acara);
+    const matchedAgenda = data.agenda.find((ag) => {
+      const agNama = normalizeText(ag.nama);
+      return agNama === ciAcara || agNama.includes(ciAcara) || ciAcara.includes(agNama);
+    });
+    if (resolveAgendaLevel(matchedAgenda) === 'Ambalan') {
+      ambalanCheckInCount += 1;
+    } else {
+      kwartirCheckInCount += 1;
+    }
+  }
+
   const appPoints = Math.max(0, Number(account.activityPoints ?? 0));
   const breakdown: MemberActivityBreakdown = account.activityBreakdown ?? {};
   const bonusPoints = Number(breakdown.bonusPoints ?? 0);
+  const ambalanBonusPoints = Number(breakdown.ambalanBonusPoints ?? 0);
+  const kwartirBonusPoints = Number(breakdown.kwartirBonusPoints ?? 0);
+  const ambalanActivityPoints = Number(breakdown.ambalanActivityPoints ?? 0);
+  const kwartirActivityPoints = Number(breakdown.kwartirActivityPoints ?? 0);
 
-  const checkInPoints = matchedCheckIns.length * ACTIVITY_POINT_RULES.CHECKIN_AGENDA;
+  const checkInPoints =
+    ambalanCheckInCount * ACTIVITY_POINT_RULES.AGENDA_AMBALAN_CHECKIN +
+    kwartirCheckInCount * ACTIVITY_POINT_RULES.AGENDA_KWARTIR_CHECKIN;
+
   const karierOnlyPoints = matchedKarier.reduce((sum, item) => {
     const done = item.status === 'Selesai' || item.status === 'Lolos Verifikasi';
     return (
@@ -256,21 +314,60 @@ export function computeMemberLeaderboardEntry(
   const karierPoints = karierOnlyPoints + diklatOnlyPoints;
   const totalPoints = Math.max(0, appPoints + checkInPoints + karierPoints);
 
+  // Split points for individual rankings:
+  // 1) Tingkat Ambalan: Ambalan check-ins, Ambalan agenda/activity points, targeted Ambalan bonus, Karier (SKU/TKK), & profile bonus
+  const ambalanLevelPoints = Math.max(
+    0,
+    ambalanCheckInCount * ACTIVITY_POINT_RULES.AGENDA_AMBALAN_CHECKIN +
+      ambalanActivityPoints +
+      ambalanBonusPoints +
+      karierOnlyPoints +
+      (account.profileCompletedRewarded ? ACTIVITY_POINT_RULES.COMPLETE_PROFILE : 0)
+  );
+
+  // 2) Tingkat Kwartir: Kwartir check-ins, Kwartir agenda/activity points, targeted Kwartir bonus, Diklat, & general app engagement
+  const accountedForAmbalanAndNews =
+    ambalanActivityPoints +
+    ambalanBonusPoints +
+    Number(breakdown.ambalanUnitBonusPoints ?? 0) +
+    Number(breakdown.beritaPublishedCount ?? account.beritaPublishedCount ?? 0) *
+      ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN +
+    (account.profileCompletedRewarded ? ACTIVITY_POINT_RULES.COMPLETE_PROFILE : 0);
+  const generalKwartirAppPoints = Math.max(
+    0,
+    appPoints - accountedForAmbalanAndNews - kwartirActivityPoints - kwartirBonusPoints
+  );
+  const kwartirLevelPoints = Math.max(
+    0,
+    kwartirCheckInCount * ACTIVITY_POINT_RULES.AGENDA_KWARTIR_CHECKIN +
+      kwartirActivityPoints +
+      kwartirBonusPoints +
+      diklatOnlyPoints +
+      generalKwartirAppPoints
+  );
+
   return {
     uid: account.uid || '',
     account,
     anggotaRecord,
     totalPoints,
+    ambalanLevelPoints,
+    kwartirLevelPoints,
     appPoints,
     bonusPoints,
     checkInPoints,
     karierPoints,
     checkInCount: matchedCheckIns.length,
+    ambalanCheckInCount,
+    kwartirCheckInCount,
     karierCount: matchedKarier.length,
     diklatCount: matchedDiklat.length,
     dailyVisits: Number(breakdown.dailyVisits ?? 0),
     beritaReadCount: Number(breakdown.beritaReadCount ?? account.readBeritaIds?.length ?? 0),
     beritaShareCount: Number(breakdown.beritaShareCount ?? account.sharedBeritaIds?.length ?? 0),
+    beritaPublishedCount: Number(
+      breakdown.beritaPublishedCount ?? account.beritaPublishedCount ?? 0
+    ),
     agendaJoinCount: Number(breakdown.agendaJoinCount ?? 0),
     streak: Number(account.activityStreak ?? 0),
     tier: getActivityTier(totalPoints),
@@ -301,6 +398,128 @@ export function buildMemberLeaderboard(
   }));
 }
 
+/**
+ * Builds the collective "Peringkat Poin Ambalan" ranking.
+ * Every Ambalan/Pangkalan earns points from:
+ * - News articles published by its Akun Ambalan (+25 pts per article)
+ * - Unit bonus points awarded by Kwartir/Admin
+ * - Collective participation points from its registered members
+ */
+export function buildAmbalanLeaderboard(
+  accounts: MemberAccountProfile[],
+  data: SipramukaData
+): AmbalanLeaderboardEntry[] {
+  const fallbackName = (data.pengaturanAgenda?.namaGugusDepan || 'Kwartir Ranting Selaawi').trim();
+  const map = new Map<
+    string,
+    {
+      nama: string;
+      pangkalan?: string;
+      beritaCount: number;
+      bonusUnitPoints: number;
+      memberCount: number;
+      memberPoints: number;
+      ambalanAccountCount: number;
+    }
+  >();
+
+  const ensureBucket = (rawName?: string, pangkalan?: string) => {
+    const clean = (rawName || fallbackName).trim() || fallbackName;
+    const key = normalizeText(clean);
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = {
+        nama: clean,
+        pangkalan: pangkalan?.trim() || undefined,
+        beritaCount: 0,
+        bonusUnitPoints: 0,
+        memberCount: 0,
+        memberPoints: 0,
+        ambalanAccountCount: 0,
+      };
+      map.set(key, bucket);
+    } else if (!bucket.pangkalan && pangkalan?.trim()) {
+      bucket.pangkalan = pangkalan.trim();
+    }
+    return bucket;
+  };
+
+  // Seed buckets from registered organisations (Ambalan)
+  for (const org of data.organisasi || []) {
+    if (org.nama?.trim()) {
+      ensureBucket(org.nama, org.pangkalan);
+    }
+  }
+
+  // Count published Ambalan news articles directly from data.berita
+  const newsAuthorCounts = new Map<string, number>();
+  for (const item of data.berita || []) {
+    if (resolveBeritaSumber(item) === 'Ambalan') {
+      const targetName = item.ambalan?.trim() || item.penulis?.trim() || fallbackName;
+      const bucket = ensureBucket(targetName, item.pangkalan);
+      bucket.beritaCount += 1;
+      if (item.authorUid) {
+        newsAuthorCounts.set(item.authorUid, (newsAuthorCounts.get(item.authorUid) ?? 0) + 1);
+      }
+    }
+  }
+
+  // Aggregate member points & Ambalan unit bonuses from accounts
+  const computedEntries = buildMemberLeaderboard(accounts, data);
+  for (const entry of computedEntries) {
+    const bucket = ensureBucket(entry.account.ambalan, entry.account.pangkalan);
+    if (entry.account.accountRole === 'ambalan') {
+      bucket.ambalanAccountCount += 1;
+      bucket.bonusUnitPoints += Number(entry.account.activityBreakdown?.ambalanUnitBonusPoints ?? 0);
+      // Avoid double-counting news already in data.berita; take max with recorded count
+      const recordedNews = Number(
+        entry.account.activityBreakdown?.beritaPublishedCount ??
+          entry.account.beritaPublishedCount ??
+          0
+      );
+      const countedFromFeed = newsAuthorCounts.get(entry.uid) ?? 0;
+      if (recordedNews > countedFromFeed) {
+        bucket.beritaCount += recordedNews - countedFromFeed;
+      }
+    } else {
+      bucket.memberCount += 1;
+      bucket.memberPoints += entry.totalPoints;
+      bucket.bonusUnitPoints += Number(entry.account.activityBreakdown?.ambalanUnitBonusPoints ?? 0);
+    }
+  }
+
+  const rows = Array.from(map.values())
+    .map((b) => {
+      const beritaPoints = b.beritaCount * ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN;
+      const totalPoints = Math.max(0, beritaPoints + b.bonusUnitPoints + b.memberPoints);
+      return {
+        nama: b.nama,
+        pangkalan: b.pangkalan,
+        totalPoints,
+        beritaCount: b.beritaCount,
+        beritaPoints,
+        bonusUnitPoints: b.bonusUnitPoints,
+        memberCount: b.memberCount,
+        memberPoints: b.memberPoints,
+        ambalanAccountCount: b.ambalanAccountCount,
+        hasAmbalanAccount: b.ambalanAccountCount > 0,
+      };
+    })
+    .filter((row) => row.totalPoints > 0 || row.memberCount > 0 || row.beritaCount > 0 || row.hasAmbalanAccount || data.organisasi.length > 0);
+
+  rows.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.beritaCount !== a.beritaCount) return b.beritaCount - a.beritaCount;
+    if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
+    return a.nama.localeCompare(b.nama, 'id');
+  });
+
+  return rows.map((row, idx) => ({
+    ...row,
+    rank: idx + 1,
+  }));
+}
+
 function createActivityId(type: MemberActivityType, refId?: string): string {
   const suffix = Math.random().toString(36).slice(2, 7);
   return `${type}-${refId || Date.now()}-${suffix}`;
@@ -312,6 +531,7 @@ export interface ActivityEventInput {
   points: number;
   refId?: string;
   beritaId?: number;
+  category?: MemberActivityCategory;
   markProfileCompleted?: boolean;
 }
 
@@ -373,13 +593,20 @@ export async function recordMemberActivity(
           return;
         }
         profileCompletedRewarded = true;
-      } else if (event.type === 'register_agenda') {
-        if (event.refId && recent.some((item) => item.type === 'register_agenda' && item.refId === event.refId)) {
+      } else if (event.type === 'register_agenda' || event.type === 'kegiatan_ambalan' || event.type === 'kegiatan_kwartir') {
+        if (event.refId && recent.some((item) => (item.type === 'register_agenda' || item.type === 'kegiatan_ambalan' || item.type === 'kegiatan_kwartir') && item.refId === event.refId)) {
           finalProfile = current;
           awardedPoints = 0;
           return;
         }
         breakdown.agendaJoinCount = Number(breakdown.agendaJoinCount ?? 0) + 1;
+        if (event.category === 'ambalan' || event.type === 'kegiatan_ambalan') {
+          breakdown.ambalanActivityPoints = Number(breakdown.ambalanActivityPoints ?? 0) + Math.round(event.points);
+        } else if (event.category === 'kwartir' || event.type === 'kegiatan_kwartir') {
+          breakdown.kwartirActivityPoints = Number(breakdown.kwartirActivityPoints ?? 0) + Math.round(event.points);
+        }
+      } else if (event.type === 'publish_berita_ambalan') {
+        breakdown.beritaPublishedCount = Number(breakdown.beritaPublishedCount ?? 0) + 1;
       } else if (event.type === 'daily_login') {
         if (current.lastActiveDate === todayStr) {
           finalProfile = current;
@@ -399,12 +626,17 @@ export async function recordMemberActivity(
         points: delta,
         timestamp: nowIso,
         ...(event.refId ? { refId: event.refId } : {}),
+        ...(event.category ? { category: event.category } : {}),
       };
 
       const nextProfile: MemberAccountProfile = {
         ...current,
         activityPoints: nextPoints,
         activityBreakdown: breakdown,
+        beritaPublishedCount:
+          event.type === 'publish_berita_ambalan'
+            ? Number(current.beritaPublishedCount ?? 0) + 1
+            : current.beritaPublishedCount,
         readBeritaIds: readIds,
         sharedBeritaIds: sharedIds,
         profileCompletedRewarded: event.markProfileCompleted ? true : profileCompletedRewarded,
@@ -518,14 +750,32 @@ export async function recordDailyMemberVisit(
 }
 
 /**
+ * Records an Akun Ambalan news publication and awards collective Poin Ambalan (+25 pts).
+ */
+export async function recordAmbalanBeritaPublish(
+  profile: MemberAccountProfile,
+  beritaTitle: string,
+  beritaId?: number
+): Promise<{ updated: MemberAccountProfile; awardedPoints: number }> {
+  return recordMemberActivity(profile, {
+    type: 'publish_berita_ambalan',
+    category: 'ambalan_unit',
+    label: `Publikasi berita Ambalan: ${beritaTitle}`,
+    points: ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN,
+    refId: beritaId ? String(beritaId) : undefined,
+  });
+}
+
+/**
  * Allows admins/pembina in Kelola Aplikasi -> Leaderboard to award or adjust
- * member activity points with a clear note recorded in the member's activity log.
+ * member or Ambalan activity points with a targeted category.
  */
 export async function awardAdminMemberBonus(
   account: MemberAccountProfile,
   deltaPoints: number,
   reason: string,
-  adminName?: string
+  adminName?: string,
+  category: MemberActivityCategory = 'umum'
 ): Promise<MemberAccountProfile> {
   if (!account.uid) {
     throw new Error('UID akun anggota tidak ditemukan.');
@@ -553,16 +803,33 @@ export async function awardAdminMemberBonus(
         ...(current.activityBreakdown ?? {}),
         bonusPoints: Number(current.activityBreakdown?.bonusPoints ?? 0) + cleanDelta,
       };
+      if (category === 'ambalan') {
+        breakdown.ambalanBonusPoints = Number(breakdown.ambalanBonusPoints ?? 0) + cleanDelta;
+      } else if (category === 'kwartir') {
+        breakdown.kwartirBonusPoints = Number(breakdown.kwartirBonusPoints ?? 0) + cleanDelta;
+      } else if (category === 'ambalan_unit') {
+        breakdown.ambalanUnitBonusPoints = Number(breakdown.ambalanUnitBonusPoints ?? 0) + cleanDelta;
+      }
+
       const recent = Array.isArray(current.recentActivities) ? [...current.recentActivities] : [];
+      const catTag =
+        category === 'ambalan'
+          ? ' [Tk. Ambalan]'
+          : category === 'kwartir'
+            ? ' [Tk. Kwartir]'
+            : category === 'ambalan_unit'
+              ? ' [Poin Ambalan]'
+              : '';
       const cleanReason = reason.trim() || 'Apresiasi keaktifan anggota';
       const bySuffix = adminName?.trim() ? ` (${adminName.trim()})` : '';
 
       const logEntry: MemberActivityLogEntry = {
         id: createActivityId('admin_bonus'),
         type: 'admin_bonus',
-        label: `${cleanReason}${bySuffix}`,
+        label: `${cleanReason}${catTag}${bySuffix}`,
         points: cleanDelta,
         timestamp: nowIso,
+        category,
       };
 
       const nextProfile: MemberAccountProfile = {

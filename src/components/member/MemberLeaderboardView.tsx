@@ -1,29 +1,38 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
   Activity,
   ArrowRight,
   BarChart3,
+  Building2,
   CalendarDays,
   ChevronDown,
   ChevronRight,
   Flame,
   History,
   Medal,
+  Newspaper,
   Search,
   Star,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
-import { ACTIVITY_POINT_RULES, MemberLeaderboardEntry } from '../../utils/activityPoints';
+import {
+  ACTIVITY_POINT_RULES,
+  AmbalanLeaderboardEntry,
+  MemberLeaderboardEntry,
+} from '../../utils/activityPoints';
+import { computeMemberBadges } from '../../utils/memberOfflineVault';
 import { getInitials } from '../shared/EditorialChrome';
 
 export type MemberLeaderboardSort = 'total' | 'app' | 'streak' | 'checkin';
-type GroupTabId = 'peringkat' | 'ambalan' | 'golongan';
+type GroupTabId = 'poin-ambalan' | 'tk-ambalan' | 'tk-kwartir';
 
 interface MemberLeaderboardViewProps {
   leaderboardEntries: MemberLeaderboardEntry[];
   filteredLeaderboard: MemberLeaderboardEntry[];
+  ambalanLeaderboard?: AmbalanLeaderboardEntry[];
   accountsLoading: boolean;
   search: string;
   onChangeSearch: (value: string) => void;
@@ -32,8 +41,11 @@ interface MemberLeaderboardViewProps {
   fallbackAmbalan: string;
   highlightUid?: string;
   activeEntry: MemberLeaderboardEntry;
+  karierCount?: number;
+  diklatCount?: number;
   onSelectEntry?: (entry: MemberLeaderboardEntry) => void;
   headerRight?: React.ReactNode;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
 const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
@@ -51,7 +63,7 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
       {/* Rich filled curved SVG laurel wreath matching reference medals */}
       <svg
         viewBox="0 0 112 64"
-        className={`${rank === 1 ? 'w-[96px] h-[54px]' : 'w-[80px] h-[46px]'} absolute pointer-events-none drop-shadow-sm`}
+        className={`${rank === 1 ? 'w-[96px] h-[54px]' : 'w-[80px] h-[46px]'} absolute pointer-events-none`}
         fill="none"
         aria-hidden="true"
       >
@@ -154,6 +166,7 @@ function formatLogDate(iso: string): string {
 export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   leaderboardEntries,
   filteredLeaderboard,
+  ambalanLeaderboard = [],
   accountsLoading,
   search,
   onChangeSearch,
@@ -162,41 +175,94 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   fallbackAmbalan,
   highlightUid,
   activeEntry,
+  karierCount = 0,
+  diklatCount = 0,
   onSelectEntry,
   headerRight,
+  previewViewport = 'desktop',
 }) => {
-  const [groupTab, setGroupTab] = useState<GroupTabId>('peringkat');
+  const [groupTab, setGroupTab] = useState<GroupTabId>('poin-ambalan');
   const [showAllRows, setShowAllRows] = useState(false);
+  const [showAllLogs, setShowAllLogs] = useState(false);
 
-  const showPodium = !search.trim() && groupTab === 'peringkat' && filteredLeaderboard.length >= 3;
-  const podiumEntries = showPodium ? filteredLeaderboard.slice(0, 3) : [];
-  const baseRows = showPodium ? filteredLeaderboard.slice(3) : filteredLeaderboard;
-  const visibleRows = showAllRows ? baseRows : baseRows.slice(0, 5);
-  const hasMoreRows = baseRows.length > visibleRows.length;
+  const memberBadges = useMemo(
+    () => computeMemberBadges({ entry: activeEntry, karierCount, diklatCount }),
+    [activeEntry, karierCount, diklatCount]
+  );
 
-  const ambalanGroups = useMemo(() => {
-    const map = new Map<string, { label: string; totalPoints: number; members: number }>();
-    for (const entry of leaderboardEntries) {
-      const label = (entry.account.ambalan || fallbackAmbalan).trim() || fallbackAmbalan;
-      const prev = map.get(label) ?? { label, totalPoints: 0, members: 0 };
-      prev.totalPoints += entry.totalPoints;
-      prev.members += 1;
-      map.set(label, prev);
-    }
-    return Array.from(map.values()).sort((a, b) => b.totalPoints - a.totalPoints);
-  }, [leaderboardEntries, fallbackAmbalan]);
+  // Exclude pure unit Akun Ambalan accounts from individual member rankings
+  const individualPool = useMemo(
+    () => filteredLeaderboard.filter((e) => e.account.accountRole !== 'ambalan'),
+    [filteredLeaderboard]
+  );
 
-  const golonganGroups = useMemo(() => {
-    const map = new Map<string, { label: string; totalPoints: number; members: number }>();
-    for (const entry of leaderboardEntries) {
-      const label = (entry.account.golongan || entry.anggotaRecord?.golongan || 'Penegak').trim();
-      const prev = map.get(label) ?? { label, totalPoints: 0, members: 0 };
-      prev.totalPoints += entry.totalPoints;
-      prev.members += 1;
-      map.set(label, prev);
-    }
-    return Array.from(map.values()).sort((a, b) => b.totalPoints - a.totalPoints);
-  }, [leaderboardEntries]);
+  const tkAmbalanRanking = useMemo(() => {
+    return [...individualPool]
+      .sort((a, b) => {
+        if (b.ambalanLevelPoints !== a.ambalanLevelPoints) {
+          return b.ambalanLevelPoints - a.ambalanLevelPoints;
+        }
+        return b.totalPoints - a.totalPoints;
+      })
+      .map((entry, idx) => ({ ...entry, displayRank: idx + 1, displayPoints: entry.ambalanLevelPoints }));
+  }, [individualPool]);
+
+  const tkKwartirRanking = useMemo(() => {
+    return [...individualPool]
+      .sort((a, b) => {
+        if (b.kwartirLevelPoints !== a.kwartirLevelPoints) {
+          return b.kwartirLevelPoints - a.kwartirLevelPoints;
+        }
+        return b.totalPoints - a.totalPoints;
+      })
+      .map((entry, idx) => ({ ...entry, displayRank: idx + 1, displayPoints: entry.kwartirLevelPoints }));
+  }, [individualPool]);
+
+  const filteredAmbalanRanking = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return ambalanLeaderboard;
+    return ambalanLeaderboard.filter(
+      (item) =>
+        item.nama.toLowerCase().includes(q) ||
+        (item.pangkalan || '').toLowerCase().includes(q)
+    );
+  }, [ambalanLeaderboard, search]);
+
+  const activeIndividualRows = groupTab === 'tk-ambalan' ? tkAmbalanRanking : tkKwartirRanking;
+
+  const isAmbalanTab = groupTab === 'poin-ambalan';
+  const showAmbalanPodium = isAmbalanTab && !search.trim() && filteredAmbalanRanking.length >= 3;
+  const showMemberPodium = !isAmbalanTab && !search.trim() && activeIndividualRows.length >= 3;
+
+  const ambalanBaseRows = showAmbalanPodium
+    ? filteredAmbalanRanking.slice(3)
+    : filteredAmbalanRanking;
+  const visibleAmbalanRows = showAllRows ? ambalanBaseRows : ambalanBaseRows.slice(0, 5);
+
+  const memberBaseRows = showMemberPodium
+    ? activeIndividualRows.slice(3)
+    : activeIndividualRows;
+  const visibleMemberRows = showAllRows ? memberBaseRows : memberBaseRows.slice(0, 5);
+
+  const totalBaseRowsCount = isAmbalanTab ? ambalanBaseRows.length : memberBaseRows.length;
+  const hasMoreRows = isAmbalanTab
+    ? ambalanBaseRows.length > visibleAmbalanRows.length
+    : memberBaseRows.length > visibleMemberRows.length;
+
+  const myAmbalanRank = useMemo(() => {
+    const myAmb = (activeEntry.account.ambalan || fallbackAmbalan).trim().toLowerCase();
+    return ambalanLeaderboard.find((a) => a.nama.trim().toLowerCase() === myAmb) ?? null;
+  }, [ambalanLeaderboard, activeEntry.account.ambalan, fallbackAmbalan]);
+
+  const myTkAmbalanRank = useMemo(() => {
+    const idx = tkAmbalanRanking.findIndex((e) => e.uid === activeEntry.uid);
+    return idx >= 0 ? idx + 1 : '-';
+  }, [tkAmbalanRanking, activeEntry.uid]);
+
+  const myTkKwartirRank = useMemo(() => {
+    const idx = tkKwartirRanking.findIndex((e) => e.uid === activeEntry.uid);
+    return idx >= 0 ? idx + 1 : '-';
+  }, [tkKwartirRanking, activeEntry.uid]);
 
   const progressPct =
     activeEntry.tier.nextTierPoints && activeEntry.tier.nextTierLabel
@@ -222,7 +288,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
             Leaderboard
           </h1>
           <p className="text-xs mref-muted mt-1 hidden sm:block tabular-nums">
-            Peringkat keaktifan {leaderboardEntries.length} anggota terdaftar
+            {isAmbalanTab
+              ? `Peringkat Poin Ambalan dari ${ambalanLeaderboard.length} pangkalan & ambalan`
+              : groupTab === 'tk-ambalan'
+                ? 'Peringkat poin individu kegiatan tingkat Ambalan'
+                : 'Peringkat poin individu kegiatan tingkat Kwartir'}
           </p>
         </div>
 
@@ -247,128 +317,120 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
       </div>
 
       {/* Responsive Desktop 2-column split */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 xl:gap-6 items-start">
-        {/* Left/Main Column: Podium + Floating Pills + Ranking Cards */}
-        <div className="xl:col-span-8 space-y-4 min-w-0">
-          {/* Top 3 Podium (matches reference Screen 2 exactly) */}
-          {showPodium && (
+      <div
+        className={`grid grid-cols-1 ${
+          previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-6' : ''
+        } gap-5 items-start`}
+      >
+        {/* Left/Main Column: Podium + 3 Category Pills + Ranking Cards */}
+        <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-4 min-w-0`}>
+          {/* Top 3 Podium — Ambalan */}
+          {showAmbalanPodium && (
             <section className="pt-8 pb-1">
               <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-end max-w-2xl mx-auto">
-                {/* Rank 2 (Left) */}
-                {(() => {
-                  const e2 = podiumEntries[1];
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => onSelectEntry?.(e2)}
-                      className="mref-podium-card rounded-[24px] px-2 sm:px-3.5 pt-8 pb-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer hover:scale-[1.02] transition-transform"
+                {[
+                  { item: filteredAmbalanRanking[1], rank: 2 as const, top: false },
+                  { item: filteredAmbalanRanking[0], rank: 1 as const, top: true },
+                  { item: filteredAmbalanRanking[2], rank: 3 as const, top: false },
+                ].map(({ item, rank, top }) => (
+                  <div
+                    key={item.nama}
+                    className={`${
+                      top
+                        ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6'
+                        : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                    } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative`}
+                  >
+                    <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
+                      <MedalLaurel rank={rank} />
+                    </div>
+                    <div
+                      className={`${
+                        top ? 'w-16 h-16 sm:w-[82px] sm:h-[82px] text-lg' : 'w-14 h-14 sm:w-[70px] sm:h-[70px] text-base'
+                      } rounded-full mref-avatar-crimson-bg ring-2 ring-white shadow-md flex items-center justify-center font-extrabold shrink-0`}
                     >
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2">
-                        <MedalLaurel rank={2} />
+                      {getInitials(item.nama)}
+                    </div>
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div
+                        className={`${
+                          top ? 'text-[13px] sm:text-[15px]' : 'text-[12px] sm:text-sm'
+                        } font-extrabold mref-ink truncate leading-tight`}
+                      >
+                        {item.nama}
                       </div>
-                      <LeaderboardAvatar
-                        photoURL={e2.account.photoURL || e2.anggotaRecord?.foto}
-                        name={e2.account.nama}
-                        sizeClass="w-14 h-14 sm:w-[70px] sm:h-[70px]"
-                        textClass="text-sm sm:text-base"
-                        crimsonBackdrop
-                      />
-                      <div className="min-w-0 w-full space-y-0.5">
-                        <div className="text-[12px] sm:text-sm font-extrabold mref-ink truncate leading-tight">
-                          {e2.account.nama}
-                        </div>
-                        <div className="text-[10px] sm:text-[11px] mref-muted truncate">
-                          {e2.account.ambalan || fallbackAmbalan}
-                        </div>
+                      <div className="text-[10px] sm:text-[11px] mref-muted truncate tabular-nums">
+                        {item.beritaCount} berita · {item.memberCount} anggota
                       </div>
-                      <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
-                        <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                        <span>{e2.totalPoints.toLocaleString('id-ID')} Poin</span>
-                      </div>
-                    </button>
-                  );
-                })()}
-
-                {/* Rank 1 (Center Elevated) */}
-                {(() => {
-                  const e1 = podiumEntries[0];
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => onSelectEntry?.(e1)}
-                      className="mref-podium-card-top rounded-[26px] px-2 sm:px-4 pt-10 pb-4.5 flex flex-col items-center text-center gap-2.5 relative -mt-6 cursor-pointer hover:scale-[1.02] transition-transform"
-                    >
-                      <div className="absolute -top-7 left-1/2 -translate-x-1/2">
-                        <MedalLaurel rank={1} />
-                      </div>
-                      <LeaderboardAvatar
-                        photoURL={e1.account.photoURL || e1.anggotaRecord?.foto}
-                        name={e1.account.nama}
-                        sizeClass="w-16 h-16 sm:w-[82px] sm:h-[82px]"
-                        textClass="text-base sm:text-lg"
-                        crimsonBackdrop
-                      />
-                      <div className="min-w-0 w-full space-y-0.5">
-                        <div className="text-[13px] sm:text-[15px] font-extrabold mref-ink truncate leading-tight">
-                          {e1.account.nama}
-                        </div>
-                        <div className="text-[10.5px] sm:text-xs mref-muted truncate">
-                          {e1.account.ambalan || fallbackAmbalan}
-                        </div>
-                      </div>
-                      <div className="mref-crimson-badge inline-flex items-center gap-1 px-3 sm:px-3.5 py-1.5 rounded-full text-[10.5px] sm:text-xs font-extrabold tabular-nums whitespace-nowrap">
-                        <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                        <span>{e1.totalPoints.toLocaleString('id-ID')} Poin</span>
-                      </div>
-                    </button>
-                  );
-                })()}
-
-                {/* Rank 3 (Right) */}
-                {(() => {
-                  const e3 = podiumEntries[2];
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => onSelectEntry?.(e3)}
-                      className="mref-podium-card rounded-[24px] px-2 sm:px-3.5 pt-8 pb-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer hover:scale-[1.02] transition-transform"
-                    >
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2">
-                        <MedalLaurel rank={3} />
-                      </div>
-                      <LeaderboardAvatar
-                        photoURL={e3.account.photoURL || e3.anggotaRecord?.foto}
-                        name={e3.account.nama}
-                        sizeClass="w-14 h-14 sm:w-[70px] sm:h-[70px]"
-                        textClass="text-sm sm:text-base"
-                        crimsonBackdrop
-                      />
-                      <div className="min-w-0 w-full space-y-0.5">
-                        <div className="text-[12px] sm:text-sm font-extrabold mref-ink truncate leading-tight">
-                          {e3.account.nama}
-                        </div>
-                        <div className="text-[10px] sm:text-[11px] mref-muted truncate">
-                          {e3.account.ambalan || fallbackAmbalan}
-                        </div>
-                      </div>
-                      <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
-                        <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                        <span>{e3.totalPoints.toLocaleString('id-ID')} Poin</span>
-                      </div>
-                    </button>
-                  );
-                })()}
+                    </div>
+                    <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                      <Star className="w-3 h-3 mref-star-gold shrink-0" />
+                      <span>{item.totalPoints.toLocaleString('id-ID')} Poin</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
           )}
 
-          {/* 3 Separate Floating Segmented Pills (exact Screen 2 layout) */}
-          <div className="grid grid-cols-3 gap-2.5 pt-1">
+          {/* Top 3 Podium — Individual (Tk. Ambalan / Tk. Kwartir) */}
+          {showMemberPodium && (
+            <section className="pt-8 pb-1">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-end max-w-2xl mx-auto">
+                {[
+                  { entry: activeIndividualRows[1], rank: 2 as const, top: false },
+                  { entry: activeIndividualRows[0], rank: 1 as const, top: true },
+                  { entry: activeIndividualRows[2], rank: 3 as const, top: false },
+                ].map(({ entry, rank, top }) => (
+                  <button
+                    key={entry.uid}
+                    type="button"
+                    onClick={() => onSelectEntry?.(entry)}
+                    className={`${
+                      top
+                        ? 'mref-podium-card-top rounded-[26px] pt-10 pb-4.5 -mt-6'
+                        : 'mref-podium-card rounded-[24px] pt-8 pb-3.5'
+                    } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer transition-colors`}
+                  >
+                    <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
+                      <MedalLaurel rank={rank} />
+                    </div>
+                    <LeaderboardAvatar
+                      photoURL={entry.account.photoURL || entry.anggotaRecord?.foto}
+                      name={entry.account.nama}
+                      sizeClass={top ? 'w-16 h-16 sm:w-[82px] sm:h-[82px]' : 'w-14 h-14 sm:w-[70px] sm:h-[70px]'}
+                      textClass={top ? 'text-base sm:text-lg' : 'text-sm sm:text-base'}
+                      crimsonBackdrop
+                    />
+                    <div className="min-w-0 w-full space-y-0.5">
+                      <div
+                        className={`${
+                          top ? 'text-[13px] sm:text-[15px]' : 'text-[12px] sm:text-sm'
+                        } font-extrabold mref-ink truncate leading-tight`}
+                      >
+                        {entry.account.nama}
+                      </div>
+                      <div className="text-[10px] sm:text-[11px] mref-muted truncate">
+                        {entry.account.ambalan || fallbackAmbalan}
+                      </div>
+                    </div>
+                    <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                      <Star className="w-3 h-3 mref-star-gold shrink-0" />
+                      <span>{entry.displayPoints.toLocaleString('id-ID')} Poin</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 3 Separate Floating Segmented Pills — EXACT 3 REQUESTED CATEGORIES */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-1">
             {(
               [
-                { id: 'peringkat', label: 'Peringkat', icon: Star },
-                { id: 'ambalan', label: 'Ambalan', icon: Users },
-                { id: 'golongan', label: 'Golongan', icon: BarChart3 },
+                { id: 'poin-ambalan', label: 'Poin Ambalan', icon: Building2 },
+                { id: 'tk-ambalan', label: 'Tk. Ambalan', icon: Users },
+                { id: 'tk-kwartir', label: 'Tk. Kwartir', icon: Award },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -381,12 +443,12 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     setGroupTab(tab.id);
                     setShowAllRows(false);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer min-h-[42px] ${
+                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer min-h-[42px] ${
                     active ? 'mref-pill-active' : 'mref-pill'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'fill-current' : ''}`} />
-                  <span>{tab.label}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{tab.label}</span>
                 </button>
               );
             })}
@@ -396,122 +458,155 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           {accountsLoading ? (
             <div className="mref-card rounded-3xl p-10 text-center space-y-2">
               <div className="w-7 h-7 mx-auto rounded-full border-2 border-rose-500/30 border-t-[#9b0923] animate-spin" />
-              <div className="text-xs mref-muted">Memuat peringkat poin anggota...</div>
+              <div className="text-xs mref-muted">Memuat peringkat poin...</div>
             </div>
-          ) : groupTab === 'peringkat' ? (
-            filteredLeaderboard.length === 0 ? (
+          ) : isAmbalanTab ? (
+            filteredAmbalanRanking.length === 0 ? (
               <div className="mref-card rounded-3xl p-10 text-center space-y-2">
-                <Trophy className="w-8 h-8 mx-auto mref-muted opacity-70" />
-                <div className="text-sm font-extrabold mref-ink">
-                  {leaderboardEntries.length === 0
-                    ? 'Belum ada akun aplikasi anggota'
-                    : 'Anggota tidak ditemukan'}
-                </div>
+                <Building2 className="w-8 h-8 mx-auto mref-muted opacity-70" />
+                <div className="text-sm font-extrabold mref-ink">Belum ada data poin Ambalan</div>
                 <p className="text-xs mref-muted max-w-sm mx-auto">
-                  {leaderboardEntries.length === 0
-                    ? 'Anggota yang masuk ke Aplikasi Anggota otomatis tercatat dan mulai mengumpulkan poin.'
-                    : 'Ubah kata kunci pencarian untuk melihat peringkat anggota lainnya.'}
+                  Buat berita kegiatan dari Akun Ambalan atau tambahkan anggota untuk mulai bersaing!
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {visibleRows.map((entry) => {
-                  const isMe = Boolean(highlightUid && entry.uid === highlightUid);
+                {visibleAmbalanRows.map((item) => {
+                  const isMyAmbalan =
+                    item.nama.trim().toLowerCase() ===
+                    (activeEntry.account.ambalan || fallbackAmbalan).trim().toLowerCase();
                   return (
-                    <button
-                      key={entry.uid}
-                      type="button"
-                      onClick={() => onSelectEntry?.(entry)}
-                      className={`w-full text-left mref-card-interactive rounded-[20px] px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer ${
-                        isMe ? 'ring-2 ring-[#9b0923]/35' : ''
+                    <div
+                      key={item.nama}
+                      className={`mref-card rounded-[20px] px-4 py-3 flex items-center justify-between gap-3 ${
+                        isMyAmbalan ? 'ring-2 ring-[#9b0923]/35' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <span className="w-5 text-center text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
-                          {entry.rank}
+                          {item.rank}
                         </span>
-                        <LeaderboardAvatar
-                          photoURL={entry.account.photoURL || entry.anggotaRecord?.foto}
-                          name={entry.account.nama}
-                          sizeClass="w-10 h-10 sm:w-11 sm:h-11"
-                          textClass="text-xs"
-                        />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full mref-avatar-crimson-bg ring-2 ring-white flex items-center justify-center text-xs font-extrabold shrink-0 shadow-sm">
+                          {getInitials(item.nama)}
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="text-[13.5px] sm:text-sm font-extrabold mref-ink truncate">
-                              {entry.account.nama}
+                              {item.nama}
                             </span>
-                            {isMe && (
+                            {isMyAmbalan && (
                               <span className="text-[10.5px] font-bold mref-accent shrink-0">
-                                (Anda)
+                                (Ambalan Anda)
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] mref-muted truncate">
-                            {entry.account.ambalan || fallbackAmbalan}
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] mref-muted tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <Newspaper className="w-3 h-3 mref-accent" />
+                              {item.beritaCount} berita (+{item.beritaPoints})
+                            </span>
+                            <span>·</span>
+                            <span>{item.memberCount} anggota</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                        <span className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap">
-                          <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                          <span>{entry.totalPoints.toLocaleString('id-ID')} Poin</span>
-                        </span>
-                        <ChevronRight className="w-4 h-4 mref-accent shrink-0" strokeWidth={2.6} />
-                      </div>
-                    </button>
+                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap shrink-0">
+                        <Star className="w-3 h-3 mref-star-gold shrink-0" />
+                        <span>{item.totalPoints.toLocaleString('id-ID')} Poin</span>
+                      </span>
+                    </div>
                   );
                 })}
               </div>
             )
+          ) : activeIndividualRows.length === 0 ? (
+            <div className="mref-card rounded-3xl p-10 text-center space-y-2">
+              <Trophy className="w-8 h-8 mx-auto mref-muted opacity-70" />
+              <div className="text-sm font-extrabold mref-ink">
+                {individualPool.length === 0
+                  ? 'Belum ada akun anggota terdaftar'
+                  : 'Anggota tidak ditemukan'}
+              </div>
+              <p className="text-xs mref-muted max-w-sm mx-auto">
+                Ikuti kegiatan {groupTab === 'tk-ambalan' ? 'tingkat Ambalan' : 'tingkat Kwartir'} untuk mengumpulkan poin dan masuk papan peringkat!
+              </p>
+            </div>
           ) : (
             <div className="space-y-2.5">
-              {(groupTab === 'ambalan' ? ambalanGroups : golonganGroups).map((grp, idx) => (
-                <div
-                  key={grp.label}
-                  className="mref-card rounded-[20px] px-4 py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="w-5 text-center text-sm font-extrabold mref-ink tabular-nums shrink-0">
-                      {idx + 1}
-                    </span>
-                    <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                      {groupTab === 'ambalan' ? (
-                        <Users className="w-5 h-5" />
-                      ) : (
-                        <BarChart3 className="w-5 h-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-extrabold mref-ink truncate">{grp.label}</div>
-                      <div className="text-[11px] mref-muted tabular-nums">
-                        {grp.members} anggota terdaftar
+              {visibleMemberRows.map((entry) => {
+                const isMe = Boolean(highlightUid && entry.uid === highlightUid);
+                return (
+                  <button
+                    key={entry.uid}
+                    type="button"
+                    onClick={() => onSelectEntry?.(entry)}
+                    className={`w-full text-left mref-card-interactive rounded-[20px] px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer ${
+                      isMe ? 'ring-2 ring-[#9b0923]/35' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="w-5 text-center text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
+                        {entry.displayRank}
+                      </span>
+                      <LeaderboardAvatar
+                        photoURL={entry.account.photoURL || entry.anggotaRecord?.foto}
+                        name={entry.account.nama}
+                        sizeClass="w-10 h-10 sm:w-11 sm:h-11"
+                        textClass="text-xs"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[13.5px] sm:text-sm font-extrabold mref-ink truncate">
+                            {entry.account.nama}
+                          </span>
+                          {isMe && (
+                            <span className="text-[10.5px] font-bold mref-accent shrink-0">
+                              (Anda)
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] mref-muted truncate">
+                          {entry.account.ambalan || fallbackAmbalan}
+                          {groupTab === 'tk-ambalan' && entry.ambalanCheckInCount > 0
+                            ? ` · ${entry.ambalanCheckInCount} hadir`
+                            : groupTab === 'tk-kwartir' && entry.kwartirCheckInCount > 0
+                              ? ` · ${entry.kwartirCheckInCount} hadir`
+                              : ''}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <span className="mref-crimson-badge inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0">
-                    <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                    <span>{grp.totalPoints.toLocaleString('id-ID')} Poin</span>
-                  </span>
-                </div>
-              ))}
+
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                        <Star className="w-3 h-3 mref-star-gold shrink-0" />
+                        <span>{entry.displayPoints.toLocaleString('id-ID')} Poin</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 mref-accent shrink-0" strokeWidth={2.6} />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Total Anggota Footer Card (matches Screen 2 bottom card) */}
+          {/* Total Footer Card (matches Screen 2 bottom card) */}
           <div className="mref-card rounded-[22px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <BarChart3 className="w-6 h-6 mref-accent shrink-0" strokeWidth={2.4} />
               <div className="leading-tight">
-                <div className="text-[11px] font-medium mref-muted">Total Anggota</div>
+                <div className="text-[11px] font-medium mref-muted">
+                  {isAmbalanTab ? 'Total Ambalan' : 'Total Anggota'}
+                </div>
                 <div className="text-[15px] sm:text-base font-extrabold mref-ink tabular-nums">
-                  {leaderboardEntries.length.toLocaleString('id-ID')} Anggota
+                  {isAmbalanTab
+                    ? `${ambalanLeaderboard.length.toLocaleString('id-ID')} Ambalan`
+                    : `${individualPool.length.toLocaleString('id-ID')} Anggota`}
                 </div>
               </div>
             </div>
 
-            {groupTab === 'peringkat' && baseRows.length > 5 && (
+            {totalBaseRowsCount > 5 && (
               <button
                 type="button"
                 onClick={() => setShowAllRows((prev) => !prev)}
@@ -521,46 +616,50 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
-            {groupTab === 'peringkat' && !hasMoreRows && baseRows.length <= 5 && (
-              <span className="text-xs font-bold mref-muted tabular-nums">
-                Semua tampil
-              </span>
+            {!hasMoreRows && totalBaseRowsCount <= 5 && (
+              <span className="text-xs font-bold mref-muted tabular-nums">Semua tampil</span>
             )}
           </div>
 
-          {/* Search Bar tucked cleanly below/on demand for Peringkat */}
-          {groupTab === 'peringkat' && (
-            <div className="relative">
-              <Search className="w-4 h-4 mref-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => onChangeSearch(e.target.value)}
-                placeholder="Cari nama anggota, NTA, atau ambalan..."
-                className="mref-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => onChangeSearch('')}
-                  aria-label="Hapus pencarian"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 mref-muted hover:mref-ink cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 mref-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => onChangeSearch(e.target.value)}
+              placeholder={
+                isAmbalanTab
+                  ? 'Cari nama ambalan atau pangkalan...'
+                  : 'Cari nama anggota, NTA, atau ambalan...'
+              }
+              className="mref-input w-full pl-10 pr-9 py-2.5 rounded-full text-xs font-medium"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => onChangeSearch('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 mref-muted hover:mref-ink cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Right Column (Desktop): Personal Points Card + Activity History + Point Guide */}
-        <div className="xl:col-span-4 space-y-4">
+        {/* Right Column (Desktop): 3-Category Rank Summary + Activity History + Point Guide */}
+        <div className={`${previewViewport === 'desktop' ? 'xl:col-span-4' : ''} space-y-4`}>
           <section className="mref-card rounded-3xl p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold mref-ink flex items-center gap-2">
                   <Trophy className="w-4 h-4 mref-accent shrink-0" />
-                  <span>Poin Aktivitas Saya</span>
+                  <span>
+                    {activeEntry.account.accountRole === 'ambalan'
+                      ? 'Performa Ambalan'
+                      : 'Poin Aktivitas Saya'}
+                  </span>
                 </h2>
                 <p className="text-[11px] mref-muted mt-0.5">
                   Tingkat <span className="font-bold mref-accent">{activeEntry.tier.label}</span>
@@ -568,11 +667,58 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               </div>
               <div className="text-right tabular-nums">
                 <div className="text-2xl font-extrabold mref-accent leading-none">
-                  {activeEntry.totalPoints.toLocaleString('id-ID')}
+                  {(activeEntry.account.accountRole === 'ambalan'
+                    ? myAmbalanRank?.totalPoints ?? activeEntry.totalPoints
+                    : activeEntry.totalPoints
+                  ).toLocaleString('id-ID')}
                 </div>
-                <div className="text-[10px] font-semibold mref-muted mt-1">poin</div>
+                <div className="text-[10px] font-semibold mref-muted mt-1">poin total</div>
               </div>
             </div>
+
+            {/* 3-Category Rank Snapshot */}
+            <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+              <div className="rounded-2xl mref-surface-muted p-2.5">
+                <div className="text-sm font-extrabold mref-accent">
+                  #{myAmbalanRank?.rank ?? '-'}
+                </div>
+                <div className="text-[10px] mref-muted leading-tight mt-0.5">Ambalan</div>
+              </div>
+              <div className="rounded-2xl mref-surface-muted p-2.5">
+                <div className="text-sm font-extrabold mref-ink">
+                  {activeEntry.account.accountRole === 'ambalan'
+                    ? `${myAmbalanRank?.beritaCount ?? 0}`
+                    : `#${myTkAmbalanRank}`}
+                </div>
+                <div className="text-[10px] mref-muted leading-tight mt-0.5">
+                  {activeEntry.account.accountRole === 'ambalan' ? 'Berita' : 'Tk. Ambalan'}
+                </div>
+              </div>
+              <div className="rounded-2xl mref-surface-muted p-2.5">
+                <div className="text-sm font-extrabold mref-ink">
+                  {activeEntry.account.accountRole === 'ambalan'
+                    ? `${myAmbalanRank?.memberCount ?? 0}`
+                    : `#${myTkKwartirRank}`}
+                </div>
+                <div className="text-[10px] mref-muted leading-tight mt-0.5">
+                  {activeEntry.account.accountRole === 'ambalan' ? 'Anggota' : 'Tk. Kwartir'}
+                </div>
+              </div>
+            </div>
+
+            {/* Individual split bar */}
+            {activeEntry.account.accountRole !== 'ambalan' && (
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                <div className="rounded-2xl mref-surface-muted px-3 py-2 flex items-center justify-between">
+                  <span className="mref-muted text-[10.5px]">Tk. Ambalan</span>
+                  <span className="font-extrabold mref-ink">{activeEntry.ambalanLevelPoints}</span>
+                </div>
+                <div className="rounded-2xl mref-surface-muted px-3 py-2 flex items-center justify-between">
+                  <span className="mref-muted text-[10.5px]">Tk. Kwartir</span>
+                  <span className="font-extrabold mref-accent">{activeEntry.kwartirLevelPoints}</span>
+                </div>
+              </div>
+            )}
 
             {activeEntry.tier.nextTierLabel && activeEntry.tier.nextTierPoints ? (
               <div className="space-y-1.5">
@@ -601,22 +747,61 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
-              <div className="rounded-2xl mref-surface-muted p-2.5">
-                <div className="text-sm font-extrabold mref-ink">#{activeEntry.rank}</div>
-                <div className="text-[10px] mref-muted">Peringkat</div>
+            <div className="flex items-center justify-between text-[11px] pt-1 mref-muted tabular-nums">
+              <span className="inline-flex items-center gap-1 font-bold mref-ink">
+                <Flame className="w-3.5 h-3.5 text-amber-500" />
+                Streak {activeEntry.streak} hari
+              </span>
+              <span>Cek-in {activeEntry.checkInCount}x</span>
+            </div>
+
+            {/* Sumber Poin Pribadi */}
+            <div className="pt-2.5 border-t mref-hairline grid grid-cols-3 gap-1.5 text-center tabular-nums">
+              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+                <div className="text-xs font-extrabold mref-ink">{activeEntry.appPoints}</div>
+                <div className="text-[9.5px] mref-muted">Aplikasi</div>
               </div>
-              <div className="rounded-2xl mref-surface-muted p-2.5">
-                <div className="text-sm font-extrabold mref-ink inline-flex items-center gap-0.5">
-                  <Flame className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{activeEntry.streak}h</span>
+              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+                <div className="text-xs font-extrabold mref-ink">{activeEntry.checkInPoints}</div>
+                <div className="text-[9.5px] mref-muted">Cek-In</div>
+              </div>
+              <div className="rounded-xl mref-surface-muted px-2 py-1.5">
+                <div className="text-xs font-extrabold mref-accent">{activeEntry.karierPoints}</div>
+                <div className="text-[9.5px] mref-muted">SKU/Diklat</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Lencana Pencapaian */}
+          <section className="mref-card rounded-3xl p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="w-4 h-4 mref-accent shrink-0" />
+                <h3 className="text-sm font-extrabold mref-ink">Lencana Pencapaian</h3>
+              </div>
+              <span className="text-[11px] mref-muted tabular-nums">
+                {memberBadges.filter((b) => b.unlocked).length}/{memberBadges.length} diraih
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {memberBadges.map((b) => (
+                <div
+                  key={b.id}
+                  title={b.desc}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                    b.unlocked
+                      ? b.tone === 'amber'
+                        ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
+                        : b.tone === 'emerald'
+                          ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
+                          : 'mref-crimson-badge border-transparent'
+                      : 'mref-surface-muted mref-muted opacity-60 border-transparent'
+                  }`}
+                >
+                  <Medal className="w-3 h-3 shrink-0" />
+                  <span>{b.title}</span>
                 </div>
-                <div className="text-[10px] mref-muted">Streak</div>
-              </div>
-              <div className="rounded-2xl mref-surface-muted p-2.5">
-                <div className="text-sm font-extrabold mref-accent">{activeEntry.appPoints}</div>
-                <div className="text-[10px] mref-muted">Poin App</div>
-              </div>
+              ))}
             </div>
           </section>
 
@@ -636,16 +821,19 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               <div className="p-5 text-center space-y-1">
                 <Activity className="w-5 h-5 mx-auto mref-muted" />
                 <p className="text-xs mref-muted">
-                  Baca berita atau daftar agenda untuk mulai mengumpulkan poin.
+                  Baca berita atau ikuti kegiatan Ambalan &amp; Kwartir untuk mulai naik peringkat!
                 </p>
               </div>
             ) : (
               <div>
-                {activeEntry.recentActivities.slice(0, 5).map((log, i) => (
+                {(showAllLogs
+                  ? activeEntry.recentActivities
+                  : activeEntry.recentActivities.slice(0, 5)
+                ).map((log, i, arr) => (
                   <div
                     key={log.id}
                     className={`px-5 py-3 flex items-center justify-between gap-3 ${
-                      i < Math.min(5, activeEntry.recentActivities.length) - 1 ? 'mref-divider' : ''
+                      i < arr.length - 1 ? 'mref-divider' : ''
                     }`}
                   >
                     <div className="min-w-0">
@@ -659,33 +847,56 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     </span>
                   </div>
                 ))}
+                {activeEntry.recentActivities.length > 5 && (
+                  <div className="px-5 py-2.5 border-t mref-hairline text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllLogs((prev) => !prev)}
+                      className="text-xs font-bold mref-accent cursor-pointer"
+                    >
+                      {showAllLogs
+                        ? 'Tampilkan Ringkas'
+                        : `Lihat Semua (${activeEntry.recentActivities.length})`}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>
 
-          {/* Rules Summary */}
+          {/* Rules Summary for All 3 Categories */}
           <section className="mref-card rounded-3xl p-5 space-y-2.5">
-            <h3 className="text-xs font-extrabold mref-ink">Cara Mendapatkan Poin</h3>
+            <h3 className="text-xs font-extrabold mref-ink">Cara Mengumpulkan Poin</h3>
             <div className="space-y-2 text-[11px] mref-muted tabular-nums">
               <div className="flex items-center justify-between gap-2">
-                <span>Buka aplikasi harian</span>
-                <span className="font-bold mref-ink">+{ACTIVITY_POINT_RULES.DAILY_LOGIN}</span>
+                <span>Berita Akun Ambalan (Poin Ambalan)</span>
+                <span className="font-bold mref-accent">
+                  +{ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Kegiatan Tk. Ambalan (Daftar / Hadir)</span>
+                <span className="font-bold mref-ink">
+                  +{ACTIVITY_POINT_RULES.AGENDA_AMBALAN_JOIN} / +{ACTIVITY_POINT_RULES.AGENDA_AMBALAN_CHECKIN}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Kegiatan Tk. Kwartir (Daftar / Hadir)</span>
+                <span className="font-bold mref-ink">
+                  +{ACTIVITY_POINT_RULES.AGENDA_KWARTIR_JOIN} / +{ACTIVITY_POINT_RULES.AGENDA_KWARTIR_CHECKIN}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Buka aplikasi harian (+streak)</span>
+                <span className="font-bold mref-ink">
+                  +{ACTIVITY_POINT_RULES.DAILY_LOGIN} (+{ACTIVITY_POINT_RULES.STREAK_BONUS})
+                </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Baca &amp; bagikan berita</span>
                 <span className="font-bold mref-ink">
                   +{ACTIVITY_POINT_RULES.READ_BERITA} / +{ACTIVITY_POINT_RULES.SHARE_BERITA}
                 </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Daftar &amp; Cek-In agenda</span>
-                <span className="font-bold mref-ink">
-                  +{ACTIVITY_POINT_RULES.REGISTER_AGENDA} / +{ACTIVITY_POINT_RULES.CHECKIN_AGENDA}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Lengkapi profil anggota</span>
-                <span className="font-bold mref-ink">+{ACTIVITY_POINT_RULES.COMPLETE_PROFILE}</span>
               </div>
             </div>
           </section>

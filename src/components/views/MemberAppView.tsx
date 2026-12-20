@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { User as FirebaseUser, signInWithPopup, signOut } from 'firebase/auth';
 import { collection, limit, onSnapshot, query } from 'firebase/firestore';
 import {
@@ -16,6 +17,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  FileBadge2,
   Flame,
   IdCard,
   KeyRound,
@@ -30,6 +32,7 @@ import {
   Settings,
   Share2,
   Shield,
+  Star,
   Sun,
   Ticket,
   Trash2,
@@ -38,6 +41,8 @@ import {
   UserCheck,
   UserPlus,
   User as UserIcon,
+  Wallet,
+  WifiOff,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { INITIAL_SEED_DATA } from '../../data/seedData';
@@ -49,26 +54,34 @@ import {
   Anggota,
   BeritaItem,
   BeritaKategori,
+  CheckInResult,
   GenderCode,
+  IuranAnggota,
   MemberAccountProfile,
   MemberActivityLogEntry,
+  PartisipanKarier,
+  PeminjamanInventaris,
   PesertaAgenda,
   SipramukaData,
 } from '../../types/sipramuka';
 import {
   ACTIVITY_POINT_RULES,
+  buildAmbalanLeaderboard,
   buildMemberLeaderboard,
   computeMemberLeaderboardEntry,
   getActivityTier,
   getLocalTodayDateStr,
   isMemberProfileComplete,
   MAX_RECENT_ACTIVITIES,
+  recordAmbalanBeritaPublish,
   recordDailyMemberVisit,
   recordMemberActivity,
+  resolveAgendaLevel,
 } from '../../utils/activityPoints';
+import { downloadActivityCertificatePng } from '../../utils/certificateDownload';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { downloadKartuAnggotaPng } from '../../utils/ktaDownload';
-import { buildKtaQrUrl } from '../../utils/ktaQrUtils';
+import { buildKtaQrUrl, parseQrCodePayload } from '../../utils/ktaQrUtils';
 import { mapFirebaseAuthError, saveMemberAccount } from '../../utils/memberAuthSync';
 import {
   loadSeenAgendaIds,
@@ -76,20 +89,34 @@ import {
   saveSeenAgendaIds,
   saveSeenAnnouncement,
 } from '../../utils/memberNotifications';
+import { loadMemberOfflineVault, saveMemberOfflineVault } from '../../utils/memberOfflineVault';
 import { KartuAnggotaVirtual } from '../KartuAnggotaVirtual';
 import { Modal } from '../Modal';
-import { RamyaLogo } from '../RamyaLogo';
+import { RamyaLogo, ShinyAppLogo } from '../RamyaLogo';
 import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
 import {
   EditorialCoverImage,
 } from '../shared/EditorialChrome';
 import { MemberBeritaView } from '../member/MemberBeritaView';
+import {
+  MemberInventarisSubView,
+  MemberIuranSubView,
+  MemberKarierSubView,
+} from '../member/MemberExtendedSubViews';
 import { MemberLeaderboardView } from '../member/MemberLeaderboardView';
 import { MemberProfileView } from '../member/MemberProfileView';
+import { MemberQrScannerModal } from '../member/MemberQrScannerModal';
 import { MemberBottomDock, MemberDesktopSidebar } from '../member/MemberNavigation';
 
 export type MemberTabId = 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil';
-export type MemberProfileSubView = 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
+export type MemberProfileSubView =
+  | 'menu'
+  | 'data-anggota'
+  | 'kta'
+  | 'karier'
+  | 'iuran'
+  | 'inventaris'
+  | 'pengaturan';
 
 interface MemberAppViewProps {
   data: SipramukaData;
@@ -103,6 +130,8 @@ interface MemberAppViewProps {
   onClearInitialDownloadModal?: () => void;
   initialIdentifier?: string;
   isPreviewMode?: boolean;
+  embeddedInAdmin?: boolean;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
   initialTab?: MemberTabId;
   initialProfileKey?: string;
   initialProfileSubView?: MemberProfileSubView;
@@ -142,6 +171,11 @@ interface MemberAppViewProps {
       kodeTiket?: string;
     }
   ) => void;
+  onAddBerita?: (payload: Omit<BeritaItem, 'id'>) => void;
+  onAddPartisipanKarier?: (payload: Omit<PartisipanKarier, 'id'>) => void;
+  onUpdateIuranAnggota?: (id: number, updates: Partial<IuranAnggota>) => void;
+  onAddPeminjamanInventaris?: (payload: Omit<PeminjamanInventaris, 'id'>) => void;
+  onCheckInByCode?: (code: string) => CheckInResult;
   onPreviewQrScan?: (code: string) => void;
   onExitToAdminLogin: () => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
@@ -290,6 +324,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   onClearInitialDownloadModal,
   initialIdentifier = '',
   isPreviewMode = false,
+  embeddedInAdmin = false,
+  previewViewport = 'desktop',
   initialTab = 'beranda',
   initialProfileKey = '',
   initialProfileSubView = 'menu',
@@ -305,6 +341,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   onRegisterMemberAnggota,
   onUpdateAnggota,
   onAddPesertaAgenda,
+  onAddBerita,
+  onAddPartisipanKarier,
+  onUpdateIuranAnggota,
+  onAddPeminjamanInventaris,
+  onCheckInByCode,
   onPreviewQrScan,
   onExitToAdminLogin,
   onNotify,
@@ -333,6 +374,28 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const memberAppAktif = data.pengaturanAgenda.memberAppAktif !== false;
   const memberAgendaSelfRegister = data.pengaturanAgenda.memberAgendaSelfRegister !== false;
   const memberAppPengumuman = (data.pengaturanAgenda.memberAppPengumuman || '').trim();
+  const memberAppName = (data.pengaturanAgenda.memberAppName || '').trim() || 'SIPRAM';
+  const memberAppTagline =
+    (data.pengaturanAgenda.memberAppTagline || '').trim() || 'Aplikasi Anggota Gerakan Pramuka';
+  const memberAppLogoUrl = (data.pengaturanAgenda.memberAppLogoUrl || '').trim();
+  const memberLoginTitle =
+    (data.pengaturanAgenda.memberLoginTitle || '').trim() || 'Masuk Aplikasi Anggota';
+  const memberLoginSubtitle =
+    (data.pengaturanAgenda.memberLoginSubtitle || '').trim() ||
+    'Masukkan username/email dan kata sandi akun anggota Anda.';
+  const memberLoginBannerText = (data.pengaturanAgenda.memberLoginBannerText || '').trim();
+  const memberLoginFooter =
+    (data.pengaturanAgenda.memberLoginFooter || '').trim() ||
+    '© 2026 Anamsel Creative Studio. All rights reserved.';
+  const memberLoginTheme: 'dark' | 'light' =
+    data.pengaturanAgenda.memberLoginTheme === 'light' ? 'light' : 'dark';
+  const memberAllowCredentialLogin = data.pengaturanAgenda.memberAllowCredentialLogin !== false;
+  const memberAllowGoogleLogin = data.pengaturanAgenda.memberAllowGoogleLogin !== false;
+  const memberShowRegisterButton = data.pengaturanAgenda.memberShowRegisterButton !== false;
+  const memberShowDownloadButton = data.pengaturanAgenda.memberShowDownloadButton !== false;
+  const memberMaintenanceMessage =
+    (data.pengaturanAgenda.memberMaintenanceMessage || '').trim() ||
+    `Akses aplikasi anggota sementara dinonaktifkan oleh pengurus ${data.pengaturanAgenda.namaGugusDepan}. Silakan coba lagi nanti atau hubungi admin.`;
   const [activeTab, setActiveTab] = useState<MemberTabId>(initialTab);
   const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
   const [credIdentifier, setCredIdentifier] = useState(initialIdentifier);
@@ -384,6 +447,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   // Agenda state
   const [agendaSearch, setAgendaSearch] = useState('');
   const [agendaStatusFilter, setAgendaStatusFilter] = useState<'Semua' | Agenda['status']>('Semua');
+  const [agendaLevelFilter, setAgendaLevelFilter] = useState<'Semua' | 'Kwartir' | 'Ambalan'>('Semua');
   const [highlightedAgendaId, setHighlightedAgendaId] = useState<number | null>(null);
   const agendaCardRefs = useRef<Record<number, HTMLElement | null>>({});
   const [selectedTicketModal, setSelectedTicketModal] = useState<{
@@ -419,8 +483,25 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [settingsConfirmPassword, setSettingsConfirmPassword] = useState('');
   const [showSettingsPasswords, setShowSettingsPasswords] = useState(false);
   const [savingAuthSettings, setSavingAuthSettings] = useState(false);
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [downloadingCertId, setDownloadingCertId] = useState<number | null>(null);
+  const [offlineVaultSavedAt, setOfflineVaultSavedAt] = useState<string | null>(null);
+  const [isOfflineDevice, setIsOfflineDevice] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
   const ktaCardRef = useRef<HTMLDivElement | null>(null);
   const profileTopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOfflineDevice(false);
+    const handleOffline = () => setIsOfflineDevice(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (initialProfileKey) {
@@ -784,14 +865,16 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     const q = agendaSearch.trim().toLowerCase();
     return data.agenda.filter((ev) => {
       const statusOk = agendaStatusFilter === 'Semua' || ev.status === agendaStatusFilter;
+      const levelOk =
+        agendaLevelFilter === 'Semua' || resolveAgendaLevel(ev) === agendaLevelFilter;
       const textOk =
         !q ||
         ev.nama.toLowerCase().includes(q) ||
         ev.lokasi.toLowerCase().includes(q) ||
         (ev.kode ?? '').toLowerCase().includes(q);
-      return statusOk && textOk;
+      return statusOk && levelOk && textOk;
     });
-  }, [data.agenda, agendaSearch, agendaStatusFilter]);
+  }, [data.agenda, agendaSearch, agendaStatusFilter, agendaLevelFilter]);
 
   const openAgendaItems = useMemo(
     () =>
@@ -808,6 +891,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const leaderboardEntries = useMemo(
     () => buildMemberLeaderboard(memberAccounts, data),
+    [memberAccounts, data]
+  );
+
+  const ambalanLeaderboard = useMemo(
+    () => buildAmbalanLeaderboard(memberAccounts, data),
     [memberAccounts, data]
   );
 
@@ -1146,21 +1234,70 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     });
 
     if (!isGuestPreview && memberProfile && !memberProfile.uid.startsWith('preview-')) {
+      const level = resolveAgendaLevel(ev);
+      const isAmbalanLvl = level === 'Ambalan';
+      const pts = isAmbalanLvl
+        ? ACTIVITY_POINT_RULES.AGENDA_AMBALAN_JOIN
+        : ACTIVITY_POINT_RULES.AGENDA_KWARTIR_JOIN;
       void recordMemberActivity(memberProfile, {
-        type: 'register_agenda',
-        label: `Daftar agenda: ${ev.nama}`,
-        points: ACTIVITY_POINT_RULES.REGISTER_AGENDA,
+        type: isAmbalanLvl ? 'kegiatan_ambalan' : 'kegiatan_kwartir',
+        category: isAmbalanLvl ? 'ambalan' : 'kwartir',
+        label: `Daftar agenda Tk. ${level}: ${ev.nama}`,
+        points: pts,
         refId: String(ev.id),
       })
         .then(({ updated, awardedPoints }) => {
           if (awardedPoints > 0) {
             onProfileSaved(updated);
-            onNotify(`+${awardedPoints} Poin Aktivitas untuk pendaftaran agenda!`, 'success');
+            onNotify(`+${awardedPoints} Poin Tingkat ${level} untuk pendaftaran agenda!`, 'success');
           }
         })
         .catch(() => {
           // Non-blocking point sync
         });
+    }
+  };
+
+  const handlePublishAmbalanBerita = async (payload: Omit<BeritaItem, 'id'>) => {
+    if (isGuestPreview) {
+      onNotify('Mode pratinjau tidak dapat menerbitkan berita baru.', 'info');
+      return;
+    }
+    if (!onAddBerita) {
+      onNotify('Fitur publikasi berita belum tersedia saat ini.', 'error');
+      return;
+    }
+    const cleanAmbalan = (
+      activeProfile.ambalan ||
+      payload.ambalan ||
+      data.pengaturanAgenda.namaGugusDepan
+    ).trim();
+    const enrichedPayload: Omit<BeritaItem, 'id'> = {
+      ...payload,
+      sumber: 'Ambalan',
+      ambalan: cleanAmbalan,
+      pangkalan: activeProfile.pangkalan || payload.pangkalan,
+      penulis: payload.penulis || cleanAmbalan,
+      authorUid: memberProfile?.uid || activeProfile.uid,
+    };
+    onAddBerita(enrichedPayload);
+
+    if (memberProfile && !memberProfile.uid.startsWith('preview-')) {
+      try {
+        const { updated, awardedPoints } = await recordAmbalanBeritaPublish(
+          memberProfile,
+          enrichedPayload.judul
+        );
+        onProfileSaved(updated);
+        onNotify(
+          `Berita Ambalan terbit! +${awardedPoints} Poin Ambalan ditambahkan untuk ${cleanAmbalan}.`,
+          'success'
+        );
+      } catch {
+        onNotify('Berita Ambalan berhasil diterbitkan!', 'success');
+      }
+    } else {
+      onNotify('Berita Ambalan berhasil diterbitkan!', 'success');
     }
   };
 
@@ -1251,22 +1388,42 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       isOpen={isDownloadModalOpen}
       onClose={handleCloseDownloadModal}
       pwaInstall={pwaInstall}
+      installerUrls={{
+        android: data.pengaturanAgenda.downloadUrlAndroidApk,
+        windows: data.pengaturanAgenda.downloadUrlWindows,
+        macos: data.pengaturanAgenda.downloadUrlMacos,
+        ios: data.pengaturanAgenda.downloadUrlIos,
+      }}
       onNotify={onNotify}
     />
   );
 
   // Loading auth / Firestore profile gate (bypassed during admin preview)
   if (!isPreviewMode && (authChecking || profileLoading)) {
+    const isLightLoading = memberLoginTheme === 'light';
     return (
-      <div className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6">
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      <div
+        role="status"
+        aria-label={`Memuat ${memberAppName}`}
+        className={`relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden ${
+          isLightLoading ? 'member-ref-shell text-slate-900' : 'app-glass-canvas text-[#F8EEF1]'
+        }`}
+      >
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden backdrop-blur-2xl"
+          aria-hidden="true"
+        >
           <div className="glass-orb glass-orb-1" />
           <div className="glass-orb glass-orb-2" />
+          <div className="glass-orb glass-orb-3" />
         </div>
-        <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
-          <div className="w-9 h-9 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
-          <h2 className="text-sm font-semibold text-white">Memuat...</h2>
-          <p className="text-xs text-[#B894A1]">Mohon tunggu sebentar...</p>
+        <div className="relative z-10 flex items-center justify-center">
+          <ShinyAppLogo
+            logoUrl={memberAppLogoUrl}
+            alt={`Logo ${memberAppName}`}
+            sizeClass="h-24 sm:h-28 w-auto"
+          />
+          <span className="sr-only">Memuat...</span>
         </div>
       </div>
     );
@@ -1303,14 +1460,19 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
         <div className="relative z-10 max-w-md w-full mx-auto bg-[#1F0B12] border border-[#3D1A26] rounded-2xl p-6 sm:p-8 text-center space-y-4">
           <div className="mx-auto flex items-center justify-center">
-            <AlertCircle className="w-6 h-6 text-rose-300" />
+            {memberAppLogoUrl ? (
+              <img
+                src={memberAppLogoUrl}
+                alt={memberAppName}
+                className="h-14 w-14 rounded-xl object-contain"
+              />
+            ) : (
+              <AlertCircle className="w-6 h-6 text-rose-300" />
+            )}
           </div>
           <div className="space-y-1.5">
             <h1 className="text-lg font-bold text-white">Aplikasi Anggota Sedang Dinonaktifkan</h1>
-            <p className="text-xs text-[#B894A1] leading-relaxed">
-              Akses aplikasi anggota sementara dinonaktifkan oleh pengurus{' '}
-              {data.pengaturanAgenda.namaGugusDepan}. Silakan coba lagi nanti atau hubungi admin.
-            </p>
+            <p className="text-xs text-[#B894A1] leading-relaxed">{memberMaintenanceMessage}</p>
           </div>
           {memberAppPengumuman && (
             <div className="rounded-xl bg-[#16070C] border border-[#4E2231] px-4 py-3 text-xs text-[#DFC7CF] text-left">
@@ -1328,7 +1490,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
 
         <footer className="relative z-10 text-center text-[11px] text-[#9C7683] pb-2">
-          © 2026 SIPRAM · Aplikasi Anggota Pramuka
+          {memberLoginFooter}
         </footer>
         {memberAppDownloadModal}
       </div>
@@ -1337,8 +1499,16 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   // Gate 1: Sign in with member credentials (username/password) or Google (bypassed in admin preview)
   if (!isPreviewMode && !memberProfile && (!firebaseUser || Boolean(authUser))) {
+    const isLightLogin = memberLoginTheme === 'light';
+    const showCredForm = memberAllowCredentialLogin || true;
     return (
-      <div className="relative min-h-screen w-full overflow-y-auto app-glass-canvas text-[#F8EEF1] flex flex-col justify-between p-4 sm:p-6">
+      <div
+        className={`relative min-h-screen w-full overflow-y-auto flex flex-col justify-center gap-6 p-4 sm:p-6 ${
+          isLightLogin
+            ? 'member-ref-shell text-slate-900'
+            : 'app-glass-canvas text-[#F8EEF1]'
+        }`}
+      >
         <div
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
           aria-hidden="true"
@@ -1348,53 +1518,86 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           <div className="glass-orb glass-orb-3" />
         </div>
 
-        <div className="relative z-10 flex items-center justify-between max-w-6xl w-full mx-auto">
-          <button
-            type="button"
-            onClick={onExitToAdminLogin}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
+        <div className="relative z-10 w-full max-w-md mx-auto">
+          <div
+            className={`rounded-3xl border p-6 sm:p-8 space-y-6 ${
+              isLightLogin
+                ? 'glass-login-card-light'
+                : 'glass-login-card-dark'
+            }`}
           >
-            <Shield className="w-3.5 h-3.5 text-rose-300" />
-            <span>{isPreviewMode || authUser ? 'Kembali ke Dashboard' : 'Portal Pengurus'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onToggleTheme(isLight ? 'dark' : 'light')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1F0B12] border border-[#3D1A26] hover:border-[#5E283B] text-xs font-medium text-[#DFC7CF] hover:text-white transition-colors"
-          >
-            {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-            <span>{isLight ? 'Mode Gelap' : 'Mode Terang'}</span>
-          </button>
-        </div>
-
-        <div className="relative z-10 w-full max-w-md mx-auto my-8">
-          <div className="bg-[#1F0B12] rounded-2xl border border-[#3D1A26] p-6 sm:p-8 space-y-6">
             <div className="flex flex-col items-center text-center space-y-3">
               <div className="h-16 flex items-center justify-center">
-                <RamyaLogo
-                  alt="Logo Ramya Ratgata Selaawi"
-                  className="h-16 w-auto object-contain"
-                />
+                {memberAppLogoUrl ? (
+                  <img
+                    src={memberAppLogoUrl}
+                    alt={`Logo ${memberAppName}`}
+                    className="h-16 w-16 rounded-2xl object-contain"
+                  />
+                ) : (
+                  <RamyaLogo
+                    alt={`Logo ${memberAppName}`}
+                    className="h-16 w-auto object-contain"
+                  />
+                )}
               </div>
               <div>
-                <h1 className="text-2xl font-extrabold tracking-tight text-white">SIPRAM</h1>
-                <p className="text-xs text-[#B894A1] mt-1">
-                  Aplikasi Anggota Gerakan Pramuka
+                <h1
+                  className={`text-2xl font-extrabold tracking-tight ${
+                    isLightLogin ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
+                  {memberAppName}
+                </h1>
+                <p
+                  className={`text-xs mt-1 ${
+                    isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
+                  }`}
+                >
+                  {memberAppTagline}
                 </p>
-                <p className="text-[11px] font-medium text-rose-300 mt-0.5">
+                <p
+                  className={`text-[11px] font-semibold mt-0.5 ${
+                    isLightLogin ? 'text-[#800020]' : 'text-rose-300'
+                  }`}
+                >
                   {data.pengaturanAgenda.namaGugusDepan}
                 </p>
               </div>
             </div>
 
-            <div className="border-t border-[#331520] pt-5 space-y-4">
+            {memberLoginBannerText && (
+              <div
+                className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
+                  isLightLogin
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-amber-500/35 bg-amber-950/30 text-amber-100'
+                }`}
+              >
+                <Megaphone
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                    isLightLogin ? 'text-amber-600' : 'text-amber-300'
+                  }`}
+                />
+                <span className="leading-relaxed">{memberLoginBannerText}</span>
+              </div>
+            )}
+
+            <div
+              className={`border-t pt-5 space-y-4 ${
+                isLightLogin ? 'border-slate-100' : 'border-[#331520]'
+              }`}
+            >
               {authError && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-700/50 bg-[#2E0A12] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-rose-200"
+                  className={`rounded-lg border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
+                    isLightLogin
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-rose-700/50 bg-[#2E0A12] text-rose-200'
+                  }`}
                 >
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                   <span>{authError}</span>
                 </div>
               )}
@@ -1402,145 +1605,174 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               {initialIdentifier && !authError && (
                 <div
                   role="status"
-                  className="rounded-lg border border-emerald-600/40 bg-emerald-950/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200"
+                  className={`rounded-lg border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
+                    isLightLogin
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : 'border-emerald-600/40 bg-emerald-950/35 text-emerald-200'
+                  }`}
                 >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   <span>
                     Username Anda sudah diisi otomatis. Masukkan{' '}
-                    <strong className="text-white">Password Default</strong> dari kartu atau email
-                    pendaftaran Anda.
+                    <strong>Password Default</strong> dari kartu atau email pendaftaran Anda.
                   </span>
                 </div>
               )}
 
-              <form onSubmit={handleMemberCredentialSignIn} className="space-y-4">
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold text-white">Masuk Aplikasi Anggota</h2>
-                  <p className="text-xs text-[#B894A1]">
-                    Masukkan username/email dan kata sandi akun anggota Anda.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="member-login-identifier"
-                    className="block text-xs font-medium text-[#E5CDD5]"
-                  >
-                    Username atau Email
-                  </label>
-                  <div className="relative">
-                    <UserIcon className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="member-login-identifier"
-                      type="text"
-                      autoComplete="username"
-                      value={credIdentifier}
-                      onChange={(e) => setCredIdentifier(e.target.value)}
-                      placeholder="username atau email@domain.com"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="member-login-password"
-                    className="block text-xs font-medium text-[#E5CDD5]"
-                  >
-                    Kata Sandi
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#9C7683] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="member-login-password"
-                      type={showCredPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={credPassword}
-                      onChange={(e) => setCredPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi"
-                      className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020] transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCredPassword((v) => !v)}
-                      aria-label={
-                        showCredPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'
-                      }
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white transition-colors"
+              {showCredForm && (
+                <form onSubmit={handleMemberCredentialSignIn} className="space-y-4">
+                  <div className="space-y-1 text-center">
+                    <h2
+                      className={`text-base font-semibold ${
+                        isLightLogin ? 'text-slate-900' : 'text-white'
+                      }`}
                     >
-                      {showCredPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
+                      {memberLoginTitle}
+                    </h2>
+                    <p
+                      className={`text-xs ${
+                        isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
+                      }`}
+                    >
+                      {memberLoginSubtitle}
+                    </p>
                   </div>
-                </div>
 
-                <button
-                  type="submit"
-                  disabled={credAuthLoading || googleAuthLoading}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
-                >
-                  <span>
-                    {credAuthLoading ? 'Memverifikasi...' : 'Masuk ke Aplikasi Anggota'}
-                  </span>
-                  {!credAuthLoading && <ArrowRight className="w-4 h-4" />}
-                </button>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="member-login-identifier"
+                      className={`block text-xs font-medium ${
+                        isLightLogin ? 'text-slate-700' : 'text-[#E5CDD5]'
+                      }`}
+                    >
+                      Username atau Email
+                    </label>
+                    <div className="relative">
+                      <UserIcon
+                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                          isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
+                        }`}
+                      />
+                      <input
+                        id="member-login-identifier"
+                        type="text"
+                        autoComplete="username"
+                        value={credIdentifier}
+                        onChange={(e) => setCredIdentifier(e.target.value)}
+                        placeholder="Masukan username atau email"
+                        className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[#800020] transition-colors ${
+                          isLightLogin
+                            ? 'glass-login-input-light text-slate-900 placeholder:text-slate-400'
+                            : 'glass-login-input-dark text-[#FAF2F5] placeholder:text-[#9C7683]'
+                        }`}
+                      />
+                    </div>
+                  </div>
 
-                <div className="flex items-center justify-end gap-3 text-[11px] text-[#B894A1] pt-1">
-                  <span className="inline-flex items-center gap-1 text-[#9C7683] text-right">
-                    <Shield className="w-3 h-3 shrink-0 text-rose-300" />
-                    <span>Autentikasi Akun Anggota &amp; Google</span>
-                  </span>
-                </div>
-              </form>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="member-login-password"
+                      className={`block text-xs font-medium ${
+                        isLightLogin ? 'text-slate-700' : 'text-[#E5CDD5]'
+                      }`}
+                    >
+                      Kata Sandi
+                    </label>
+                    <div className="relative">
+                      <Lock
+                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                          isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
+                        }`}
+                      />
+                      <input
+                        id="member-login-password"
+                        type={showCredPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={credPassword}
+                        onChange={(e) => setCredPassword(e.target.value)}
+                        placeholder="Masukan password"
+                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[#800020] transition-colors ${
+                          isLightLogin
+                            ? 'glass-login-input-light text-slate-900 placeholder:text-slate-400'
+                            : 'glass-login-input-dark text-[#FAF2F5] placeholder:text-[#9C7683]'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredPassword((v) => !v)}
+                        aria-label={
+                          showCredPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'
+                        }
+                        className={`absolute right-3 top-1/2 -translate-y-1/2 transition-colors ${
+                          isLightLogin
+                            ? 'text-slate-400 hover:text-slate-700'
+                            : 'text-[#9C7683] hover:text-white'
+                        }`}
+                      >
+                        {showCredPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="relative flex items-center py-0.5">
-                <div className="flex-1 border-t border-[#331520]" />
-                <span className="px-3 text-[11px] font-medium text-[#9C7683]">atau</span>
-                <div className="flex-1 border-t border-[#331520]" />
-              </div>
+                  <button
+                    type="submit"
+                    disabled={credAuthLoading || googleAuthLoading}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
+                  >
+                    <span>
+                      {credAuthLoading ? 'Memverifikasi...' : `Masuk ke ${memberAppName}`}
+                    </span>
+                    {!credAuthLoading && <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </form>
+              )}
 
-              <button
-                type="button"
-                disabled={googleAuthLoading || credAuthLoading}
-                onClick={handleGoogleSignIn}
-                className="w-full inline-flex items-center justify-center gap-3 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-semibold text-sm shadow-sm border border-slate-200 transition-colors cursor-pointer"
-              >
-                <GoogleLogoIcon className="w-4 h-4 shrink-0" />
-                <span>
-                  {googleAuthLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}
-                </span>
-              </button>
             </div>
 
-            <div className="border-t border-[#331520] pt-4 space-y-2.5">
-              {onOpenPublicRegistrationForm && (
+            {memberShowRegisterButton && onOpenPublicRegistrationForm && (
+              <div className="space-y-3">
+                <div className="relative flex items-center py-0.5">
+                  <div
+                    className={`flex-1 border-t ${
+                      isLightLogin ? 'border-slate-200' : 'border-[#331520]'
+                    }`}
+                  />
+                  <span
+                    className={`px-3 text-[11px] font-medium ${
+                      isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
+                    }`}
+                  >
+                    atau
+                  </span>
+                  <div
+                    className={`flex-1 border-t ${
+                      isLightLogin ? 'border-slate-200' : 'border-[#331520]'
+                    }`}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={onOpenPublicRegistrationForm}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020]/50 to-[#4C0519]/50 border border-[#800020]/40 hover:border-rose-400 text-xs font-semibold text-white transition-all shadow-sm cursor-pointer"
+                  className="login-btn-green w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer"
                 >
-                  <UserPlus className="w-4 h-4 text-rose-300 shrink-0" />
+                  <UserPlus className="w-4 h-4 shrink-0" />
                   <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setIsDownloadModalOpen(true)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] hover:border-[#5E283B] text-xs font-semibold text-[#FAF2F5] transition-colors cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-rose-300 shrink-0" />
-                <span>Unduh Aplikasi SIPRAM</span>
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <footer className="relative z-10 text-center text-[11px] text-[#9C7683] pb-2">
-          © 2026 Anamsel Creative Studio. All rights reserved.
+        <footer
+          className={`relative z-10 text-center text-[11px] pb-2 ${
+            isLightLogin ? 'text-slate-500' : 'text-[#9C7683]'
+          }`}
+        >
+          {memberLoginFooter}
         </footer>
         {memberAppDownloadModal}
       </div>
@@ -1799,31 +2031,90 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         foto: activeProfile.photoURL || firebaseUser?.photoURL || undefined,
       };
 
-  const matchedPengurus =
-    displayAnggota.nta && displayAnggota.nta !== '-'
-      ? data.pengurus.find(
-          (p) => p.nta.trim().toLowerCase() === displayAnggota.nta.trim().toLowerCase()
-        )
-      : undefined;
-  const matchedKarier =
-    displayAnggota.nta && displayAnggota.nta !== '-'
-      ? data.partisipanKarier.filter(
-          (k) => k.nta.trim().toLowerCase() === displayAnggota.nta.trim().toLowerCase()
-        )
-      : [];
-  const matchedAgendaHistory =
-    displayAnggota.nta && displayAnggota.nta !== '-'
-      ? data.pesertaAgenda.filter(
-          (a) => a.nta.trim().toLowerCase() === displayAnggota.nta.trim().toLowerCase()
-        )
-      : [];
-  const matchedOrgLogo = displayAnggota.ambalan?.trim()
+  const normDisplayNta = (displayAnggota.nta || '').trim().toLowerCase();
+  const normDisplayName = displayAnggota.nama.trim().toLowerCase();
+  const hasValidNta = Boolean(normDisplayNta && normDisplayNta !== '-' && normDisplayNta !== 'calon-anggota');
+
+  const matchedPengurus = hasValidNta
+    ? data.pengurus.find((p) => p.nta.trim().toLowerCase() === normDisplayNta)
+    : undefined;
+  const matchedKarier = data.partisipanKarier.filter((k) =>
+    hasValidNta
+      ? k.nta.trim().toLowerCase() === normDisplayNta
+      : k.nama.trim().toLowerCase() === normDisplayName
+  );
+  const matchedDiklat = data.diklat.filter((d) =>
+    hasValidNta
+      ? d.nta.trim().toLowerCase() === normDisplayNta
+      : d.namaPeserta.trim().toLowerCase() === normDisplayName
+  );
+  const matchedIuran = data.iuranAnggota.filter((ir) =>
+    hasValidNta
+      ? ir.nta.trim().toLowerCase() === normDisplayNta
+      : ir.namaAnggota.trim().toLowerCase() === normDisplayName
+  );
+  const unpaidIuranCount = matchedIuran.filter((ir) => ir.status === 'Belum Lunas').length;
+
+  const matchedAgendaHistory = hasValidNta
+    ? data.pesertaAgenda.filter((a) => a.nta.trim().toLowerCase() === normDisplayNta)
+    : data.pesertaAgenda.filter((a) => a.nama.trim().toLowerCase() === normDisplayName);
+
+  const matchedOrgObj = displayAnggota.ambalan?.trim()
     ? data.organisasi.find(
         (o) =>
           o.nama.toLowerCase().includes(displayAnggota.ambalan.trim().toLowerCase()) ||
           displayAnggota.ambalan.trim().toLowerCase().includes(o.nama.toLowerCase())
-      )?.logo
+      )
     : undefined;
+  const matchedOrgLogo = matchedOrgObj?.logo;
+
+  useEffect(() => {
+    if (isGuestPreview) return;
+    const myTickets: Array<{ agenda: Agenda; peserta: PesertaAgenda }> = [];
+    for (const p of matchedAgendaHistory) {
+      const ev = data.agenda.find(
+        (a) => a.nama.trim().toLowerCase() === p.acara.trim().toLowerCase()
+      );
+      if (ev) myTickets.push({ agenda: ev, peserta: p });
+    }
+    const existing = loadMemberOfflineVault(activeProfile.uid);
+    if (existing?.savedAt) {
+      setOfflineVaultSavedAt(existing.savedAt);
+    }
+    const nowIso = new Date().toISOString();
+    const ok = saveMemberOfflineVault({
+      savedAt: nowIso,
+      uid: activeProfile.uid,
+      gugusDepan: data.pengaturanAgenda.namaGugusDepan,
+      templateKartu: data.pengaturanAgenda.templateKartu,
+      anggota: {
+        id: displayAnggota.id,
+        nta: displayNta,
+        nama: displayAnggota.nama,
+        gender: displayAnggota.gender,
+        golongan: displayAnggota.golongan,
+        tingkatan: displayAnggota.tingkatan,
+        ambalan: displayAnggota.ambalan,
+        pangkalan: displayAnggota.pangkalan,
+        status: displayAnggota.status,
+        foto: displayAnggota.foto,
+        ktaFotoAdjust: displayAnggota.ktaFotoAdjust,
+      },
+      tickets: myTickets,
+    });
+    if (ok) setOfflineVaultSavedAt(nowIso);
+  }, [
+    isGuestPreview,
+    activeProfile.uid,
+    displayAnggota.id,
+    displayNta,
+    displayAnggota.nama,
+    displayAnggota.ambalan,
+    data.pengaturanAgenda.namaGugusDepan,
+    data.pengaturanAgenda.templateKartu,
+    matchedAgendaHistory.length,
+    data.agenda.length,
+  ]);
   const ktaOrganisasi = displayAnggota.ambalan?.trim()
     ? /^ambalan\b/i.test(displayAnggota.ambalan.trim())
       ? displayAnggota.ambalan.trim()
@@ -1880,29 +2171,96 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }, 40);
   };
 
+  const handleDownloadCertificate = async (agenda: Agenda, peserta: PesertaAgenda) => {
+    setDownloadingCertId(agenda.id);
+    try {
+      await downloadActivityCertificatePng({
+        agenda,
+        peserta,
+        gugusDepan: data.pengaturanAgenda.namaGugusDepan,
+        organisasiLogoUrl: matchedOrgLogo || memberAppLogoUrl || undefined,
+      });
+      onNotify(`E-Sertifikat ${agenda.nama} berhasil diunduh.`, 'success');
+    } catch {
+      onNotify('Gagal membuat file E-Sertifikat kegiatan.', 'error');
+    } finally {
+      setDownloadingCertId(null);
+    }
+  };
+
+  const handleQrScannedInMemberApp = (rawCode: string) => {
+    const parsed = parseQrCodePayload(rawCode);
+    const cleaned = (parsed.code || rawCode).trim();
+    if (!cleaned) {
+      onNotify('Kode QR tidak terbaca.', 'error');
+      return;
+    }
+
+    setIsQrScannerOpen(false);
+    const upper = cleaned.toUpperCase();
+
+    // Check if scanned code matches member's own agenda ticket
+    const matchedOwnTicket = data.pesertaAgenda.find(
+      (p) => p.kodeTiket.toUpperCase() === upper
+    );
+    if (matchedOwnTicket && onCheckInByCode && !matchedOwnTicket.checkin && !isGuestPreview) {
+      const res = onCheckInByCode(cleaned);
+      if (res.success) return;
+    }
+
+    // Check if scanned code matches an Agenda code
+    const matchedAgenda = data.agenda.find(
+      (ev) => (ev.kode || '').trim().toUpperCase() === upper || String(ev.id) === upper
+    );
+    if (matchedAgenda) {
+      setActiveTab('agenda');
+      setHighlightedAgendaId(matchedAgenda.id);
+      onNotify(`Membuka agenda: ${matchedAgenda.nama}`, 'info');
+      return;
+    }
+
+    if (onPreviewQrScan) {
+      onPreviewQrScan(cleaned);
+      return;
+    }
+
+    onNotify(`Kode QR terdeteksi: ${cleaned}`, 'info');
+  };
+
   const headerActionButtons = (
     <div className="flex items-center gap-2 shrink-0 no-print">
+      {isOfflineDevice && (
+        <span
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-amber-500/15 text-amber-600"
+          title="Perangkat sedang offline — KTA dan tiket tersimpan lokal tetap dapat dibuka"
+        >
+          <WifiOff className="w-3 h-3" />
+          <span>Offline</span>
+        </span>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setIsQrScannerOpen(true)}
+        className="mref-icon-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold cursor-pointer"
+        title="Pindai QR Kegiatan atau KTA"
+        aria-label="Pindai QR Kegiatan atau KTA"
+      >
+        <QrCode className="w-4 h-4 mref-accent" />
+        <span className="hidden sm:inline mref-ink">Scan QR</span>
+      </button>
+
       <button
         type="button"
         onClick={() => setIsDownloadModalOpen(true)}
         className="mref-icon-btn w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer lg:hidden"
-        title="Unduh Aplikasi SIPRAM"
-        aria-label="Unduh Aplikasi SIPRAM"
+        title={`Unduh Aplikasi ${memberAppName}`}
+        aria-label={`Unduh Aplikasi ${memberAppName}`}
       >
         <Download className="w-4 h-4 mref-accent" />
       </button>
 
-      <button
-        type="button"
-        onClick={toggleMemberTheme}
-        className="mref-icon-btn w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer lg:hidden"
-        aria-label={isLight ? 'Aktifkan Mode Gelap' : 'Aktifkan Mode Terang'}
-        title={isLight ? 'Mode Gelap' : 'Mode Terang'}
-      >
-        {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-      </button>
-
-      {isPreviewMode && (
+      {isPreviewMode && !embeddedInAdmin && (
         <button
           type="button"
           onClick={onExitToAdminLogin}
@@ -1915,7 +2273,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     </div>
   );
 
-  const memberRoleLabel = matchedPengurus ? matchedPengurus.jabatan : 'Anggota Pramuka';
+  const isAmbalanAccount = activeProfile.accountRole === 'ambalan';
+  const memberRoleLabel = isAmbalanAccount
+    ? 'Akun Ambalan'
+    : matchedPengurus
+      ? matchedPengurus.jabatan
+      : 'Anggota Pramuka';
   const memberRankValue = leaderboardEntries.some((entry) => entry.uid === activeProfile.uid)
     ? activeActivityEntry.rank
     : '-';
@@ -1954,6 +2317,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             [
               { id: 'data-anggota', label: 'Data Diri' },
               { id: 'kta', label: 'KTA' },
+              { id: 'karier', label: 'SKU/TKK' },
+              { id: 'iuran', label: 'Iuran' },
+              { id: 'inventaris', label: 'Inventaris' },
               { id: 'pengaturan', label: 'Pengaturan' },
             ] as const
           ).map((item) => (
@@ -2337,14 +2703,151 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   <span>Pratinjau Hasil Scan QR</span>
                 </button>
               )}
+
+              {!isGuestPreview && (
+                <div className="rounded-2xl mref-surface-muted p-3.5 flex items-center justify-between gap-2 text-xs no-print">
+                  <div className="min-w-0">
+                    <div className="font-bold mref-ink">Mode Offline Perkemahan</div>
+                    <div className="text-[11px] mref-muted truncate">
+                      {offlineVaultSavedAt
+                        ? 'KTA & tiket kegiatan tersimpan lokal di perangkat'
+                        : 'Simpan KTA agar tetap dapat diakses tanpa sinyal'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ok = saveMemberOfflineVault({
+                        savedAt: new Date().toISOString(),
+                        uid: activeProfile.uid,
+                        gugusDepan: data.pengaturanAgenda.namaGugusDepan,
+                        templateKartu: data.pengaturanAgenda.templateKartu,
+                        anggota: {
+                          id: displayAnggota.id,
+                          nta: displayNta,
+                          nama: displayAnggota.nama,
+                          gender: displayAnggota.gender,
+                          golongan: displayAnggota.golongan,
+                          tingkatan: displayAnggota.tingkatan,
+                          ambalan: displayAnggota.ambalan,
+                          pangkalan: displayAnggota.pangkalan,
+                          status: displayAnggota.status,
+                          foto: displayAnggota.foto,
+                          ktaFotoAdjust: displayAnggota.ktaFotoAdjust,
+                        },
+                        tickets: matchedAgendaHistory
+                          .map((p) => {
+                            const ev = data.agenda.find(
+                              (a) => a.nama.trim().toLowerCase() === p.acara.trim().toLowerCase()
+                            );
+                            return ev ? { agenda: ev, peserta: p } : null;
+                          })
+                          .filter((x): x is { agenda: Agenda; peserta: PesertaAgenda } => Boolean(x)),
+                      });
+                      if (ok) {
+                        setOfflineVaultSavedAt(new Date().toISOString());
+                        onNotify('KTA & tiket tersimpan untuk mode offline perkemahan.', 'success');
+                      }
+                    }}
+                    className="mref-pill px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 cursor-pointer"
+                  >
+                    Perbarui Offline
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>
       )}
 
+      {/* SUB-HALAMAN: SKU, TKK & DIKLAT */}
+      {profileSubView === 'karier' && (
+        <MemberKarierSubView
+          memberName={displayAnggota.nama}
+          memberNta={displayNta}
+          memberGolongan={displayAnggota.golongan}
+          memberTingkatan={displayAnggota.tingkatan}
+          karierList={matchedKarier}
+          diklatList={matchedDiklat}
+          isGuestPreview={isGuestPreview}
+          onAddKarierRequest={onAddPartisipanKarier}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* SUB-HALAMAN: IURAN & KAS ANGGOTA */}
+      {profileSubView === 'iuran' && (
+        <MemberIuranSubView
+          iuranList={matchedIuran}
+          matchedOrg={matchedOrgObj}
+          isGuestPreview={isGuestPreview}
+          onUpdateIuran={onUpdateIuranAnggota}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* SUB-HALAMAN: INVENTARIS SANGGAR */}
+      {profileSubView === 'inventaris' && (
+        <MemberInventarisSubView
+          inventaris={data.inventaris}
+          peminjamanList={data.peminjamanInventaris}
+          memberName={displayAnggota.nama}
+          memberNta={displayNta}
+          memberAmbalan={displayAnggota.ambalan || data.pengaturanAgenda.namaGugusDepan}
+          memberPhone={displayAnggota.noTelepon}
+          isGuestPreview={isGuestPreview}
+          onRequestBorrow={onAddPeminjamanInventaris}
+          onNotify={onNotify}
+        />
+      )}
+
       {/* SUB-HALAMAN 3: PENGATURAN AKUN */}
       {profileSubView === 'pengaturan' && (
         <div className="space-y-4">
+          {/* Tampilan & Tema (Mode Gelap / Terang) */}
+          <section className="mref-card rounded-3xl p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  {isLight ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold mref-ink">Tampilan Aplikasi</h3>
+                  <p className="text-xs mref-muted mt-0.5">
+                    Pilih tema {isLight ? 'terang' : 'gelap'} untuk kenyamanan membaca.
+                  </p>
+                </div>
+              </div>
+
+              <div className="inline-flex rounded-full p-1 mref-surface-muted border mref-hairline shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isLight) toggleMemberTheme();
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
+                  }`}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>Terang</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isLight) toggleMemberTheme();
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    !isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
+                  }`}
+                >
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>Gelap</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
           {/* Foto Profil */}
           <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
             <div>
@@ -2817,11 +3320,30 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     </div>
   );
 
+  const embeddedWidthClass =
+    previewViewport === 'mobile'
+      ? 'max-w-[390px] mx-auto rounded-[36px] shadow-2xl ring-[6px] ring-slate-900/15 dark:ring-white/10'
+      : previewViewport === 'tablet'
+        ? 'max-w-[768px] mx-auto rounded-[28px] shadow-xl ring-1 ring-black/10 dark:ring-white/10'
+        : 'w-full rounded-[26px] shadow-sm';
+
   return (
+    <MotionConfig reducedMotion="user">
     <div
       data-member-theme={memberTheme}
-      className="member-ref-shell relative h-[100dvh] w-full flex overflow-hidden print:h-auto print:overflow-visible"
+      className={
+        embeddedInAdmin
+          ? `member-ref-shell relative h-[78dvh] min-h-[640px] lg:h-[calc(100dvh-215px)] lg:min-h-[680px] lg:max-h-[880px] ${embeddedWidthClass} flex overflow-hidden border mref-hairline transition-all duration-300 print:h-auto print:overflow-visible`
+          : 'member-ref-shell relative h-[100dvh] w-full flex overflow-hidden print:h-auto print:overflow-visible'
+      }
     >
+      {/* Ambient Liquid Glass Refraction Layer */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div className="mref-glass-orb mref-glass-orb-1" />
+        <div className="mref-glass-orb mref-glass-orb-2" />
+        <div className="mref-glass-orb mref-glass-orb-3" />
+      </div>
+
       {/* Desktop Left Sidebar Rail */}
       <MemberDesktopSidebar
         activeTab={activeTab}
@@ -2840,11 +3362,19 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         memberName={displayAnggota.nama}
         memberSubtitle={data.pengaturanAgenda.namaGugusDepan}
         photoURL={profilePhotoSrc}
+        appName={memberAppName}
+        logoUrl={memberAppLogoUrl}
+        showDownloadButton={memberShowDownloadButton}
+        previewViewport={previewViewport}
       />
 
       {/* Main Content Area */}
-      <main className="mref-canvas relative flex-1 min-w-0 h-full overflow-y-auto overscroll-y-contain">
-        <div className="w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28 lg:pb-10 space-y-5">
+      <main className="mref-canvas relative z-10 flex-1 min-w-0 h-full overflow-y-auto overscroll-y-contain">
+        <div
+          className={`w-full max-w-[1220px] mx-auto px-4 sm:px-6 ${
+            previewViewport === 'desktop' ? 'lg:px-8 pb-28 lg:pb-10' : 'pb-28'
+          } pt-4 sm:pt-6 space-y-5`}
+        >
           {/* Preview Maintenance Notice */}
           {isPreviewMode && !memberAppAktif && (
             <div className="mref-card rounded-2xl p-4 flex items-start gap-3 border-rose-500/40">
@@ -2861,6 +3391,15 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             </div>
           )}
 
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10, scale: 0.992 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.994 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
           {/* 1. BERITA */}
           {activeTab === 'beranda' && (
             <MemberBeritaView
@@ -2873,11 +3412,21 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               announcementText={memberAppPengumuman}
               upcomingAgendas={upcomingAgendas}
               gugusDepanName={data.pengaturanAgenda.namaGugusDepan}
+              isAmbalanAccount={isAmbalanAccount}
+              ambalanName={activeProfile.ambalan}
+              pangkalanName={activeProfile.pangkalan}
+              dailyStreak={activeActivityEntry.streak}
+              readBeritaCount={activeActivityEntry.beritaReadCount}
+              userTotalPoints={activeActivityEntry.totalPoints}
+              onPublishAmbalanBerita={handlePublishAmbalanBerita}
               onOpenArticle={handleOpenArticle}
               onShareArticle={(art) => void handleShareArticle(art)}
               onFocusAgenda={handleFocusAgenda}
               onOpenAgendaTab={() => setActiveTab('agenda')}
+              onOpenLeaderboardTab={() => setActiveTab('leaderboard')}
+              onNotify={onNotify}
               headerRight={headerActionButtons}
+              previewViewport={previewViewport}
             />
           )}
 
@@ -2890,10 +3439,32 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     Agenda
                   </h1>
                   <p className="text-xs mref-muted mt-0.5 hidden sm:block tabular-nums">
-                    {filteredAgendas.length} dari {data.agenda.length} kegiatan Pramuka
+                    {filteredAgendas.length} dari {data.agenda.length} kegiatan Pramuka · Ikuti kegiatan untuk poin Tk. Kwartir &amp; Tk. Ambalan
                   </p>
                 </div>
                 {headerActionButtons}
+              </div>
+
+              {/* Level Filter Pills (Semua / Tk. Kwartir / Tk. Ambalan) */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'Semua', label: 'Semua Tingkat' },
+                    { id: 'Kwartir', label: 'Tk. Kwartir' },
+                    { id: 'Ambalan', label: 'Tk. Ambalan' },
+                  ] as const
+                ).map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => setAgendaLevelFilter(lvl.id)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer min-h-[38px] ${
+                      agendaLevelFilter === lvl.id ? 'mref-pill-active' : 'mref-pill'
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                ))}
               </div>
 
               {/* Status Filter Pills */}
@@ -2931,7 +3502,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   <CalendarDays className="w-8 h-8 mx-auto mref-muted opacity-70" />
                   <div className="text-sm font-extrabold mref-ink">Tidak ada agenda ditemukan</div>
                   <p className="text-xs mref-muted max-w-sm mx-auto">
-                    Agenda kegiatan baru dari pembina dan dewan kerja akan tampil otomatis di sini.
+                    Agenda kegiatan baru dari Kwartir Ranting dan Dewan Kerja Ranting akan tampil otomatis di sini.
                   </p>
                 </div>
               ) : (
@@ -2941,6 +3512,15 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       ev.kuota > 0 ? Math.min(100, Math.round((ev.terdaftar / ev.kuota) * 100)) : 0;
                     const ticket = findMemberTicketForAgenda(ev);
                     const isHighlighted = highlightedAgendaId === ev.id;
+                    const level = resolveAgendaLevel(ev);
+                    const joinPts =
+                      level === 'Ambalan'
+                        ? ACTIVITY_POINT_RULES.AGENDA_AMBALAN_JOIN
+                        : ACTIVITY_POINT_RULES.AGENDA_KWARTIR_JOIN;
+                    const checkinPts =
+                      level === 'Ambalan'
+                        ? ACTIVITY_POINT_RULES.AGENDA_AMBALAN_CHECKIN
+                        : ACTIVITY_POINT_RULES.AGENDA_KWARTIR_CHECKIN;
                     return (
                       <article
                         key={ev.id}
@@ -2953,8 +3533,21 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       >
                         <div className="space-y-3">
                           <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full ${
+                                    level === 'Ambalan'
+                                      ? 'bg-amber-500/15 text-amber-700'
+                                      : 'mref-cat-chip'
+                                  }`}
+                                >
+                                  Tk. {level}
+                                </span>
+                                <span className="mref-crimson-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full tabular-nums">
+                                  <Star className="w-2.5 h-2.5 mref-star-gold shrink-0" />
+                                  <span>+{joinPts}/{checkinPts} Poin</span>
+                                </span>
                                 <span
                                   className={
                                     ev.status === 'Pendaftaran Dibuka'
@@ -2966,16 +3559,15 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                 >
                                   {ev.status}
                                 </span>
-                                {ev.kode && (
-                                  <>
-                                    <span className="mref-muted">·</span>
-                                    <span className="mref-muted tabular-nums">{ev.kode}</span>
-                                  </>
-                                )}
                               </div>
                               <h3 className="text-base font-extrabold mref-ink leading-snug">
                                 {ev.nama}
                               </h3>
+                              {ev.ambalanPenyelenggara && (
+                                <div className="text-[11px] font-semibold mref-muted">
+                                  Penyelenggara: {ev.ambalanPenyelenggara}
+                                </div>
+                              )}
                             </div>
                             <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
                               <CalendarDays className="w-5 h-5" />
@@ -3026,14 +3618,29 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                     : `Tiket ${ticket.kodeTiket}`}
                                 </span>
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTicketModal({ agenda: ev, peserta: ticket })}
-                                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
-                              >
-                                <QrCode className="w-3.5 h-3.5" />
-                                <span>Tiket QR</span>
-                              </button>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {ticket.checkin && (
+                                  <button
+                                    type="button"
+                                    disabled={downloadingCertId === ev.id}
+                                    onClick={() => void handleDownloadCertificate(ev, ticket)}
+                                    className="mref-pill inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                                  >
+                                    <FileBadge2 className="w-3.5 h-3.5 mref-accent" />
+                                    <span>
+                                      {downloadingCertId === ev.id ? 'Membuat...' : 'E-Sertifikat'}
+                                    </span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTicketModal({ agenda: ev, peserta: ticket })}
+                                  className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                >
+                                  <QrCode className="w-3.5 h-3.5" />
+                                  <span>Tiket QR</span>
+                                </button>
+                              </div>
                             </>
                           ) : ev.status === 'Selesai' ? (
                             <span className="text-xs font-medium mref-muted">
@@ -3104,6 +3711,35 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       <span className="text-[11px] font-bold mref-accent">Baru</span>
                     )}
                   </div>
+
+                  {unpaidIuranCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('profil');
+                        setProfileSubView('iuran');
+                      }}
+                      className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                        <Wallet className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold mref-ink">
+                            Pengingat Iuran Anggota
+                          </span>
+                          <span className="text-[11px] font-bold mref-accent shrink-0 tabular-nums">
+                            {unpaidIuranCount} tagihan
+                          </span>
+                        </div>
+                        <p className="text-xs mref-ink-secondary leading-relaxed mt-1">
+                          Terdapat {unpaidIuranCount} tagihan iuran berstatus Belum Lunas. Klik untuk cek rincian atau konfirmasi pembayaran.
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
+                    </button>
+                  )}
 
                   {memberAppPengumuman ? (
                     <button
@@ -3243,6 +3879,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             <MemberLeaderboardView
               leaderboardEntries={leaderboardEntries}
               filteredLeaderboard={filteredLeaderboard}
+              ambalanLeaderboard={ambalanLeaderboard}
               accountsLoading={accountsLoading}
               search={leaderboardSearch}
               onChangeSearch={setLeaderboardSearch}
@@ -3251,17 +3888,20 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               fallbackAmbalan={data.pengaturanAgenda.namaGugusDepan}
               highlightUid={activeProfile.uid}
               activeEntry={activeActivityEntry}
+              karierCount={matchedKarier.length}
+              diklatCount={matchedDiklat.length}
               onSelectEntry={(entry) => {
                 if (isGuestPreview) {
                   selectPreviewProfileAndScroll(`acc:${entry.uid}`);
                 } else {
                   onNotify(
-                    `${entry.account.nama} · Peringkat #${entry.rank} (${entry.totalPoints.toLocaleString('id-ID')} Poin)`,
+                    `${entry.account.nama} · Tk. Ambalan: ${entry.ambalanLevelPoints} · Tk. Kwartir: ${entry.kwartirLevelPoints} Poin`,
                     'info'
                   );
                 }
               }}
               headerRight={headerActionButtons}
+              previewViewport={previewViewport}
             />
           )}
 
@@ -3277,9 +3917,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 rank={memberRankValue}
                 kegiatanCount={memberKegiatanCount}
                 isGuestPreview={isGuestPreview}
-                headerRight={headerActionButtons}
                 subView={profileSubView}
                 subViewContent={profileSubViewPanel}
+                previewViewport={previewViewport}
+                unpaidIuranCount={unpaidIuranCount}
+                karierCount={matchedKarier.length + matchedDiklat.length}
+                offlineSavedLabel={offlineVaultSavedAt ? 'Tersimpan' : undefined}
                 previewPickerSlot={
                   isGuestPreview && profilePickerOptions.length > 1 ? (
                     <div className="w-full space-y-1.5 text-left">
@@ -3315,6 +3958,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   setProfileSubView('data-anggota');
                 }}
                 onOpenKta={() => setProfileSubView('kta')}
+                onOpenKarier={() => setProfileSubView('karier')}
+                onOpenIuran={() => setProfileSubView('iuran')}
+                onOpenInventaris={() => setProfileSubView('inventaris')}
                 onOpenLeaderboard={() => setActiveTab('leaderboard')}
                 onOpenRiwayatKegiatan={() => setActiveTab('agenda')}
                 onOpenPengaturan={() => setProfileSubView('pengaturan')}
@@ -3329,6 +3975,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               />
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
 
@@ -3337,22 +3985,32 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         unreadCount={totalUnreadNotifCount}
+        embeddedInAdmin={embeddedInAdmin}
+        previewViewport={previewViewport}
       />
 
       {/* Tentang Aplikasi Modal */}
       <Modal
         isOpen={isAboutModalOpen}
         onClose={() => setIsAboutModalOpen(false)}
-        title="Tentang SIPRAM"
-        subtitle="Aplikasi Anggota Gerakan Pramuka"
+        title={`Tentang ${memberAppName}`}
+        subtitle={memberAppTagline}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#800020]/15 border border-[#800020]/30 flex items-center justify-center p-2.5">
-            <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#800020]/15 border border-[#800020]/30 flex items-center justify-center p-2.5 overflow-hidden">
+            {memberAppLogoUrl ? (
+              <img
+                src={memberAppLogoUrl}
+                alt={memberAppName}
+                className="w-full h-full object-contain rounded-lg"
+              />
+            ) : (
+              <RamyaLogo alt={memberAppName} className="w-full h-full object-contain" />
+            )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-white">SIPRAM Digital</h3>
+            <h3 className="text-lg font-extrabold text-white">{memberAppName} Digital</h3>
             <p className="text-xs text-[#B894A1] leading-relaxed">
               Sistem Informasi Manajemen Organisasi Gerakan Pramuka untuk{' '}
               {data.pengaturanAgenda.namaGugusDepan}.
@@ -3501,17 +4159,47 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               </div>
             </div>
 
+            {selectedTicketModal.peserta.checkin && (
+              <button
+                type="button"
+                disabled={downloadingCertId === selectedTicketModal.agenda.id}
+                onClick={() =>
+                  void handleDownloadCertificate(
+                    selectedTicketModal.agenda,
+                    selectedTicketModal.peserta
+                  )
+                }
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                <FileBadge2 className="w-4 h-4" />
+                <span>
+                  {downloadingCertId === selectedTicketModal.agenda.id
+                    ? 'Membuat E-Sertifikat...'
+                    : 'Unduh E-Sertifikat Kegiatan (PNG)'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSelectedTicketModal(null)}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold"
+              className="w-full py-2.5 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-semibold cursor-pointer"
             >
               Tutup
             </button>
           </div>
         )}
       </Modal>
+
+      <MemberQrScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        onDetectedCode={handleQrScannedInMemberApp}
+        onNotify={onNotify}
+      />
+
       {memberAppDownloadModal}
     </div>
+    </MotionConfig>
   );
 };

@@ -377,7 +377,7 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
             title: br.judul,
             subtitle: `Berita Aplikasi · ${br.kategori} · ${br.tanggal}`,
             menuId: 'kelola-aplikasi',
-            submenuId: 'berita-aplikasi',
+            submenuId: 'aplikasi-anggota',
           });
         }
       });

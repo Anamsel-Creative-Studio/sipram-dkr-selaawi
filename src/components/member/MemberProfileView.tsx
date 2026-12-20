@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
   Award,
+  Box,
   CalendarDays,
   ChevronRight,
+  GraduationCap,
   IdCard,
   Info,
   LogOut,
@@ -12,6 +14,7 @@ import {
   Trophy,
   User as UserIcon,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { getInitials } from '../shared/EditorialChrome';
 
@@ -26,11 +29,18 @@ interface MemberProfileViewProps {
   isGuestPreview: boolean;
   previewPickerSlot?: React.ReactNode;
   headerRight?: React.ReactNode;
-  subView: 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
+  subView: 'menu' | 'data-anggota' | 'kta' | 'karier' | 'iuran' | 'inventaris' | 'pengaturan';
   subViewContent?: React.ReactNode;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
+  unpaidIuranCount?: number;
+  karierCount?: number;
+  offlineSavedLabel?: string;
   onEditAvatar: () => void;
   onOpenDataDiri: () => void;
   onOpenKta: () => void;
+  onOpenKarier: () => void;
+  onOpenIuran: () => void;
+  onOpenInventaris: () => void;
   onOpenLeaderboard: () => void;
   onOpenRiwayatKegiatan: () => void;
   onOpenPengaturan: () => void;
@@ -49,7 +59,7 @@ const ProfileAvatarHero: React.FC<{
     <div className="relative inline-flex items-center justify-center">
       <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-full p-2.5 mref-avatar-ring border-[4px] flex items-center justify-center">
         {photoURL && !failed ? (
-          <div className="w-full h-full rounded-full overflow-hidden mref-avatar-crimson-bg shadow-inner">
+          <div className="w-full h-full rounded-full overflow-hidden mref-avatar-crimson-bg">
             <img
               src={photoURL}
               alt={name}
@@ -59,7 +69,7 @@ const ProfileAvatarHero: React.FC<{
             />
           </div>
         ) : (
-          <div className="w-full h-full rounded-full mref-avatar-crimson-bg flex items-center justify-center text-4xl font-extrabold shadow-inner">
+          <div className="w-full h-full rounded-full mref-avatar-crimson-bg flex items-center justify-center text-4xl font-extrabold">
             {getInitials(name)}
           </div>
         )}
@@ -91,9 +101,16 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   headerRight,
   subView,
   subViewContent,
+  previewViewport = 'desktop',
+  unpaidIuranCount = 0,
+  karierCount = 0,
+  offlineSavedLabel,
   onEditAvatar,
   onOpenDataDiri,
   onOpenKta,
+  onOpenKarier,
+  onOpenIuran,
+  onOpenInventaris,
   onOpenLeaderboard,
   onOpenRiwayatKegiatan,
   onOpenPengaturan,
@@ -111,21 +128,51 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     {
       id: 'kta',
       title: 'Kartu Tanda Anggota',
-      desc: 'Lihat & unduh KTA Digital serta QR',
+      desc: offlineSavedLabel
+        ? `KTA Digital & QR · Tersimpan offline`
+        : 'Lihat & unduh KTA Digital serta QR',
       icon: IdCard,
       onClick: onOpenKta,
     },
     {
+      id: 'karier',
+      title: 'SKU, TKK & Diklat',
+      desc:
+        karierCount > 0
+          ? `${karierCount} catatan progres SKU, TKK & Diklat`
+          : 'Pantau kemajuan SKU, TKK & ajukan ujian',
+      icon: GraduationCap,
+      onClick: onOpenKarier,
+    },
+    {
+      id: 'iuran',
+      title: 'Iuran & Kas Anggota',
+      desc:
+        unpaidIuranCount > 0
+          ? `${unpaidIuranCount} tagihan belum lunas · Klik untuk konfirmasi`
+          : 'Cek riwayat & status pembayaran iuran',
+      icon: Wallet,
+      badgeCount: unpaidIuranCount,
+      onClick: onOpenIuran,
+    },
+    {
+      id: 'inventaris',
+      title: 'Inventaris Sanggar',
+      desc: 'Katalog perlengkapan & peminjaman alat',
+      icon: Box,
+      onClick: onOpenInventaris,
+    },
+    {
       id: 'prestasi',
       title: 'Prestasi & Pencapaian',
-      desc: 'Daftar prestasi dan pencapaian Anda',
+      desc: 'Daftar prestasi, lencana & rincian poin Anda',
       icon: Award,
       onClick: onOpenLeaderboard,
     },
     {
       id: 'kegiatan',
       title: 'Riwayat Kegiatan',
-      desc: 'Lihat riwayat kegiatan yang pernah diikuti',
+      desc: 'Agenda, tiket QR & unduh E-Sertifikat',
       icon: CalendarDays,
       onClick: onOpenRiwayatKegiatan,
     },
@@ -245,8 +292,15 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 <Icon className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[14px] sm:text-[15px] font-extrabold mref-ink leading-tight truncate">
-                  {item.title}
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] sm:text-[15px] font-extrabold mref-ink leading-tight truncate">
+                    {item.title}
+                  </span>
+                  {'badgeCount' in item && (item.badgeCount ?? 0) > 0 && (
+                    <span className="mref-notif-badge min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center tabular-nums">
+                      {item.badgeCount}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11.5px] mref-muted truncate mt-0.5">{item.desc}</p>
               </div>
@@ -274,25 +328,31 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Header matching Screen 3 */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight mref-ink truncate leading-none">
-          {subView === 'menu' ? name : 'Profil Anggota'}
-        </h1>
-        {headerRight && <div className="flex items-center gap-2 shrink-0">{headerRight}</div>}
-      </div>
+      {headerRight && (
+        <div className="flex items-center justify-end gap-2 shrink-0">{headerRight}</div>
+      )}
 
       {/* Responsive Layout: 1-col Mobile, 2-col Tablet & Desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-start">
+      <div
+        className={`grid grid-cols-1 ${
+          previewViewport === 'mobile' ? '' : 'md:grid-cols-12 md:gap-6'
+        } gap-5 items-start`}
+      >
         <div
-          className={`md:col-span-5 lg:col-span-4 ${
-            subView !== 'menu' ? 'hidden md:block' : ''
-          } md:sticky md:top-6`}
+          className={`${
+            previewViewport === 'mobile'
+              ? subView !== 'menu'
+                ? 'hidden'
+                : ''
+              : `md:col-span-5 lg:col-span-4 ${
+                  subView !== 'menu' ? 'hidden md:block' : ''
+                } md:sticky md:top-6`
+          }`}
         >
           {profileIdentityCard}
         </div>
 
-        <div className="md:col-span-7 lg:col-span-8 min-w-0">
+        <div className={`${previewViewport === 'mobile' ? '' : 'md:col-span-7 lg:col-span-8'} min-w-0`}>
           {subView === 'menu' ? menuStack : subViewContent}
         </div>
       </div>

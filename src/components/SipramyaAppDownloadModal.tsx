@@ -75,6 +75,51 @@ function downloadDesktopLauncher(platform: 'windows' | 'macos', targetUrl: strin
   triggerFileDownload('SIPRAM-macOS.webloc', plist, 'application/x-apple-aspen-config');
 }
 
+export type InstallerUrlsMap = Partial<Record<InstallPlatform, string>>;
+
+const DEFAULT_INSTALLER_FILENAMES: Record<InstallPlatform, string> = {
+  android: 'SIPRAM.apk',
+  windows: 'SIPRAM-Setup.exe',
+  macos: 'SIPRAM-macOS.dmg',
+  ios: 'SIPRAM-iOS.ipa',
+};
+
+function normalizeDirectDownloadUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
+
+  const gdriveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (gdriveFileMatch?.[1]) {
+    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(gdriveFileMatch[1])}`;
+  }
+
+  const gdriveOpenMatch = trimmed.match(/drive\.google\.com\/open\?id=([^&]+)/i);
+  if (gdriveOpenMatch?.[1]) {
+    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(gdriveOpenMatch[1])}`;
+  }
+
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function triggerDirectInstallerDownload(url: string, platform: InstallPlatform): void {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = DEFAULT_INSTALLER_FILENAMES[platform];
+  link.rel = 'noopener noreferrer';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export interface PlatformDownloadItem {
   id: InstallPlatform;
   name: string;
@@ -181,6 +226,7 @@ interface SipramyaAppDownloadModalProps {
   pwaInstall?: PWAInstallState;
   initialPlatform?: InstallPlatform | null;
   appUrl?: string;
+  installerUrls?: InstallerUrlsMap;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
 
@@ -190,6 +236,7 @@ export const SipramyaAppDownloadModal: React.FC<SipramyaAppDownloadModalProps> =
   pwaInstall,
   initialPlatform = null,
   appUrl,
+  installerUrls,
   onNotify,
 }) => {
   const [selectedPlatform, setSelectedPlatform] = useState<InstallPlatform>('android');
@@ -277,24 +324,50 @@ export const SipramyaAppDownloadModal: React.FC<SipramyaAppDownloadModalProps> =
             </div>
           </div>
 
-          {pwaInstall?.isInstalled ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 shrink-0">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Terpasang</span>
-            </span>
-          ) : (
-            activeGuideItem.id !== 'ios' &&
-            pwaInstall?.isInstallable && (
-              <button
-                type="button"
-                onClick={() => void handleDirectInstall()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-semibold shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Pasang</span>
-              </button>
-            )
-          )}
+          {(() => {
+            const directInstallerUrl = normalizeDirectDownloadUrl(
+              installerUrls?.[activeGuideItem.id]
+            );
+            if (directInstallerUrl) {
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerDirectInstallerDownload(directInstallerUrl, activeGuideItem.id);
+                    onNotify(
+                      `Mengunduh file installer SIPRAM untuk ${activeGuideItem.name}...`,
+                      'success'
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh File</span>
+                </button>
+              );
+            }
+            if (pwaInstall?.isInstalled) {
+              return (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Terpasang</span>
+                </span>
+              );
+            }
+            if (activeGuideItem.id !== 'ios' && pwaInstall?.isInstallable) {
+              return (
+                <button
+                  type="button"
+                  onClick={() => void handleDirectInstall()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-semibold shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Pasang</span>
+                </button>
+              );
+            }
+            return null;
+          })()}
         </div>
 
         {pwaInstall?.isInIframe && (
@@ -399,6 +472,7 @@ export type SettingsFooterTab = 'profil' | 'akses' | 'ekspor-impor' | 'reset-bac
 interface SipramyaDownloadCardProps {
   pwaInstall?: PWAInstallState;
   appUrl?: string;
+  installerUrls?: InstallerUrlsMap;
   organizationName?: string;
   contactEmail?: string;
   publicFormUrl?: string;
@@ -410,6 +484,7 @@ interface SipramyaDownloadCardProps {
 export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
   pwaInstall,
   appUrl,
+  installerUrls,
   organizationName,
   contactEmail,
   publicFormUrl,
@@ -426,6 +501,15 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
   const handlePlatformDownloadClick = async (platform: InstallPlatform) => {
     const platformName =
       SIPRAMYA_PLATFORM_ITEMS.find((p) => p.id === platform)?.name ?? platform;
+
+    // 0. Jika admin telah mengisi tautan file installer asli per OS (.apk, .exe/.msix, .dmg, .ipa),
+    // langsung unduh file installer tersebut secara otomatis.
+    const directInstallerUrl = normalizeDirectDownloadUrl(installerUrls?.[platform]);
+    if (directInstallerUrl) {
+      triggerDirectInstallerDownload(directInstallerUrl, platform);
+      onNotify(`Mengunduh aplikasi SIPRAM untuk ${platformName}...`, 'success');
+      return;
+    }
 
     if (pwaInstall?.isInstalled && pwaInstall.detectedOS === platform) {
       onNotify(`SIPRAM sudah terpasang dan aktif di perangkat ${platformName} ini.`, 'success');
@@ -633,6 +717,7 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
         pwaInstall={pwaInstall}
         initialPlatform={installGuidePlatform}
         appUrl={resolvedDownloadUrl}
+        installerUrls={installerUrls}
         onNotify={onNotify}
       />
     </>

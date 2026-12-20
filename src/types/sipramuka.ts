@@ -44,6 +44,9 @@ export type SubmenuId =
   | 'iuran-anggota'
   | 'anggaran-kegiatan'
   | 'kas-organisasi'
+  | 'aplikasi-anggota'
+  | 'kelola-user'
+  | 'pengaturan-aplikasi'
   | 'berita-aplikasi'
   | 'agenda-aplikasi'
   | 'tambah-berita'
@@ -408,6 +411,8 @@ export interface Agenda {
   kuota: number;
   terdaftar: number;
   catatan?: string;
+  tingkatKegiatan?: 'Ambalan' | 'Kwartir';
+  ambalanPenyelenggara?: string;
   status: 'Pendaftaran Dibuka' | 'Akan Datang' | 'Berlangsung' | 'Selesai';
 }
 
@@ -452,6 +457,23 @@ export interface PengaturanAgenda {
   memberAppAktif?: boolean;
   memberAgendaSelfRegister?: boolean;
   memberAppPengumuman?: string;
+  memberAppName?: string;
+  memberAppTagline?: string;
+  memberAppLogoUrl?: string;
+  memberLoginTitle?: string;
+  memberLoginSubtitle?: string;
+  memberLoginBannerText?: string;
+  memberLoginFooter?: string;
+  memberLoginTheme?: 'dark' | 'light';
+  memberAllowCredentialLogin?: boolean;
+  memberAllowGoogleLogin?: boolean;
+  memberShowRegisterButton?: boolean;
+  memberShowDownloadButton?: boolean;
+  memberMaintenanceMessage?: string;
+  downloadUrlAndroidApk?: string;
+  downloadUrlWindows?: string;
+  downloadUrlMacos?: string;
+  downloadUrlIos?: string;
 }
 
 export type StatusIuranAnggota = 'Lunas' | 'Menunggu Verifikasi' | 'Belum Lunas';
@@ -523,7 +545,13 @@ export interface BeritaItem {
   penulis: string;
   gambar?: string;
   unggulan?: boolean;
+  sumber?: 'Kwartir' | 'Ambalan';
+  ambalan?: string;
+  pangkalan?: string;
+  authorUid?: string;
 }
+
+export type MemberActivityCategory = 'ambalan' | 'kwartir' | 'umum' | 'ambalan_unit';
 
 export type MemberActivityType =
   | 'daily_login'
@@ -531,6 +559,9 @@ export type MemberActivityType =
   | 'share_berita'
   | 'register_agenda'
   | 'checkin_agenda'
+  | 'kegiatan_ambalan'
+  | 'kegiatan_kwartir'
+  | 'publish_berita_ambalan'
   | 'complete_profile'
   | 'admin_bonus';
 
@@ -541,13 +572,20 @@ export interface MemberActivityLogEntry {
   points: number;
   timestamp: string;
   refId?: string;
+  category?: MemberActivityCategory;
 }
 
 export interface MemberActivityBreakdown {
   dailyVisits?: number;
   beritaReadCount?: number;
   beritaShareCount?: number;
+  beritaPublishedCount?: number;
   agendaJoinCount?: number;
+  ambalanActivityPoints?: number;
+  kwartirActivityPoints?: number;
+  ambalanBonusPoints?: number;
+  kwartirBonusPoints?: number;
+  ambalanUnitBonusPoints?: number;
   bonusPoints?: number;
 }
 
@@ -569,6 +607,9 @@ export interface MemberAccountProfile {
   registeredAt: string;
   updatedAt: string;
   authProvider: 'google' | 'credentials';
+  accountRole?: 'anggota' | 'ambalan';
+  beritaPublishedCount?: number;
+  publishedBeritaIds?: number[];
   activityPoints?: number;
   activityBreakdown?: MemberActivityBreakdown;
   activityStreak?: number;

@@ -88,12 +88,9 @@ export const MENU_STRUCTURE: MenuSection[] = [
     label: 'Kelola Aplikasi',
     icon: 'smartphone',
     submenus: [
-      { id: 'berita-aplikasi', label: 'Berita' },
-      { id: 'agenda-aplikasi', label: 'Agenda' },
-      { id: 'tambah-berita', label: 'Tambah Berita' },
-      { id: 'notifikasi-aplikasi', label: 'Notifikasi' },
-      { id: 'leaderboard-aplikasi', label: 'Leaderboard' },
-      { id: 'profil-aplikasi', label: 'Profil' },
+      { id: 'aplikasi-anggota', label: 'Aplikasi Anggota' },
+      { id: 'kelola-user', label: 'Kelola User' },
+      { id: 'pengaturan-aplikasi', label: 'Pengaturan' },
     ],
   },
 ];

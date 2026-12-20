@@ -10,6 +10,7 @@ import { CommandSearchModal } from './components/CommandSearchModal';
 import { Header } from './components/Header';
 import { KtaInfoPopupModal } from './components/KtaInfoPopupModal';
 import { PusatBantuanModal } from './components/PusatBantuanModal';
+import { ShinyAppLogo } from './components/RamyaLogo';
 import { Sidebar } from './components/Sidebar';
 import { shouldShowSubmenuRail, SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
@@ -152,7 +153,7 @@ export default function App() {
   >('beranda');
   const [previewProfileKey, setPreviewProfileKey] = useState<string>('');
   const [previewProfileSubView, setPreviewProfileSubView] = useState<
-    'menu' | 'data-anggota' | 'kta' | 'pengaturan'
+    'menu' | 'data-anggota' | 'kta' | 'karier' | 'iuran' | 'inventaris' | 'pengaturan'
   >('menu');
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [firebaseAuthChecking, setFirebaseAuthChecking] = useState(true);
@@ -487,11 +488,11 @@ export default function App() {
         authSession.accountType,
         authSession.allowedMenus,
         'kelola-aplikasi',
-        'agenda-aplikasi'
+        'aplikasi-anggota'
       )
     ) {
       setActiveMenu('kelola-aplikasi');
-      setActiveSubmenu('agenda-aplikasi');
+      setActiveSubmenu('aplikasi-anggota');
       setExpandedMenus((prev) => ({ ...prev, 'kelola-aplikasi': true }));
       return;
     }
@@ -1324,19 +1325,26 @@ export default function App() {
 
   if (isInitialLoading) {
     return (
-      <div className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6">
+      <div
+        role="status"
+        aria-label="Memuat aplikasi"
+        className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6 overflow-hidden"
+      >
         <div
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden backdrop-blur-2xl no-print"
           aria-hidden="true"
         >
           <div className="glass-orb glass-orb-1" />
           <div className="glass-orb glass-orb-2" />
           <div className="glass-orb glass-orb-3" />
         </div>
-        <div className="relative z-10 bg-[#1F0B12] border border-[#3D1A26] rounded-2xl px-8 py-7 text-center space-y-3 max-w-sm w-full">
-          <div className="w-10 h-10 mx-auto rounded-full border-2 border-rose-500/30 border-t-rose-400 animate-spin" />
-          <h2 className="text-sm font-semibold text-white">Memuat...</h2>
-          <p className="text-xs text-[#B894A1]">Mohon tunggu sebentar...</p>
+        <div className="relative z-10 flex items-center justify-center">
+          <ShinyAppLogo
+            logoUrl={isMemberAppMode ? data.pengaturanAgenda.memberAppLogoUrl : undefined}
+            alt={isMemberAppMode ? data.pengaturanAgenda.memberAppName || 'SIPRAMYA' : 'SIPRAM'}
+            sizeClass="h-24 sm:h-28 w-auto"
+          />
+          <span className="sr-only">Memuat...</span>
         </div>
       </div>
     );
@@ -1416,6 +1424,11 @@ export default function App() {
           onRegisterMemberAnggota={submitPublicAnggota}
           onUpdateAnggota={updateAnggota}
           onAddPesertaAgenda={addPesertaAgenda}
+          onAddBerita={addBerita}
+          onAddPartisipanKarier={addPartisipanKarier}
+          onUpdateIuranAnggota={updateIuranAnggota}
+          onAddPeminjamanInventaris={addPeminjamanInventaris}
+          onCheckInByCode={checkInByTicketCode}
           onPreviewQrScan={(code) => openKtaPopup(code)}
           onExitToAdminLogin={() => {
             if (isPreviewingMemberApp) {
@@ -1569,7 +1582,7 @@ export default function App() {
                 onBack={() => setIsNotificationsPageOpen(false)}
                 onOpenAgenda={handleOpenAgendaFromNotification}
                 onOpenAnnouncementSettings={() =>
-                  handleNavigate('kelola-aplikasi', 'notifikasi-aplikasi')
+                  handleNavigate('kelola-aplikasi', 'pengaturan-aplikasi')
                 }
               />
             )}
@@ -1768,6 +1781,8 @@ export default function App() {
                 focusedAgendaId={focusedAgendaId}
                 onClearFocusedAgenda={() => setFocusedAgendaId(null)}
                 permissions={activePermissions}
+                themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+                pwaInstall={pwaInstall}
                 authUser={{
                   username: authSession.username,
                   email: authSession.email,
@@ -1775,12 +1790,14 @@ export default function App() {
                   isEnvAdmin: authSession.isEnvAdmin,
                 }}
                 onUpdateAuthAccount={handleUpdateAuthAccount}
+                onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
                 onSelectSubmenu={(submenuId) => handleNavigate('kelola-aplikasi', submenuId)}
                 onAddBerita={guardedAddBerita}
                 onUpdateBerita={guardedUpdateBerita}
                 onDeleteBerita={guardedDeleteBerita}
                 onUpdateAgenda={guardedUpdateAgenda}
                 onUpdateAnggota={guardedUpdateAnggota}
+                onAddPesertaAgenda={addPesertaAgenda}
                 onUpdatePengaturan={guardedUpdatePengaturan}
                 onPreviewQrScan={(code) => openKtaPopup(code)}
                 onOpenMemberApp={(context) => {

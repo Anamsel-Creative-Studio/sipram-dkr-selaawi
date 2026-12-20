@@ -181,12 +181,12 @@ export function EditorialBottomDock<T extends string>({
   const gridColsClass = DOCK_GRID_COLS[items.length] || 'grid-cols-5';
   return (
     <div
-      className={`lg:hidden fixed bottom-4 inset-x-3 sm:inset-x-6 ${zIndexClass} flex items-center justify-center pointer-events-none no-print`}
+      className={`lg:hidden fixed bottom-3 inset-x-3 sm:inset-x-6 ${zIndexClass} flex items-center justify-center pointer-events-none no-print`}
     >
       <nav
         role="tablist"
         aria-label={ariaLabel}
-        className={`kelola-mobile-dock-zoom pointer-events-auto news-floating-dock rounded-full p-1.5 grid ${gridColsClass} items-center flex-1 max-w-[440px]`}
+        className={`kelola-mobile-dock-zoom pointer-events-auto mref-dock rounded-[28px] px-2 py-1.5 grid ${gridColsClass} items-center gap-0.5 flex-1 max-w-[500px]`}
       >
         {items.map((item) => {
           const Icon = item.icon;
@@ -197,40 +197,34 @@ export function EditorialBottomDock<T extends string>({
               type="button"
               role="tab"
               aria-selected={isActive}
-              whileTap={{ scale: 0.86 }}
+              whileTap={{ scale: 0.92 }}
               transition={IOS_SPRING}
               onClick={() => onSelect(item.id)}
               aria-label={item.label}
               title={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative min-h-[46px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                isActive ? 'news-nav-btn-active text-white' : 'news-ink-secondary hover:news-ink'
+              className={`relative px-1 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                isActive
+                  ? 'mref-dock-active -my-3 min-h-[66px] rounded-[22px] z-10'
+                  : 'min-h-[50px] rounded-[18px] mref-muted hover:mref-ink'
               }`}
             >
-              {isActive && (
-                <motion.span
-                  layoutId={layoutId}
-                  transition={IOS_SPRING}
-                  className="pointer-events-none absolute inset-0 rounded-full news-dock-pill-bg"
-                  aria-hidden="true"
-                />
-              )}
-              <motion.span
-                animate={{
-                  scale: isActive ? 1.15 : 1,
-                  y: isActive ? -0.5 : 0,
-                }}
-                transition={IOS_SPRING}
-                className="relative z-10 flex items-center justify-center"
-              >
-                <Icon className="w-[18px] h-[18px]" />
-              </motion.span>
-              {Boolean(item.badgeCount && item.badgeCount > 0) && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2 right-3.5 z-10 w-2 h-2 rounded-full bg-rose-500"
-                />
-              )}
+              <span className="relative z-10 flex items-center justify-center">
+                <Icon className="w-[20px] h-[20px]" />
+                {Boolean(item.badgeCount && item.badgeCount > 0) && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full text-[9px] font-extrabold leading-none flex items-center justify-center tabular-nums ${
+                      isActive ? 'bg-white text-[#9b0923] shadow-sm' : 'mref-notif-badge'
+                    }`}
+                  >
+                    {item.badgeCount! > 9 ? '9+' : item.badgeCount}
+                  </span>
+                )}
+              </span>
+              <span className="text-[10px] font-bold leading-none tracking-tight whitespace-nowrap truncate max-w-full">
+                {item.shortLabel || item.label}
+              </span>
             </motion.button>
           );
         })}

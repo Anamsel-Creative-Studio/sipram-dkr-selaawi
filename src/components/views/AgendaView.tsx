@@ -260,6 +260,9 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
   const [status, setStatus] = useState<Agenda['status']>(
     editingAcara?.status ?? 'Pendaftaran Dibuka'
   );
+  const [tingkatKegiatan, setTingkatKegiatan] = useState<'Kwartir' | 'Ambalan'>(
+    editingAcara?.tingkatKegiatan === 'Ambalan' ? 'Ambalan' : 'Kwartir'
+  );
   const [tanggalMulai, setTanggalMulai] = useState(parsedDates.start);
   const [tanggalSelesai, setTanggalSelesai] = useState(parsedDates.end);
   const [jamMulai, setJamMulai] = useState(parsedTimes.start);
@@ -287,6 +290,7 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
       lokasi: lokasi.trim(),
       kuota: Math.max(1, Number(kuota) || 100),
       terdaftar: editingAcara?.terdaftar ?? 0,
+      tingkatKegiatan,
       status,
       catatan: catatan.trim() || undefined,
     });
@@ -317,6 +321,19 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
             <option value="Akan Datang">Akan Datang</option>
             <option value="Berlangsung">Berlangsung</option>
             <option value="Selesai">Selesai</option>
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+            Tingkat Kegiatan (Menentukan Kategori Poin Anggota)
+          </label>
+          <select
+            value={tingkatKegiatan}
+            onChange={(e) => setTingkatKegiatan(e.target.value as 'Kwartir' | 'Ambalan')}
+            className={inputClass}
+          >
+            <option value="Kwartir">Tingkat Kwartir (Kwarran / DKR — +25/+45 Poin)</option>
+            <option value="Ambalan">Tingkat Ambalan (Pangkalan — +20/+35 Poin)</option>
           </select>
         </div>
       </div>
@@ -2855,6 +2872,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         <SipramyaDownloadCard
           pwaInstall={pwaInstall}
           appUrl={typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota'}
+          installerUrls={{
+            android: settings.downloadUrlAndroidApk,
+            windows: settings.downloadUrlWindows,
+            macos: settings.downloadUrlMacos,
+            ios: settings.downloadUrlIos,
+          }}
           organizationName={settings.namaGugusDepan}
           contactEmail={settings.emailAdmin ?? authAccountEmail}
           publicFormUrl={buildPublicMemberFormUrl(settings.publicFormBaseUrl)}

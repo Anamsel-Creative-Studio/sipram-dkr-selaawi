@@ -468,10 +468,10 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="success-popup-title"
-            className={`relative z-10 my-auto w-full max-w-[380px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] shadow-2xl border ${
+            className={`relative z-10 my-auto w-full max-w-[380px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] shadow-md border ${
               isLight
-                ? 'bg-white border-emerald-200/80 shadow-emerald-950/15 text-slate-900'
-                : 'bg-[#17070D] border-[#4A1E2E] shadow-black/60 text-[#F8EEF1]'
+                ? 'bg-white border-emerald-200/80 shadow-emerald-950/10 text-slate-900'
+                : 'bg-[#17070D] border-[#4A1E2E] shadow-black/40 text-[#F8EEF1]'
             }`}
           >
             {/* Header Animasi Centang E-Wallet */}
@@ -700,7 +700,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                   onClick={() =>
                     onOpenMemberAppLogin(creds?.username || submittedMember.email || '')
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30 cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition-colors cursor-pointer"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Masuk Aplikasi Anggota</span>
@@ -708,7 +708,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
               ) : (
                 <a
                   href={creds?.loginUrl || '/?app=anggota'}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-sm font-bold text-white transition-all shadow-lg shadow-emerald-900/30"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Masuk Aplikasi Anggota</span>
@@ -1382,6 +1382,12 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
         onClose={() => setDownloadModalOpen(false)}
         pwaInstall={pwaInstall}
         appUrl={submittedResult?.credentials?.loginUrl}
+        installerUrls={{
+          android: data.pengaturanAgenda.downloadUrlAndroidApk,
+          windows: data.pengaturanAgenda.downloadUrlWindows,
+          macos: data.pengaturanAgenda.downloadUrlMacos,
+          ios: data.pengaturanAgenda.downloadUrlIos,
+        }}
         onNotify={onNotify}
       />
     </div>

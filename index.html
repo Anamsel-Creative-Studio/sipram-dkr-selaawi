@@ -22,12 +22,105 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Exo+2:ital,wght@0,100..900;1,100..900&family=JetBrains+Mono:wght@400;500;600;700&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Source+Code+Pro:ital,wght@0,400..900;1,400..900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..900;1,14..32,300..900&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('sipramuka_theme_mode_v1');
+          var mode = t === 'dark' || t === 'light' ? t : 'light';
+          document.documentElement.setAttribute('data-theme', mode);
+          document.documentElement.style.colorScheme = mode;
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <style>
+      .boot-splash {
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(ellipse 68% 58% at 12% 8%, rgba(155, 18, 52, 0.28) 0%, transparent 60%),
+          radial-gradient(ellipse 62% 52% at 90% 18%, rgba(128, 0, 32, 0.22) 0%, transparent 62%),
+          linear-gradient(155deg, #16090e 0%, #0b0508 55%, #12080d 100%);
+      }
+      html[data-theme="light"] .boot-splash {
+        background:
+          radial-gradient(ellipse 70% 58% at 10% 8%, rgba(225, 29, 72, 0.14) 0%, transparent 62%),
+          radial-gradient(ellipse 60% 52% at 90% 18%, rgba(155, 9, 35, 0.10) 0%, transparent 60%),
+          linear-gradient(145deg, #faf5f7 0%, #eff2f8 50%, #f6edf1 100%);
+      }
+      .boot-logo-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .boot-logo-img {
+        height: 6rem;
+        width: auto;
+        object-fit: contain;
+        user-select: none;
+      }
+      .boot-logo-dark .boot-logo-img {
+        opacity: 0.72;
+      }
+      html[data-theme="light"] .boot-logo-dark { display: none; }
+      html:not([data-theme="light"]) .boot-logo-light { display: none; }
+      @keyframes bootSweep {
+        0% { background-position: 185% 50%; opacity: 0; }
+        12% { opacity: 1; }
+        65% { background-position: -85% 50%; opacity: 1; }
+        80%, 100% { background-position: -85% 50%; opacity: 0; }
+      }
+      .boot-sweep {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image: linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.32) 42%, rgba(255,255,255,0.96) 50%, rgba(255,255,255,0.32) 58%, transparent 72%);
+        background-size: 240% 100%;
+        background-repeat: no-repeat;
+        animation: bootSweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+      }
+      .boot-sweep-light {
+        -webkit-mask-image: url('/logo-ramya-color.png');
+        mask-image: url('/logo-ramya-color.png');
+      }
+      .boot-sweep-dark {
+        background-image: linear-gradient(115deg, transparent 28%, rgba(255,224,234,0.35) 42%, rgba(255,255,255,1) 50%, rgba(255,224,234,0.35) 58%, transparent 72%);
+        -webkit-mask-image: url('/logo-ramya-white.png');
+        mask-image: url('/logo-ramya-white.png');
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-sweep { animation: none; opacity: 0; }
+        .boot-logo-dark .boot-logo-img { opacity: 1; }
+      }
+    </style>
   </head>
   <body class="bg-[#12060A] text-[#F8EEF1] antialiased selection:bg-[#800020] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash" aria-label="Memuat aplikasi">
+        <div class="boot-logo-wrap boot-logo-light">
+          <img src="/logo-ramya-color.png" alt="Logo SIPRAM" class="boot-logo-img" />
+          <span aria-hidden="true" class="boot-sweep boot-sweep-light"></span>
+        </div>
+        <div class="boot-logo-wrap boot-logo-dark">
+          <img src="/logo-ramya-white.png" alt="Logo SIPRAM" class="boot-logo-img" />
+          <span aria-hidden="true" class="boot-sweep boot-sweep-dark"></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

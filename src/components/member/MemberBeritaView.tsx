@@ -2,19 +2,43 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
+  Building2,
   CalendarDays,
   ChevronRight,
   Flame,
   MapPin,
   Megaphone,
   Newspaper,
+  PenSquare,
+  Plus,
   Search,
+  Star,
   Trophy,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
 import { Agenda, BeritaItem, BeritaKategori } from '../../types/sipramuka';
+import { ACTIVITY_POINT_RULES, resolveBeritaSumber } from '../../utils/activityPoints';
+import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
+import { todayISODate } from '../../utils/exportUtils';
+import { Modal } from '../Modal';
 import { EditorialCoverImage } from '../shared/EditorialChrome';
+
+const AMBALAN_COVER_PRESETS = [
+  {
+    label: 'Perkemahan & Tenda',
+    url: '/src/assets/images/berita_perkemahan_pramuka_1797616443205.jpg',
+  },
+  {
+    label: 'Musyawarah & Rapat',
+    url: '/src/assets/images/berita_musyawarah_dkr_1797616444402.jpg',
+  },
+  {
+    label: 'Bakti Sosial',
+    url: '/src/assets/images/berita_bakti_sosial_1797616444746.jpg',
+  },
+];
 
 interface MemberBeritaViewProps {
   newsItems: BeritaItem[];
@@ -26,11 +50,21 @@ interface MemberBeritaViewProps {
   announcementText?: string;
   upcomingAgendas: Agenda[];
   gugusDepanName: string;
+  isAmbalanAccount?: boolean;
+  ambalanName?: string;
+  pangkalanName?: string;
+  dailyStreak?: number;
+  readBeritaCount?: number;
+  userTotalPoints?: number;
+  onPublishAmbalanBerita?: (payload: Omit<BeritaItem, 'id'>) => Promise<void> | void;
   onOpenArticle: (article: BeritaItem) => void;
   onShareArticle: (article: BeritaItem) => void;
   onFocusAgenda: (agendaId: number) => void;
   onOpenAgendaTab: () => void;
+  onOpenLeaderboardTab?: () => void;
+  onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void;
   headerRight?: React.ReactNode;
+  previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
 const CATEGORY_TABS: Array<{
@@ -70,29 +104,53 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   announcementText,
   upcomingAgendas,
   gugusDepanName,
+  isAmbalanAccount = false,
+  ambalanName,
+  pangkalanName,
+  dailyStreak = 0,
+  readBeritaCount = 0,
+  userTotalPoints = 0,
+  onPublishAmbalanBerita,
   onOpenArticle,
   onFocusAgenda,
   onOpenAgendaTab,
+  onOpenLeaderboardTab,
+  onNotify,
   headerRight,
+  previewViewport = 'desktop',
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [sumberFilter, setSumberFilter] = useState<'Semua' | 'Kwartir' | 'Ambalan'>('Semua');
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [compJudul, setCompJudul] = useState('');
+  const [compKategori, setCompKategori] = useState<BeritaKategori>('Kegiatan');
+  const [compRingkasan, setCompRingkasan] = useState('');
+  const [compIsi, setCompIsi] = useState('');
+  const [compGambar, setCompGambar] = useState(AMBALAN_COVER_PRESETS[0].url);
+  const [compUploading, setCompUploading] = useState(false);
+  const [compSubmitting, setCompSubmitting] = useState(false);
 
-  // Featured carousel slides (up to 3 top stories from filtered list)
-  const featuredSlides = filteredNews.slice(0, Math.min(3, filteredNews.length));
+  const visibleNews =
+    sumberFilter === 'Semua'
+      ? filteredNews
+      : filteredNews.filter((item) => resolveBeritaSumber(item) === sumberFilter);
+
+  // Featured carousel slides (up to 3 top stories from visible list)
+  const featuredSlides = visibleNews.slice(0, Math.min(3, visibleNews.length));
   const safeSlideIndex =
     featuredSlides.length > 0 ? slideIndex % featuredSlides.length : 0;
   const activeHero = featuredSlides[safeSlideIndex] ?? null;
 
   // Remaining news cards below hero
   const listItems =
-    filteredNews.length > 1
-      ? filteredNews.filter((item) => !activeHero || item.id !== activeHero.id)
+    visibleNews.length > 1
+      ? visibleNews.filter((item) => !activeHero || item.id !== activeHero.id)
       : [];
 
   useEffect(() => {
     setSlideIndex(0);
-  }, [selectedCategory, search]);
+  }, [selectedCategory, search, sumberFilter]);
 
   const handleNextSlide = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -101,6 +159,65 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       return;
     }
     setSlideIndex((curr) => (curr + 1) % featuredSlides.length);
+  };
+
+  const handleComposerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify?.('Pilih file gambar (JPG/PNG/WebP).', 'error');
+      return;
+    }
+    setCompUploading(true);
+    try {
+      const reader = new FileReader();
+      const rawDataUrl = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file'));
+        reader.readAsDataURL(file);
+      });
+      const compressed = await compressImageDataUrlForFirestore(rawDataUrl);
+      setCompGambar(compressed);
+      onNotify?.('Foto kegiatan siap dilampirkan.', 'success');
+    } catch {
+      onNotify?.('Gagal memproses foto kegiatan.', 'error');
+    } finally {
+      setCompUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleComposerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!compJudul.trim() || !compRingkasan.trim() || !compIsi.trim()) {
+      onNotify?.('Judul, ringkasan, dan isi berita wajib diisi.', 'error');
+      return;
+    }
+    if (!onPublishAmbalanBerita) return;
+    setCompSubmitting(true);
+    try {
+      const cleanAmbalan = (ambalanName || gugusDepanName).trim();
+      await onPublishAmbalanBerita({
+        judul: compJudul.trim(),
+        kategori: compKategori,
+        ringkasan: compRingkasan.trim(),
+        isi: compIsi.trim(),
+        tanggal: todayISODate(),
+        penulis: cleanAmbalan,
+        gambar: compGambar || AMBALAN_COVER_PRESETS[0].url,
+        unggulan: false,
+        sumber: 'Ambalan',
+        ambalan: cleanAmbalan,
+        pangkalan: pangkalanName?.trim() || undefined,
+      });
+      setCompJudul('');
+      setCompRingkasan('');
+      setCompIsi('');
+      setCompGambar(AMBALAN_COVER_PRESETS[0].url);
+      setComposerOpen(false);
+    } finally {
+      setCompSubmitting(false);
+    }
   };
 
   return (
@@ -159,12 +276,15 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
         {CATEGORY_TABS.map((cat) => {
           const Icon = cat.icon;
-          const active = selectedCategory === cat.id;
+          const active = selectedCategory === cat.id && sumberFilter === 'Semua';
           return (
             <button
               key={cat.id}
               type="button"
-              onClick={() => onSelectCategory(cat.id)}
+              onClick={() => {
+                onSelectCategory(cat.id);
+                setSumberFilter('Semua');
+              }}
               className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ${
                 active ? 'mref-pill-active' : 'mref-pill'
               }`}
@@ -174,6 +294,18 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() =>
+            setSumberFilter((prev) => (prev === 'Ambalan' ? 'Semua' : 'Ambalan'))
+          }
+          className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ${
+            sumberFilter === 'Ambalan' ? 'mref-pill-active' : 'mref-pill'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Berita Ambalan</span>
+        </button>
       </div>
 
       {/* Expandable Mobile Search (hidden by default to mirror reference Screen 1) */}
@@ -198,6 +330,34 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+      )}
+
+      {/* Akun Ambalan Quick Publish CTA (+25 Poin Ambalan) */}
+      {isAmbalanAccount && onPublishAmbalanBerita && (
+        <div className="mref-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+              <PenSquare className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-extrabold mref-ink truncate">
+                Akun Ambalan · {ambalanName || gugusDepanName}
+              </div>
+              <p className="text-[11px] mref-muted">
+                Bagikan berita kegiatan pangkalanmu &amp; raih{' '}
+                <strong className="mref-accent">+{ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN} Poin Ambalan</strong>!
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setComposerOpen(true)}
+            className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Tulis Berita</span>
+          </button>
         </div>
       )}
 
@@ -226,9 +386,13 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 xl:gap-6 items-start">
+        <div
+          className={`grid grid-cols-1 ${
+            previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-6' : ''
+          } gap-5 items-start`}
+        >
           {/* Primary Feed Column */}
-          <div className="xl:col-span-8 space-y-4 min-w-0">
+          <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-4 min-w-0`}>
             {/* Hero Featured Story Card (matches reference Screen 1) */}
             <div className="space-y-3">
               <article
@@ -347,13 +511,19 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                         />
                       </div>
 
-                      {/* Text content */}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                          <span className="mref-cat-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold truncate">
-                            <CatIcon className="w-2.5 h-2.5 shrink-0" />
-                            <span>{item.kategori}</span>
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="mref-cat-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold truncate">
+                              <CatIcon className="w-2.5 h-2.5 shrink-0" />
+                              <span>{item.kategori}</span>
+                            </span>
+                            {resolveBeritaSumber(item) === 'Ambalan' && (
+                              <span className="text-[10px] font-bold mref-accent truncate">
+                                · {item.ambalan || 'Ambalan'}
+                              </span>
+                            )}
+                          </div>
                           <span className="inline-flex items-center gap-1 mref-muted tabular-nums whitespace-nowrap shrink-0">
                             <CalendarDays className="w-2.5 h-2.5 shrink-0" />
                             <span>{formatShortDate(item.tanggal)}</span>
@@ -389,7 +559,11 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           </div>
 
           {/* Desktop Right Rail: Upcoming Agendas & Stats */}
-          <div className="hidden xl:block xl:col-span-4 space-y-4 sticky top-6">
+          <div
+            className={`${
+              previewViewport === 'desktop' ? 'hidden xl:block xl:col-span-4' : 'hidden'
+            } space-y-4 sticky top-6`}
+          >
             <section className="mref-card rounded-3xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold mref-ink">Agenda Terdekat</h3>
@@ -430,23 +604,175 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
             </section>
 
             <section className="mref-card rounded-3xl p-5 space-y-3">
-              <div className="text-sm font-extrabold mref-ink">Statistik Berita</div>
-              <div className="grid grid-cols-2 gap-3 tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-extrabold mref-ink flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
+                  <span>Misi Poin Aktif</span>
+                </div>
+                {onOpenLeaderboardTab && (
+                  <button
+                    type="button"
+                    onClick={onOpenLeaderboardTab}
+                    className="text-xs font-bold mref-accent hover:opacity-80 cursor-pointer"
+                  >
+                    Peringkat →
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 tabular-nums">
                 <div className="rounded-2xl mref-surface-muted p-3">
-                  <div className="text-[11px] mref-muted">Total Tayang</div>
-                  <div className="text-xl font-extrabold mref-ink mt-0.5">{newsItems.length}</div>
+                  <div className="text-[11px] mref-muted">Total Poin</div>
+                  <div className="text-xl font-extrabold mref-accent mt-0.5">
+                    {userTotalPoints.toLocaleString('id-ID')}
+                  </div>
                 </div>
                 <div className="rounded-2xl mref-surface-muted p-3">
-                  <div className="text-[11px] mref-muted">Berita Utama</div>
-                  <div className="text-xl font-extrabold mref-accent mt-0.5">
-                    {newsItems.filter((n) => n.unggulan).length}
+                  <div className="text-[11px] mref-muted">Streak Harian</div>
+                  <div className="text-xl font-extrabold mref-ink mt-0.5 inline-flex items-center gap-1">
+                    <Flame className="w-4 h-4 text-amber-500" />
+                    <span>{dailyStreak}h</span>
                   </div>
+                </div>
+              </div>
+              <div className="space-y-1.5 text-[11px] mref-muted">
+                <div className="flex items-center justify-between">
+                  <span>Berita dibaca</span>
+                  <span className="font-bold mref-ink tabular-nums">
+                    {readBeritaCount} (+{ACTIVITY_POINT_RULES.READ_BERITA}/berita)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Total berita tayang</span>
+                  <span className="font-bold mref-ink tabular-nums">{newsItems.length} artikel</span>
                 </div>
               </div>
             </section>
           </div>
         </div>
       )}
+
+      {/* Modal Tulis Berita Ambalan (+25 Poin Ambalan) */}
+      <Modal
+        isOpen={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        title="Tulis Berita Kegiatan Ambalan"
+        subtitle={`Publikasikan kabar pangkalan & raih +${ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN} Poin Ambalan`}
+        maxWidthClass="max-w-xl"
+      >
+        <form onSubmit={handleComposerSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+              Judul Berita <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={compJudul}
+              onChange={(e) => setCompJudul(e.target.value)}
+              placeholder="Contoh: Latihan Gabungan Pramuka Penegak Selaawi"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Kategori</label>
+              <select
+                value={compKategori}
+                onChange={(e) => setCompKategori(e.target.value as BeritaKategori)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-sm focus:outline-none focus:border-[#800020]"
+              >
+                <option value="Kegiatan">Kegiatan</option>
+                <option value="Prestasi">Prestasi</option>
+                <option value="Bakti Sosial">Bakti Sosial</option>
+                <option value="Pengumuman">Pengumuman</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Foto Sampul</label>
+              <div className="flex items-center gap-2">
+                <select
+                  value={
+                    AMBALAN_COVER_PRESETS.some((o) => o.url === compGambar)
+                      ? compGambar
+                      : '__custom__'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value !== '__custom__') setCompGambar(e.target.value);
+                  }}
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-xs focus:outline-none focus:border-[#800020]"
+                >
+                  {AMBALAN_COVER_PRESETS.map((opt) => (
+                    <option key={opt.url} value={opt.url}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  {!AMBALAN_COVER_PRESETS.some((o) => o.url === compGambar) && (
+                    <option value="__custom__">Foto Unggahan</option>
+                  )}
+                </select>
+                <label className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-[#2A1019] border border-[#4E2231] text-xs font-semibold text-white cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{compUploading ? '...' : 'Foto'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleComposerImageUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+              Ringkasan Singkat <span className="text-rose-400">*</span>
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={compRingkasan}
+              onChange={(e) => setCompRingkasan(e.target.value)}
+              placeholder="Ringkasan 1-2 kalimat untuk pratinjau kartu berita..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+              Isi Berita Lengkap <span className="text-rose-400">*</span>
+            </label>
+            <textarea
+              rows={5}
+              required
+              value={compIsi}
+              onChange={(e) => setCompIsi(e.target.value)}
+              placeholder="Ceritakan kegiatan di pangkalanmu..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#331520]">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(false)}
+              className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={compSubmitting}
+              className="px-5 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] transition-colors text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {compSubmitting
+                ? 'Mempublikasikan...'
+                : `Terbitkan (+${ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN} Poin)`}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

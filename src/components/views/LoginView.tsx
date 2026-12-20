@@ -208,7 +208,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       </div>
 
       <div className="relative z-10 w-full max-w-md mx-auto my-8">
-        <div className="bg-[#1F0B12] rounded-2xl border border-[#3D1A26] p-6 sm:p-8 space-y-6">
+        <div className="bg-[#1F0B12] rounded-3xl border border-[#3D1A26] p-6 sm:p-8 space-y-6 backdrop-blur-2xl shadow-sm">
           <div className="flex flex-col items-center text-center space-y-3">
             <div className="h-16 flex items-center justify-center">
               <RamyaLogo
