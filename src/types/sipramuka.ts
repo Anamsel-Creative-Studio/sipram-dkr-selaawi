@@ -224,6 +224,7 @@ export interface Anggota {
   rujukanNta?: string;
   foto?: string;
   ktaFotoAdjust?: KtaFotoAdjust;
+  verifikasiStatus?: 'Menunggu' | 'Terverifikasi';
 }
 
 export type KategoriKarier = 'SKU / SKK' | 'Pramuka Garuda' | 'Tanda Jasa';
@@ -240,6 +241,8 @@ export interface PartisipanKarier {
   tkkWajib?: string;
   progres?: number;
   catatan?: string;
+  ambalan?: string;
+  butirSelesai?: string[];
   status: 'Berjalan' | 'Uji SKU Tahap 2' | 'Lolos Verifikasi' | 'Selesai';
 }
 
@@ -412,6 +415,8 @@ export interface Agenda {
   kuota: number;
   terdaftar: number;
   catatan?: string;
+  notulensiSingkat?: string;
+  pendaftaranDitutup?: boolean;
   tingkatKegiatan?: 'Ambalan' | 'Kwartir';
   ambalanPenyelenggara?: string;
   status: 'Pendaftaran Dibuka' | 'Akan Datang' | 'Berlangsung' | 'Selesai';
@@ -426,6 +431,8 @@ export interface PesertaAgenda {
   sangga: string;
   checkin: boolean;
   waktuCheckin: string;
+  statusKehadiran?: 'Hadir' | 'Izin' | 'Belum Hadir';
+  keteranganIzin?: string;
 }
 
 export interface CheckInResult {

@@ -48,3 +48,119 @@ export const saveSeenAnnouncement = (value: string): void => {
   }
   emitUpdated();
 };
+
+export const NOTIF_PREFS_STORAGE_KEY = 'sipram_member_notif_prefs_v1';
+const PUSH_SENT_STORAGE_KEY = 'sipram_member_push_sent_v1';
+
+export interface MemberNotificationPrefs {
+  pushEnabled: boolean;
+  agendaH1: boolean;
+  iuranAndInventaris: boolean;
+  aspirasiReply: boolean;
+}
+
+const DEFAULT_NOTIF_PREFS: MemberNotificationPrefs = {
+  pushEnabled: false,
+  agendaH1: true,
+  iuranAndInventaris: true,
+  aspirasiReply: true,
+};
+
+export const loadNotificationPrefs = (): MemberNotificationPrefs => {
+  if (typeof window === 'undefined') return DEFAULT_NOTIF_PREFS;
+  try {
+    const raw = window.localStorage.getItem(NOTIF_PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_NOTIF_PREFS;
+    const parsed = JSON.parse(raw) as Partial<MemberNotificationPrefs>;
+    return {
+      ...DEFAULT_NOTIF_PREFS,
+      ...parsed,
+    };
+  } catch {
+    return DEFAULT_NOTIF_PREFS;
+  }
+};
+
+export const saveNotificationPrefs = (prefs: MemberNotificationPrefs): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(NOTIF_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+export const getBrowserNotificationPermission = (): NotificationPermission | 'unsupported' => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+};
+
+export const requestBrowserNotificationPermission = async (): Promise<
+  NotificationPermission | 'unsupported'
+> => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return Notification.permission;
+  }
+};
+
+export const hasSentPushKeyToday = (dedupeKey: string): boolean => {
+  if (typeof window === 'undefined') return true;
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const raw = window.localStorage.getItem(PUSH_SENT_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    return parsed[dedupeKey] === today;
+  } catch {
+    return false;
+  }
+};
+
+export const markPushKeySentToday = (dedupeKey: string): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const raw = window.localStorage.getItem(PUSH_SENT_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    parsed[dedupeKey] = today;
+    // Keep compact map
+    const entries = Object.entries(parsed).filter(([, date]) => date === today);
+    window.localStorage.setItem(PUSH_SENT_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+export const triggerLocalPushNotification = async (
+  title: string,
+  body: string,
+  tag?: string
+): Promise<boolean> => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: tag || 'sipram-notif',
+        });
+        return true;
+      }
+    }
+    new Notification(title, {
+      body,
+      icon: '/icon-192.png',
+      tag: tag || 'sipram-notif',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+

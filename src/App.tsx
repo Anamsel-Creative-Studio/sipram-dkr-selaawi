@@ -12,7 +12,7 @@ import { Sidebar } from './components/Sidebar';
 import { shouldShowSubmenuRail, SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
 import type { UpdateAuthAccountPayload } from './components/views/AgendaView';
-import type { AuthSession } from './components/views/LoginView';
+import type { AuthSession, LoginRole } from './components/views/LoginView';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { ALLOWED_UIDS, auth, db, FIRESTORE_COLLECTIONS } from './lib/firebase';
 import { useSipramukaStore } from './store/useSipramukaStore';
@@ -150,6 +150,7 @@ export default function App() {
     updateBerita,
     deleteBerita,
     addPesertaAgenda,
+    markPesertaAgendaIzin,
     deletePesertaAgenda,
     addSurat,
     updateSurat,
@@ -246,6 +247,7 @@ export default function App() {
     }
   );
   const [memberLoginIdentifier, setMemberLoginIdentifier] = useState<string>('');
+  const [preferredLoginRole, setPreferredLoginRole] = useState<LoginRole | null>(null);
   const [forceMemberPortal, setForceMemberPortal] = useState<boolean>(() => isMemberAppQueryRoute());
   const [forceOrgPortal, setForceOrgPortal] = useState<boolean>(() => isOrgAppQueryRoute());
   const [isOrgAppMode, setIsOrgAppMode] = useState<boolean>(() => {
@@ -432,7 +434,6 @@ export default function App() {
       const isAllowedAdmin =
         isOwnerEmail ||
         ALLOWED_UIDS.length === 0 ||
-        ALLOWED_UIDS.includes('UID_ORANG_1') ||
         ALLOWED_UIDS.includes(user.uid);
 
       if (isAllowedAdmin) {
@@ -638,6 +639,7 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     const token = authSession?.token;
     setAuthSession(null);
+    setPreferredLoginRole('admin');
     if (auth.currentUser) {
       console.warn('Auth: signOut triggered - technical reason: manual_user_logout');
       await signOut(auth);
@@ -753,6 +755,7 @@ export default function App() {
 
   const handleMemberLogout = useCallback(async () => {
     const token = memberAuthToken;
+    setPreferredLoginRole(isOrgAppMode ? 'organisasi' : 'anggota');
     setMemberAuthToken(null);
     setCredentialMemberProfile(null);
     if (token) {
@@ -761,7 +764,7 @@ export default function App() {
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => undefined);
     }
-  }, [memberAuthToken]);
+  }, [memberAuthToken, isOrgAppMode]);
 
   const handleUpdateMemberAuthAccount = useCallback(
     async (payload: {
@@ -1517,9 +1520,6 @@ export default function App() {
     const appDisplayName = memberCanvas
       ? data.pengaturanAgenda.memberAppName || 'SIPRAM'
       : 'SIPRAM';
-    const appSubtitle = memberCanvas
-      ? 'Memuat aplikasi anggota...'
-      : 'Menyiapkan ruang kerja organisasi...';
 
     return (
       <div
@@ -1537,12 +1537,10 @@ export default function App() {
         </div>
         <div className="relative z-10 flex items-center justify-center">
           <ShinyAppLogo
-            variant="tile"
+            variant="plain"
             logoUrl={memberCanvas ? data.pengaturanAgenda.memberAppLogoUrl : undefined}
             alt={appDisplayName}
-            appName={appDisplayName}
-            subtitle={appSubtitle}
-            showProgressBar
+            sizeClass="h-24 sm:h-28 w-auto"
           />
           <span className="sr-only">Memuat...</span>
         </div>
@@ -1550,7 +1548,7 @@ export default function App() {
     );
   };
 
-  // Show the gleaming white-tile brand splash briefly on initial launch
+  // Show the gleaming logo splash briefly on initial launch
   if (!launchSplashDone) {
     return renderSplashFallback(isMemberAppMode || isPreviewingMemberApp);
   }
@@ -1607,13 +1605,32 @@ export default function App() {
     );
   }
 
-  // Render unified single-door LoginView (Admin, Organisasi, Anggota) immediately
-  if (!authSession && !isPreviewingMemberApp && !isMemberAppMode && !isPreviewingOrgApp && !isOrgAppMode) {
+  const shouldShowOrgApp =
+    isPreviewingOrgApp ||
+    ((!authSession || forceOrgPortal) && isOrgAppMode && Boolean(effectiveMemberProfile));
+
+  const shouldShowMemberApp =
+    isPreviewingMemberApp ||
+    ((!authSession || forceMemberPortal) &&
+      isMemberAppMode &&
+      Boolean(effectiveMemberProfile || (firebaseUser && !authSession)));
+
+  // Render unified single-door LoginView (Admin, Organisasi, Anggota) when not authenticated
+  if (!authSession && !shouldShowOrgApp && !shouldShowMemberApp) {
+    const unifiedInitialRole: LoginRole =
+      isOrgAppMode || forceOrgPortal
+        ? 'organisasi'
+        : isMemberAppMode || forceMemberPortal || Boolean(memberLoginIdentifier)
+          ? 'anggota'
+          : preferredLoginRole || 'admin';
+
     return (
       <Suspense fallback={renderSplashFallback(false)}>
         <LoginView
           namaGugusDepan={data.pengaturanAgenda.namaGugusDepan}
           themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+          initialRole={unifiedInitialRole}
+          initialIdentifier={memberLoginIdentifier}
           onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
           onOpenPublicForm={() => {
             try {
@@ -1625,31 +1642,13 @@ export default function App() {
             setIsMemberAppMode(false);
             setIsOrgAppMode(false);
           }}
-          onOpenMemberApp={() => {
-            try {
-              localStorage.setItem('sipramuka_portal_mode', 'member');
-            } catch {
-              // Ignore storage errors
-            }
-            setIsOrgAppMode(false);
-            setForceOrgPortal(false);
-            setIsMemberAppMode(true);
-          }}
-          onOpenOrgApp={() => {
-            try {
-              localStorage.setItem('sipramuka_portal_mode', 'org');
-            } catch {
-              // Ignore storage errors
-            }
-            setIsMemberAppMode(false);
-            setForceMemberPortal(false);
-            setIsOrgAppMode(true);
-          }}
           onMemberAuthenticated={(session) => {
+            setPreferredLoginRole(null);
             handleMemberAuthenticated(session);
             addToast(`Selamat datang di Aplikasi Anggota, ${session.memberProfile.nama}!`, 'success');
           }}
           onOrgAuthenticated={(session) => {
+            setPreferredLoginRole(null);
             handleOrgAuthenticated(session);
             addToast(
               `Selamat datang di Aplikasi Organisasi, ${session.memberProfile.ambalan || session.memberProfile.nama}!`,
@@ -1657,6 +1656,7 @@ export default function App() {
             );
           }}
           onAuthenticated={(session) => {
+            setPreferredLoginRole(null);
             try {
               localStorage.setItem('sipramuka_portal_mode', 'admin');
             } catch {
@@ -1705,7 +1705,7 @@ export default function App() {
     return renderSplashFallback(isMemberAppMode || isOrgAppMode);
   }
 
-  if (isPreviewingOrgApp || ((!authSession || forceOrgPortal) && isOrgAppMode)) {
+  if (shouldShowOrgApp) {
     return (
       <Suspense fallback={renderSplashFallback(true)}>
         <OrgAppView
@@ -1718,7 +1718,14 @@ export default function App() {
           onUpdateBerita={updateBerita}
           onDeleteBerita={deleteBerita}
           onAddAgenda={addAgenda}
+          onUpdateAgenda={updateAgenda}
+          onDeleteAgenda={deleteAgenda}
           onAddAnggota={addAnggota}
+          onUpdateAnggota={updateAnggota}
+          onUpdatePartisipanKarier={updatePartisipanKarier}
+          onUpdatePeminjamanInventaris={updatePeminjamanInventaris}
+          onCheckInByCode={checkInByTicketCode}
+          onUndoCheckIn={undoCheckIn}
           onLogout={async () => {
             await handleMemberLogout();
             try {
@@ -1727,6 +1734,7 @@ export default function App() {
             } catch {
               // Ignore storage/history errors
             }
+            setPreferredLoginRole('organisasi');
             setForceOrgPortal(false);
             setIsOrgAppMode(false);
           }}
@@ -1741,6 +1749,7 @@ export default function App() {
             } catch {
               // Ignore storage/history errors
             }
+            setPreferredLoginRole('organisasi');
             setForceOrgPortal(false);
             setIsOrgAppMode(false);
           }}
@@ -1751,7 +1760,7 @@ export default function App() {
     );
   }
 
-  if (isPreviewingMemberApp || ((!authSession || forceMemberPortal) && isMemberAppMode)) {
+  if (shouldShowMemberApp) {
     return (
       <Suspense fallback={renderSplashFallback(true)}>
         <MemberAppView
@@ -1827,8 +1836,10 @@ export default function App() {
           onAddPesertaAgenda={addPesertaAgenda}
           onAddBerita={addBerita}
           onAddPartisipanKarier={addPartisipanKarier}
+          onUpdatePartisipanKarier={updatePartisipanKarier}
           onUpdateIuranAnggota={updateIuranAnggota}
           onAddPeminjamanInventaris={addPeminjamanInventaris}
+          onMarkPesertaIzin={markPesertaAgendaIzin}
           onCheckInByCode={checkInByTicketCode}
           onPreviewQrScan={(code) => openKtaPopup(code)}
           onExitToAdminLogin={() => {
@@ -2162,10 +2173,17 @@ export default function App() {
                 onDeleteBerita={guardedDeleteBerita}
                 onAddAgenda={guardedAddAgenda}
                 onUpdateAgenda={guardedUpdateAgenda}
+                onDeleteAgenda={guardedDeleteAgenda}
                 onAddAnggota={guardedAddAnggota}
                 onUpdateAnggota={guardedUpdateAnggota}
+                onAddPartisipanKarier={guardedAddPartisipan}
+                onUpdatePartisipanKarier={guardedUpdatePartisipan}
+                onUpdatePeminjamanInventaris={guardedUpdatePeminjamanInventaris}
                 onAddPesertaAgenda={addPesertaAgenda}
+                onMarkPesertaIzin={markPesertaAgendaIzin}
                 onUpdatePengaturan={guardedUpdatePengaturan}
+                onCheckInByCode={checkInByTicketCode}
+                onUndoCheckIn={undoCheckIn}
                 onPreviewQrScan={(code) => openKtaPopup(code)}
                 onOpenMemberApp={(context) => {
                   setPreviewInitialTab(context?.tab ?? 'beranda');

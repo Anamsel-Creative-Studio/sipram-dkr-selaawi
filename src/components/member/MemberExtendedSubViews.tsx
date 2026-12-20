@@ -3,6 +3,7 @@ import {
   Award,
   BookOpen,
   Box,
+  Check,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -26,7 +27,14 @@ import {
   PeminjamanInventaris,
   RiwayatDiklat,
 } from '../../types/sipramuka';
+import {
+  resolveDefaultSkuLevel,
+  SKU_CURRICULUM,
+  SkuLevelKey,
+  TKK_MANDATORY_LIST,
+} from '../../utils/skuCurriculum';
 import { Modal } from '../Modal';
+import { MemberIosModal } from './MemberIosModal';
 
 function formatRupiah(amount: number): string {
   try {
@@ -48,22 +56,28 @@ interface MemberKarierSubViewProps {
   memberNta: string;
   memberGolongan: string;
   memberTingkatan: string;
+  memberAmbalan?: string;
   karierList: PartisipanKarier[];
   diklatList: RiwayatDiklat[];
   isGuestPreview: boolean;
   onAddKarierRequest?: (payload: Omit<PartisipanKarier, 'id'>) => void;
+  onUpdateKarierProgress?: (id: number, updates: Partial<PartisipanKarier>) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
+
+const SKU_LEVEL_OPTIONS: SkuLevelKey[] = ['Bantara', 'Laksana', 'Garuda', 'Penggalang'];
 
 export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
   memberName,
   memberNta,
   memberGolongan,
   memberTingkatan,
+  memberAmbalan,
   karierList,
   diklatList,
   isGuestPreview,
   onAddKarierRequest,
+  onUpdateKarierProgress,
   onNotify,
 }) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -72,11 +86,120 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
   const [tkkWajib, setTkkWajib] = useState('');
   const [catatan, setCatatan] = useState('');
 
+  // Interactive Buku Saku SKU state
+  const [selectedSkuLevel, setSelectedSkuLevel] = useState<SkuLevelKey>(() =>
+    resolveDefaultSkuLevel(memberGolongan, memberTingkatan)
+  );
+  const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
+  const [selectedTkks, setSelectedTkks] = useState<string[]>([]);
+
+  const matchingLevelRecord = useMemo(() => {
+    const key = selectedSkuLevel.toLowerCase();
+    return karierList.find(
+      (item) =>
+        String(item.program || '').toLowerCase().includes(key) ||
+        String(item.tingkatGolongan || '').toLowerCase().includes(key)
+    );
+  }, [karierList, selectedSkuLevel]);
+
+  const curriculumItems = SKU_CURRICULUM[selectedSkuLevel];
+
+  const effectiveCheckedIds = useMemo(() => {
+    const fromCloud = matchingLevelRecord?.butirSelesai || [];
+    const merged = new Set<string>(fromCloud);
+    for (const item of curriculumItems) {
+      if (localCheckedMap[item.id] === true) merged.add(item.id);
+      if (localCheckedMap[item.id] === false) merged.delete(item.id);
+    }
+    return curriculumItems.filter((item) => merged.has(item.id)).map((item) => item.id);
+  }, [matchingLevelRecord?.butirSelesai, curriculumItems, localCheckedMap]);
+
+  const effectiveTkkList = useMemo(() => {
+    if (selectedTkks.length > 0) return selectedTkks;
+    if (matchingLevelRecord?.tkkWajib) {
+      return matchingLevelRecord.tkkWajib
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    return [];
+  }, [selectedTkks, matchingLevelRecord?.tkkWajib]);
+
+  const bukuSakuPct =
+    curriculumItems.length > 0
+      ? Math.round((effectiveCheckedIds.length / curriculumItems.length) * 100)
+      : 0;
+
   const avgProgres = useMemo(() => {
-    if (karierList.length === 0) return 0;
-    const sum = karierList.reduce((acc, item) => acc + (item.progres ?? (item.status === 'Selesai' ? 100 : 40)), 0);
+    if (karierList.length === 0) return bukuSakuPct;
+    const sum = karierList.reduce(
+      (acc, item) => acc + (item.progres ?? (item.status === 'Selesai' ? 100 : 40)),
+      0
+    );
     return Math.round(sum / karierList.length);
-  }, [karierList]);
+  }, [karierList, bukuSakuPct]);
+
+  const toggleSkuPoint = (pointId: string) => {
+    const currentlyChecked = effectiveCheckedIds.includes(pointId);
+    setLocalCheckedMap((prev) => ({
+      ...prev,
+      [pointId]: !currentlyChecked,
+    }));
+  };
+
+  const toggleTkkItem = (tkk: string) => {
+    const base = effectiveTkkList;
+    if (base.includes(tkk)) {
+      setSelectedTkks(base.filter((item) => item !== tkk));
+    } else {
+      setSelectedTkks([...base, tkk]);
+    }
+  };
+
+  const handleSaveBukuSaku = () => {
+    if (isGuestPreview) {
+      onNotify('Mode pratinjau tidak dapat menyimpan progres SKU ke server.', 'info');
+      return;
+    }
+    const tkkStr = effectiveTkkList.join(', ');
+    if (matchingLevelRecord && onUpdateKarierProgress) {
+      onUpdateKarierProgress(matchingLevelRecord.id, {
+        butirSelesai: effectiveCheckedIds,
+        progres: bukuSakuPct,
+        tkkWajib: tkkStr || matchingLevelRecord.tkkWajib,
+        ambalan: memberAmbalan || matchingLevelRecord.ambalan,
+      });
+      onNotify(
+        `Progres Buku Saku ${selectedSkuLevel} (${bukuSakuPct}%) disinkronkan untuk verifikasi pembina.`,
+        'success'
+      );
+      return;
+    }
+    if (!onAddKarierRequest) {
+      onNotify('Sinkronisasi Buku Saku belum tersedia pada mode ini.', 'error');
+      return;
+    }
+    onAddKarierRequest({
+      nama: memberName,
+      nta: memberNta || '-',
+      ambalan: memberAmbalan,
+      kategori: selectedSkuLevel === 'Garuda' ? 'Pramuka Garuda' : 'SKU / SKK',
+      program:
+        selectedSkuLevel === 'Garuda'
+          ? 'Pramuka Garuda'
+          : `Buku Saku SKU ${selectedSkuLevel}`,
+      tingkatGolongan: `${memberGolongan} · ${selectedSkuLevel}`,
+      tkkWajib: tkkStr || undefined,
+      butirSelesai: effectiveCheckedIds,
+      progres: bukuSakuPct,
+      catatan: `Capai ${effectiveCheckedIds.length}/${curriculumItems.length} butir SKU ${selectedSkuLevel}`,
+      status: bukuSakuPct >= 100 ? 'Lolos Verifikasi' : 'Uji SKU Tahap 2',
+    });
+    onNotify(
+      `Buku Saku SKU ${selectedSkuLevel} (${bukuSakuPct}%) dikirim ke pembina satuan.`,
+      'success'
+    );
+  };
 
   const handleSubmitKarier = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +218,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
     onAddKarierRequest({
       nama: memberName,
       nta: memberNta || '-',
+      ambalan: memberAmbalan,
       kategori,
       program: program.trim(),
       tingkatGolongan: `${memberGolongan} · ${memberTingkatan}`,
@@ -117,10 +241,10 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold mref-ink">
-              Kemajuan SKU, TKK &amp; Diklat
+              Buku Saku SKU, TKK &amp; Diklat
             </h3>
             <p className="text-xs mref-muted">
-              Pantau capaian syarat kecakapan dan riwayat kursus kepramukaan Anda
+              Tandai poin SKU yang telah dikuasai dan sinkronkan ke pembina satuan Anda
             </p>
           </div>
           {!isGuestPreview && onAddKarierRequest && (
@@ -155,6 +279,141 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
         </div>
       </section>
 
+      {/* Buku Saku SKU Interaktif */}
+      <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 mref-accent shrink-0" />
+            <div>
+              <h4 className="text-sm font-extrabold mref-ink">Checklist Buku Saku Digital</h4>
+              <p className="text-[11px] mref-muted">
+                {effectiveCheckedIds.length}/{curriculumItems.length} butir SKU {selectedSkuLevel}{' '}
+                ditandai ({bukuSakuPct}%)
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SKU_LEVEL_OPTIONS.map((lvl) => {
+              const active = selectedSkuLevel === lvl;
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSkuLevel(lvl);
+                    setLocalCheckedMap({});
+                    setSelectedTkks([]);
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    active ? 'mref-pill-active' : 'mref-pill'
+                  }`}
+                >
+                  {lvl}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="w-full h-2.5 rounded-full mref-surface-muted overflow-hidden">
+            <div
+              style={{ width: `${bukuSakuPct}%`, background: 'var(--mref-accent-gradient)' }}
+              className="h-full rounded-full transition-all duration-300"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+          {curriculumItems.map((point) => {
+            const checked = effectiveCheckedIds.includes(point.id);
+            return (
+              <button
+                key={point.id}
+                type="button"
+                onClick={() => toggleSkuPoint(point.id)}
+                className={`w-full text-left rounded-2xl p-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                  checked
+                    ? 'bg-emerald-500/10 border border-emerald-500/25'
+                    : 'mref-surface-muted border border-transparent'
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border ${
+                    checked
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'border-slate-400/40 bg-transparent'
+                  }`}
+                >
+                  {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                    <span className="text-[10.5px] font-extrabold mref-accent">{point.kode}</span>
+                    <span className="mref-cat-chip px-2 py-0.5 rounded-full text-[9.5px] font-bold">
+                      {point.bidang}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-xs leading-snug ${
+                      checked ? 'mref-ink font-semibold' : 'mref-ink-secondary'
+                    }`}
+                  >
+                    {point.judul}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-2 pt-2 border-t mref-hairline">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold mref-ink">
+              Tanda Kecakapan Khusus (TKK) Dikuasai
+            </span>
+            <span className="text-[11px] mref-muted tabular-nums">
+              {effectiveTkkList.length} dipilih
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TKK_MANDATORY_LIST.map((tkk) => {
+              const selected = effectiveTkkList.includes(tkk);
+              return (
+                <button
+                  key={tkk}
+                  type="button"
+                  onClick={() => toggleTkkItem(tkk)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                    selected ? 'mref-crimson-btn' : 'mref-pill'
+                  }`}
+                >
+                  {selected ? `✓ ${tkk}` : tkk}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span className="text-[11px] mref-muted">
+            {matchingLevelRecord
+              ? `Status pembina: ${matchingLevelRecord.status}`
+              : 'Belum tersimpan di daftar uji pembina'}
+          </span>
+          <button
+            type="button"
+            onClick={handleSaveBukuSaku}
+            className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>
+              {matchingLevelRecord ? 'Simpan & Sinkronkan SKU' : 'Kirim Progres ke Pembina'}
+            </span>
+          </button>
+        </div>
+      </section>
+
       {/* Daftar SKU / TKK / Garuda */}
       <section className="mref-card rounded-3xl overflow-hidden">
         <div className="px-5 py-3.5 mref-divider flex items-center justify-between gap-2">
@@ -170,7 +429,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             <BookOpen className="w-6 h-6 mx-auto mref-muted opacity-70" />
             <p className="text-xs font-bold mref-ink">Belum Ada Catatan SKU/TKK</p>
             <p className="text-[11.5px] mref-muted">
-              Ajukan uji SKU atau TKK baru agar pembina dapat memverifikasi capaian Anda.
+              Tandai Buku Saku di atas atau ajukan uji SKU baru agar pembina dapat memverifikasi capaian Anda.
             </p>
           </div>
         ) : (
@@ -297,20 +556,40 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
         )}
       </section>
 
-      <Modal
+      <MemberIosModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
+        eyebrow="SKU, TKK & Garuda"
         title="Ajukan Uji SKU / TKK / Garuda"
-        subtitle="Pengajuan akan langsung masuk ke daftar verifikasi pembina"
-        maxWidthClass="max-w-md"
+        icon={<Award className="w-5 h-5" />}
+        asForm
+        onSubmit={handleSubmitKarier}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsFormOpen(false)}
+              className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="mref-crimson-btn inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Kirim Pengajuan</span>
+            </button>
+          </>
+        }
       >
-        <form onSubmit={handleSubmitKarier} className="space-y-3.5">
+        <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Kategori</label>
+            <label className="block text-xs font-bold mref-ink-secondary mb-1">Kategori</label>
             <select
               value={kategori}
               onChange={(e) => setKategori(e.target.value as KategoriKarier)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs"
+              className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
             >
               <option value="SKU / SKK">SKU / SKK</option>
               <option value="Pramuka Garuda">Pramuka Garuda</option>
@@ -318,7 +597,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
+            <label className="block text-xs font-bold mref-ink-secondary mb-1">
               Nama Program / Poin SKU *
             </label>
             <input
@@ -327,11 +606,11 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={program}
               onChange={(e) => setProgram(e.target.value)}
               placeholder="Contoh: Uji SKU Penegak Bantara Poin 1-10"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
+              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
+            <label className="block text-xs font-bold mref-ink-secondary mb-1">
               TKK yang Diajukan (Opsional)
             </label>
             <input
@@ -339,37 +618,21 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={tkkWajib}
               onChange={(e) => setTkkWajib(e.target.value)}
               placeholder="Contoh: P3K, Berkemah, Pengatur Ruangan"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
+              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Catatan</label>
+            <label className="block text-xs font-bold mref-ink-secondary mb-1">Catatan</label>
             <textarea
               rows={2}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Siap diuji pada latihan rutin hari Sabtu..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs resize-none"
+              className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Kirim Pengajuan</span>
-            </button>
-          </div>
-        </form>
-      </Modal>
+        </div>
+      </MemberIosModal>
     </div>
   );
 };

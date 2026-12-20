@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { User as FirebaseUser, signInWithPopup, signOut } from 'firebase/auth';
-import { collection, limit, onSnapshot, query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import {
   Activity,
   AlertCircle,
@@ -9,12 +9,14 @@ import {
   ArrowRight,
   Award,
   Bell,
+  BellOff,
   BellRing,
   CalendarDays,
   CalendarPlus,
   Check,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Copy,
   Download,
   Eye,
@@ -33,6 +35,8 @@ import {
   Printer,
   QrCode,
   ScanFace,
+  Search,
+  Send,
   Settings,
   Shield,
   ShieldCheck,
@@ -48,6 +52,7 @@ import {
   User as UserIcon,
   Users,
   Wallet,
+  Wifi,
   WifiOff,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -88,10 +93,18 @@ import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { buildKtaQrUrl, parseQrCodePayload } from '../../utils/ktaQrUtils';
 import { mapFirebaseAuthError, saveMemberAccount } from '../../utils/memberAuthSync';
 import {
+  getBrowserNotificationPermission,
+  hasSentPushKeyToday,
+  loadNotificationPrefs,
   loadSeenAgendaIds,
   loadSeenAnnouncement,
+  markPushKeySentToday,
+  MemberNotificationPrefs,
+  requestBrowserNotificationPermission,
+  saveNotificationPrefs,
   saveSeenAgendaIds,
   saveSeenAnnouncement,
+  triggerLocalPushNotification,
 } from '../../utils/memberNotifications';
 import { loadMemberOfflineVault, saveMemberOfflineVault } from '../../utils/memberOfflineVault';
 import {
@@ -109,6 +122,8 @@ import {
 import { Modal } from '../Modal';
 import { RamyaLogo, ShinyAppLogo } from '../RamyaLogo';
 import { MemberBeritaView } from '../member/MemberBeritaView';
+import type { PengajuanAnggotaItem } from '../member/MemberAspirasiSubView';
+import { MemberIosModal } from '../member/MemberIosModal';
 import { MemberBottomDock, MemberDesktopSidebar } from '../member/MemberNavigation';
 import {
   buildPublicMemberTarget,
@@ -238,6 +253,14 @@ interface MemberAppViewProps {
   ) => void;
   onAddBerita?: (payload: Omit<BeritaItem, 'id'>) => void;
   onAddPartisipanKarier?: (payload: Omit<PartisipanKarier, 'id'>) => void;
+  onUpdatePartisipanKarier?: (id: number, updates: Partial<PartisipanKarier>) => void;
+  onMarkPesertaIzin?: (payload: {
+    acara: string;
+    nama: string;
+    nta: string;
+    sangga?: string;
+    keteranganIzin: string;
+  }) => void;
   onUpdateIuranAnggota?: (id: number, updates: Partial<IuranAnggota>) => void;
   onAddPeminjamanInventaris?: (payload: Omit<PeminjamanInventaris, 'id'>) => void;
   onCheckInByCode?: (code: string) => CheckInResult;
@@ -413,6 +436,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   onAddPesertaAgenda,
   onAddBerita,
   onAddPartisipanKarier,
+  onUpdatePartisipanKarier,
+  onMarkPesertaIzin,
   onUpdateIuranAnggota,
   onAddPeminjamanInventaris,
   onCheckInByCode,
@@ -540,9 +565,22 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     peserta: PesertaAgenda;
   } | null>(null);
 
-  // Notifikasi state
+  // Notifikasi & Pengingat H-1 state
   const [seenAgendaIds, setSeenAgendaIds] = useState<number[]>(() => loadSeenAgendaIds());
   const [seenAnnouncement, setSeenAnnouncement] = useState<string>(() => loadSeenAnnouncement());
+  const [notifPrefs, setNotifPrefs] = useState<MemberNotificationPrefs>(() =>
+    loadNotificationPrefs()
+  );
+  const [browserNotifPerm, setBrowserNotifPerm] = useState<NotificationPermission | 'unsupported'>(
+    () => getBrowserNotificationPermission()
+  );
+  const [memberPengajuanList, setMemberPengajuanList] = useState<PengajuanAnggotaItem[]>([]);
+
+  // Pengajuan Izin Agenda Modal state
+  const [izinModalAgenda, setIzinModalAgenda] = useState<Agenda | null>(null);
+  const [izinKategori, setIzinKategori] = useState('Sakit');
+  const [izinAlasan, setIzinAlasan] = useState('');
+  const [submittingIzin, setSubmittingIzin] = useState(false);
 
   // Leaderboard search/sort state
   const [leaderboardSearch, setLeaderboardSearch] = useState('');
@@ -689,6 +727,90 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     );
     return () => unsub();
   }, [isPreviewMode, Boolean(memberProfile)]);
+
+  // Subscribe to member's live izin/surat/aspirasi status updates
+  const activeMemberUidForSub = memberProfile?.uid || '';
+  useEffect(() => {
+    if (isPreviewMode || !activeMemberUidForSub || activeMemberUidForSub.startsWith('preview-')) {
+      setMemberPengajuanList([]);
+      return;
+    }
+    const q = query(
+      collection(db, FIRESTORE_COLLECTIONS.pengajuanAnggota),
+      where('uid', '==', activeMemberUidForSub),
+      limit(25)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({ ...(d.data() as PengajuanAnggotaItem), id: d.id }))
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        setMemberPengajuanList(rows);
+      },
+      () => {
+        // Ignore transient offline errors
+      }
+    );
+    return () => unsub();
+  }, [isPreviewMode, activeMemberUidForSub]);
+
+  // Auto H-1 / Hari-H local push notification dispatch when enabled
+  useEffect(() => {
+    if (
+      isPreviewMode ||
+      !memberProfile ||
+      !notifPrefs.pushEnabled ||
+      !notifPrefs.agendaH1 ||
+      browserNotifPerm !== 'granted'
+    ) {
+      return;
+    }
+    const registeredAgendaNames = new Set(
+      (data.pesertaAgenda || [])
+        .filter((p) => {
+          const sameNta =
+            memberProfile.nta &&
+            String(p?.nta || '').trim().toUpperCase() ===
+              String(memberProfile.nta).trim().toUpperCase();
+          const sameName =
+            memberProfile.nama &&
+            String(p?.nama || '').trim().toLowerCase() ===
+              String(memberProfile.nama).trim().toLowerCase();
+          return sameNta || sameName;
+        })
+        .map((p) => String(p?.acara || '').trim().toLowerCase())
+    );
+
+    for (const ev of data.agenda || []) {
+      if (!ev || ev.status === 'Selesai') continue;
+      const cd = getDaysUntilAgenda(ev.tanggal);
+      if (!cd || (cd.days !== 0 && cd.days !== 1)) continue;
+      const isInterested =
+        agendaReminderIds.includes(ev.id) ||
+        registeredAgendaNames.has(String(ev.nama || '').trim().toLowerCase());
+      if (!isInterested) continue;
+
+      const dedupeKey = `agenda-${ev.id}-${cd.days}`;
+      if (hasSentPushKeyToday(dedupeKey)) continue;
+      markPushKeySentToday(dedupeKey);
+      const whenLabel = cd.days === 0 ? 'Hari Ini' : 'Besok (H-1)';
+      void triggerLocalPushNotification(
+        `Pengingat Agenda ${whenLabel}`,
+        `${ev.nama} · ${ev.waktu || ''} di ${ev.lokasi}`,
+        `sipram-agenda-${ev.id}`
+      );
+    }
+  }, [
+    isPreviewMode,
+    memberProfile,
+    notifPrefs.pushEnabled,
+    notifPrefs.agendaH1,
+    browserNotifPerm,
+    data.agenda,
+    data.pesertaAgenda,
+    agendaReminderIds,
+  ]);
 
   // Daily visit activity points (+10/day + streak bonus)
   useEffect(() => {
@@ -1703,13 +1825,18 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }
   };
 
+  const offlineVaultSnapshot = useMemo(
+    () => (isGuestPreview ? null : loadMemberOfflineVault(effectiveProfile?.uid)),
+    [isGuestPreview, effectiveProfile?.uid, offlineVaultSavedAt]
+  );
+
   const findMemberTicketForAgenda = (ev: Agenda): PesertaAgenda | undefined => {
     if (!effectiveProfile || isGuestPreview) return undefined;
     const memberNta = String(effectiveProfile.nta || '').trim().toUpperCase();
     const memberName = String(effectiveProfile.nama || '').trim().toLowerCase();
     const agendaNameLower = String(ev.nama || '').trim().toLowerCase();
 
-    return (data.pesertaAgenda || []).find((p) => {
+    const liveTicket = (data.pesertaAgenda || []).find((p) => {
       if (!p) return false;
       const pAcara = String(p.acara || '').trim().toLowerCase();
       const sameEvent =
@@ -1721,6 +1848,20 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       const sameName = Boolean(memberName && String(p.nama || '').trim().toLowerCase() === memberName);
       return sameNta || sameName;
     });
+    if (liveTicket) return liveTicket;
+
+    if (offlineVaultSnapshot?.tickets?.length) {
+      const offlineHit = offlineVaultSnapshot.tickets.find((t) => {
+        const pAcara = String(t.peserta?.acara || t.agenda?.nama || '').trim().toLowerCase();
+        return (
+          pAcara === agendaNameLower ||
+          agendaNameLower.includes(pAcara) ||
+          pAcara.includes(agendaNameLower)
+        );
+      });
+      return offlineHit?.peserta;
+    }
+    return undefined;
   };
 
   const handleRegisterToAgenda = (ev: Agenda) => {
@@ -1739,6 +1880,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     }
     if (!memberAgendaSelfRegister) {
       onNotify('Pendaftaran mandiri kegiatan sedang ditutup oleh pengurus.', 'info');
+      return;
+    }
+    if (ev.pendaftaranDitutup) {
+      onNotify('Pendaftaran untuk kegiatan ini sedang ditutup oleh penyelenggara.', 'info');
       return;
     }
     if (ev.status === 'Selesai') {
@@ -1782,6 +1927,57 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         .catch(() => {
           // Non-blocking point sync
         });
+    }
+  };
+
+  const handleSubmitAgendaIzin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!izinModalAgenda || !effectiveProfile) return;
+    if (isGuestPreview) {
+      onNotify('Mode pratinjau tidak dapat mengirim pengajuan izin.', 'info');
+      return;
+    }
+    if (!izinAlasan.trim()) {
+      onNotify('Tuliskan keterangan alasan izin Anda.', 'error');
+      return;
+    }
+    setSubmittingIzin(true);
+    const id = `izin-${izinModalAgenda.id}-${Date.now()}`;
+    const noteText = `${izinKategori}: ${izinAlasan.trim()}`;
+    const payload: PengajuanAnggotaItem = {
+      id,
+      uid: effectiveProfile.uid,
+      nama: effectiveProfile.nama,
+      nta: effectiveProfile.nta || '-',
+      ambalan:
+        effectiveProfile.ambalan ||
+        izinModalAgenda.ambalanPenyelenggara ||
+        data.pengaturanAgenda.namaGugusDepan,
+      jenis: 'izin',
+      kategori: izinKategori,
+      judul: `Izin Tidak Hadir · ${izinModalAgenda.nama}`,
+      agendaNama: izinModalAgenda.nama,
+      tanggalMulai: izinModalAgenda.tanggal,
+      isi: izinAlasan.trim(),
+      status: 'Menunggu',
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await setDoc(doc(db, FIRESTORE_COLLECTIONS.pengajuanAnggota, id), payload);
+      onMarkPesertaIzin?.({
+        acara: izinModalAgenda.nama,
+        nama: effectiveProfile.nama,
+        nta: effectiveProfile.nta || '-',
+        sangga: effectiveProfile.ambalan || data.pengaturanAgenda.namaGugusDepan,
+        keteranganIzin: noteText,
+      });
+      setIzinModalAgenda(null);
+      setIzinAlasan('');
+      onNotify(`Izin untuk "${izinModalAgenda.nama}" terkirim ke pengurus.`, 'success');
+    } catch {
+      onNotify('Gagal mengirim izin. Periksa koneksi internet Anda.', 'error');
+    } finally {
+      setSubmittingIzin(false);
     }
   };
 
@@ -1990,12 +2186,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
         <div className="relative z-10 flex items-center justify-center">
           <ShinyAppLogo
-            variant="tile"
+            variant="plain"
             logoUrl={memberAppLogoUrl}
             alt={`Logo ${memberAppName}`}
-            appName={memberAppName}
-            subtitle="Menyiapkan aplikasi anggota..."
-            showProgressBar
+            sizeClass="h-24 sm:h-28 w-auto"
           />
           <span className="sr-only">Memuat...</span>
         </div>
@@ -2103,324 +2297,32 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     );
   }
 
-  // Gate 1: Sign in with member credentials (username/password) or Google (bypassed in admin preview)
+  // Gate 1: All login flows are handled by the unified LoginView in App.tsx
   if (!isPreviewMode && !memberProfile && (!firebaseUser || Boolean(authUser))) {
     const isLightLogin = memberLoginTheme === 'light';
-    const showCredForm = memberAllowCredentialLogin || true;
     return (
       <div
-        className={`relative min-h-screen w-full overflow-y-auto flex flex-col justify-between gap-6 p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] transition-colors ${
+        className={`relative min-h-screen w-full flex items-center justify-center p-6 ${
           isLightLogin ? 'member-login-canvas-light' : 'member-login-canvas-dark'
         }`}
       >
         <div
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden no-print"
-          aria-hidden="true"
+          className={`relative z-10 max-w-sm w-full rounded-3xl border p-6 text-center space-y-4 ${
+            isLightLogin ? 'glass-login-card-light' : 'glass-login-card-dark'
+          }`}
         >
-          <div className="glass-orb glass-orb-1" />
-          <div className="glass-orb glass-orb-2" />
-          <div className="glass-orb glass-orb-3" />
-        </div>
-
-        <div className="relative z-10 flex justify-end w-full max-w-5xl mx-auto">
+          <p className={`text-sm font-semibold ${isLightLogin ? 'text-slate-700' : 'text-white'}`}>
+            Silakan masuk melalui halaman masuk terpadu SIPRAM.
+          </p>
           <button
             type="button"
-            onClick={() => {
-              const next: 'light' | 'dark' = isLightLogin ? 'dark' : 'light';
-              setLoginThemeOverride(next);
-              setMemberTheme(next);
-              try {
-                localStorage.setItem('sipram_member_theme', next);
-              } catch {
-                // ignore storage errors
-              }
-              onToggleTheme(next);
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-              isLightLogin
-                ? 'bg-white/85 border-slate-200/90 text-slate-700 hover:bg-white hover:text-slate-900'
-                : 'bg-white/10 border-white/15 text-slate-200 hover:bg-white/15 hover:text-white'
-            }`}
+            onClick={onExitToAdminLogin}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-sm font-semibold cursor-pointer"
           >
-            {isLightLogin ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-            <span>{isLightLogin ? 'Mode Gelap' : 'Mode Terang'}</span>
+            <span>Buka Halaman Masuk</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
-
-        <div className="relative z-10 w-full max-w-md mx-auto my-auto">
-          <div
-            className={`rounded-3xl border p-6 sm:p-8 space-y-6 transition-colors ${
-              isLightLogin
-                ? 'glass-login-card-light'
-                : 'glass-login-card-dark'
-            }`}
-          >
-            <div className="flex flex-col items-center text-center space-y-3">
-              <div className="w-[76px] h-[76px] rounded-[22px] bg-white border border-slate-200/80 shadow-[0_12px_28px_-12px_rgba(128,0,32,0.28)] flex items-center justify-center p-2 overflow-hidden">
-                {memberAppLogoUrl ? (
-                  <img
-                    src={memberAppLogoUrl}
-                    alt={`Logo ${memberAppName}`}
-                    className="w-full h-full rounded-xl object-contain"
-                  />
-                ) : (
-                  <RamyaLogo
-                    alt={`Logo ${memberAppName}`}
-                    className="w-full h-full object-contain"
-                  />
-                )}
-              </div>
-              <div>
-                <h1
-                  className={`text-2xl font-extrabold tracking-tight ${
-                    isLightLogin ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  Masuk ke {memberAppName}
-                </h1>
-                <p
-                  className={`text-xs mt-1 ${
-                    isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
-                  }`}
-                >
-                  Masukkan username/email dan kata sandi akun anggota Anda.
-                </p>
-                <p
-                  className={`text-[11px] font-semibold mt-0.5 ${
-                    isLightLogin ? 'text-[#800020]' : 'text-rose-300'
-                  }`}
-                >
-                  {data.pengaturanAgenda.namaGugusDepan}
-                </p>
-              </div>
-            </div>
-
-            {memberLoginBannerText && (
-              <div
-                className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
-                  isLightLogin
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border-amber-500/35 bg-amber-950/30 text-amber-100'
-                }`}
-              >
-                <Megaphone
-                  className={`w-4 h-4 shrink-0 mt-0.5 ${
-                    isLightLogin ? 'text-amber-600' : 'text-amber-300'
-                  }`}
-                />
-                <span className="leading-relaxed">{memberLoginBannerText}</span>
-              </div>
-            )}
-
-            <div
-              className={`border-t pt-5 space-y-4 ${
-                isLightLogin ? 'border-slate-100' : 'border-[#331520]'
-              }`}
-            >
-              {authError && (
-                <div
-                  role="alert"
-                  className={`rounded-lg border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
-                    isLightLogin
-                      ? 'border-rose-200 bg-rose-50 text-rose-800'
-                      : 'border-rose-500/40 bg-[#2C2C2E] text-rose-300'
-                  }`}
-                >
-                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                  <span>{authError}</span>
-                </div>
-              )}
-
-              {initialIdentifier && !authError && (
-                <div
-                  role="status"
-                  className={`rounded-lg border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
-                    isLightLogin
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                      : 'border-emerald-600/40 bg-emerald-950/35 text-emerald-200'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <span>
-                    Username Anda sudah diisi otomatis. Masukkan{' '}
-                    <strong>Password Default</strong> dari kartu atau email pendaftaran Anda.
-                  </span>
-                </div>
-              )}
-
-              {showCredForm && (
-                <form onSubmit={handleMemberCredentialSignIn} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="member-login-identifier"
-                      className={`block text-xs font-medium ${
-                        isLightLogin ? 'text-slate-700' : 'text-[#E5CDD5]'
-                      }`}
-                    >
-                      Username atau Email
-                    </label>
-                    <div className="relative">
-                      <UserIcon
-                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-                          isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
-                        }`}
-                      />
-                      <input
-                        id="member-login-identifier"
-                        type="text"
-                        autoComplete="username"
-                        value={credIdentifier}
-                        onChange={(e) => setCredIdentifier(e.target.value)}
-                        placeholder="Masukan username atau email"
-                        className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[#800020] transition-colors ${
-                          isLightLogin
-                            ? 'glass-login-input-light text-slate-900 placeholder:text-slate-400'
-                            : 'glass-login-input-dark text-[#FAF2F5] placeholder:text-[#9C7683]'
-                        }`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="member-login-password"
-                      className={`block text-xs font-medium ${
-                        isLightLogin ? 'text-slate-700' : 'text-[#E5CDD5]'
-                      }`}
-                    >
-                      Kata Sandi
-                    </label>
-                    <div className="relative">
-                      <Lock
-                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-                          isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
-                        }`}
-                      />
-                      <input
-                        id="member-login-password"
-                        type={showCredPassword ? 'text' : 'password'}
-                        autoComplete="current-password"
-                        value={credPassword}
-                        onChange={(e) => setCredPassword(e.target.value)}
-                        placeholder="Masukan password"
-                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[#800020] transition-colors ${
-                          isLightLogin
-                            ? 'glass-login-input-light text-slate-900 placeholder:text-slate-400'
-                            : 'glass-login-input-dark text-[#FAF2F5] placeholder:text-[#9C7683]'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCredPassword((v) => !v)}
-                        aria-label={
-                          showCredPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'
-                        }
-                        className={`absolute right-3 top-1/2 -translate-y-1/2 transition-colors ${
-                          isLightLogin
-                            ? 'text-slate-400 hover:text-slate-700'
-                            : 'text-[#9C7683] hover:text-white'
-                        }`}
-                      >
-                        {showCredPassword ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={credAuthLoading || googleAuthLoading || biometricBusy}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
-                  >
-                    <span>
-                      {credAuthLoading ? 'Memverifikasi...' : `Masuk ke ${memberAppName}`}
-                    </span>
-                    {!credAuthLoading && <ArrowRight className="w-4 h-4" />}
-                  </button>
-
-                  {biometricPref?.enabled && biometricPref.mode === 'webauthn' && (
-                    <button
-                      type="button"
-                      disabled={biometricBusy || credAuthLoading}
-                      onClick={() => void handleBiometricQuickSignIn()}
-                      className={`w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer disabled:opacity-60 ${
-                        isLightLogin
-                          ? 'bg-white border-rose-200 text-[#800020] hover:bg-rose-50/70 shadow-sm'
-                          : 'bg-white/10 border-rose-400/35 text-rose-100 hover:bg-white/15'
-                      }`}
-                    >
-                      <Fingerprint className="w-4 h-4 shrink-0" />
-                      <span>
-                        {biometricBusy
-                          ? 'Memverifikasi...'
-                          : `Masuk Cepat dengan ${biometricCap?.label || 'Sidik Jari / Face ID'}`}
-                      </span>
-                    </button>
-                  )}
-
-                  {biometricPref?.enabled && biometricPref.mode === 'device-lock' && (
-                    <p
-                      className={`text-center text-[11px] leading-snug ${
-                        isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
-                      }`}
-                    >
-                      Kunci cepat{' '}
-                      <strong className={isLightLogin ? 'text-slate-700' : 'text-white'}>
-                        {biometricCap?.shortLabel || 'Biometrik'}
-                      </strong>{' '}
-                      aktif untuk akun{' '}
-                      <strong className={isLightLogin ? 'text-slate-700' : 'text-white'}>
-                        {biometricPref.displayName}
-                      </strong>
-                      . Masuk untuk membuka kembali sesi.
-                    </p>
-                  )}
-                </form>
-              )}
-
-            </div>
-
-            {memberShowRegisterButton && onOpenPublicRegistrationForm && (
-              <div className="space-y-3">
-                <div className="relative flex items-center py-0.5">
-                  <div
-                    className={`flex-1 border-t ${
-                      isLightLogin ? 'border-slate-200' : 'border-[#331520]'
-                    }`}
-                  />
-                  <span
-                    className={`px-3 text-[11px] font-medium ${
-                      isLightLogin ? 'text-slate-400' : 'text-[#9C7683]'
-                    }`}
-                  >
-                    atau
-                  </span>
-                  <div
-                    className={`flex-1 border-t ${
-                      isLightLogin ? 'border-slate-200' : 'border-[#331520]'
-                    }`}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenPublicRegistrationForm}
-                  className="login-btn-green w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4 shrink-0" />
-                  <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <footer className="member-login-footer relative z-10 text-center text-[11px] pb-2">
-          {memberLoginFooter}
-        </footer>
-        {memberAppDownloadModal}
       </div>
     );
   }
@@ -2741,6 +2643,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const memberAppUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota';
 
+  const offlineAnggotaFallback = isOfflineDevice ? offlineVaultSnapshot?.anggota : undefined;
   const displayAnggota: Anggota = effectiveMatchedAnggota
     ? {
         ...effectiveMatchedAnggota,
@@ -2748,6 +2651,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           effectiveMatchedAnggota.foto ||
           activeProfile.photoURL ||
           firebaseUser?.photoURL ||
+          offlineAnggotaFallback?.foto ||
           undefined,
         email: effectiveMatchedAnggota.email || activeProfile.email,
         noTelepon: effectiveMatchedAnggota.noTelepon || activeProfile.noTelepon,
@@ -2761,19 +2665,30 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         pangkalan: activeProfile.pangkalan || effectiveMatchedAnggota.pangkalan,
       }
     : {
-        id: activeProfile.anggotaId ?? -1,
-        nta: activeProfile.nta || '-',
-        nama: activeProfile.nama || 'Anggota Pramuka',
-        gender: activeProfile.gender || 'Pa',
-        golongan: activeProfile.golongan || 'Penegak',
-        tingkatan: activeProfile.tingkatan || 'Calon',
-        ambalan: activeProfile.ambalan || data.pengaturanAgenda.namaGugusDepan,
-        pangkalan: activeProfile.pangkalan || data.pengaturanAgenda.namaGugusDepan,
-        status: 'Aktif',
+        id: activeProfile.anggotaId ?? offlineAnggotaFallback?.id ?? -1,
+        nta: activeProfile.nta || offlineAnggotaFallback?.nta || '-',
+        nama: activeProfile.nama || offlineAnggotaFallback?.nama || 'Anggota Pramuka',
+        gender: activeProfile.gender || offlineAnggotaFallback?.gender || 'Pa',
+        golongan: activeProfile.golongan || offlineAnggotaFallback?.golongan || 'Penegak',
+        tingkatan: activeProfile.tingkatan || offlineAnggotaFallback?.tingkatan || 'Calon',
+        ambalan:
+          activeProfile.ambalan ||
+          offlineAnggotaFallback?.ambalan ||
+          data.pengaturanAgenda.namaGugusDepan,
+        pangkalan:
+          activeProfile.pangkalan ||
+          offlineAnggotaFallback?.pangkalan ||
+          data.pengaturanAgenda.namaGugusDepan,
+        status: offlineAnggotaFallback?.status || 'Aktif',
         noTelepon: activeProfile.noTelepon,
         email: activeProfile.email,
         alamatLengkap: activeProfile.alamatLengkap,
-        foto: activeProfile.photoURL || firebaseUser?.photoURL || undefined,
+        foto:
+          activeProfile.photoURL ||
+          firebaseUser?.photoURL ||
+          offlineAnggotaFallback?.foto ||
+          undefined,
+        ktaFotoAdjust: offlineAnggotaFallback?.ktaFotoAdjust,
       };
 
   const normDisplayNta = String(displayAnggota.nta || '').trim().toLowerCase();
@@ -2814,7 +2729,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   );
   const unpaidIuranCount = matchedIuran.filter((ir) => ir.status === 'Belum Lunas').length;
 
-  const matchedAgendaHistory = hasValidNta
+  const liveAgendaHistory = hasValidNta
     ? (data.pesertaAgenda || []).filter(
         (a) => Boolean(a) && String(a.nta || '').trim().toLowerCase() === normDisplayNta
       )
@@ -2823,6 +2738,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           Boolean(a) &&
           Boolean(normDisplayName && String(a.nama || '').trim().toLowerCase() === normDisplayName)
       );
+  const matchedAgendaHistory =
+    liveAgendaHistory.length > 0
+      ? liveAgendaHistory
+      : (offlineVaultSnapshot?.tickets || []).map((t) => t.peserta);
 
   const displayAmbalanTrimmed = String(displayAnggota.ambalan || '').trim();
   const displayAmbalanLower = displayAmbalanTrimmed.toLowerCase();
@@ -3357,10 +3276,22 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               </h3>
               <p className="text-xs mref-muted">KTA Digital resmi {displayAnggota.nama}</p>
             </div>
-            <span className="mref-crimson-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold">
-              <IdCard className="w-3.5 h-3.5" />
-              <span>KTA DIGITAL</span>
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {offlineVaultSavedAt && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-500/15 text-emerald-600">
+                  {isOfflineDevice ? (
+                    <WifiOff className="w-3 h-3 shrink-0" />
+                  ) : (
+                    <Wifi className="w-3 h-3 shrink-0" />
+                  )}
+                  <span>Siap Offline</span>
+                </span>
+              )}
+              <span className="mref-crimson-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold">
+                <IdCard className="w-3.5 h-3.5" />
+                <span>KTA DIGITAL</span>
+              </span>
+            </div>
           </div>
 
           <div className="p-5 sm:p-6">
@@ -3511,10 +3442,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             memberNta={displayNta}
             memberGolongan={displayAnggota.golongan}
             memberTingkatan={displayAnggota.tingkatan}
+            memberAmbalan={displayAnggota.ambalan || data.pengaturanAgenda.namaGugusDepan}
             karierList={matchedKarier}
             diklatList={matchedDiklat}
             isGuestPreview={isGuestPreview}
             onAddKarierRequest={onAddPartisipanKarier}
+            onUpdateKarierProgress={onUpdatePartisipanKarier}
             onNotify={onNotify}
           />
         </Suspense>
@@ -4479,7 +4412,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
           {/* 2. AGENDA */}
           {activeTab === 'agenda' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
@@ -4492,38 +4425,57 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 {headerActionButtons}
               </div>
 
-              {/* Level Filter Pills (Semua / Tk. Kwartir / Tk. Ambalan) + Calendar Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(
-                    [
-                      { id: 'Semua', label: 'Semua Tingkat' },
-                      { id: 'Kwartir', label: 'Tk. Kwartir' },
-                      { id: 'Ambalan', label: 'Tk. Ambalan' },
-                    ] as const
-                  ).map((lvl) => (
-                    <button
-                      key={lvl.id}
-                      type="button"
-                      onClick={() => setAgendaLevelFilter(lvl.id)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer min-h-[38px] ${
-                        agendaLevelFilter === lvl.id ? 'mref-pill-active' : 'mref-pill'
-                      }`}
-                    >
-                      {lvl.label}
-                    </button>
-                  ))}
+              {/* Unified Search + Level Select + Status Select + Calendar Toggle Row */}
+              <div className="flex flex-col md:flex-row md:items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 mref-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={agendaSearch}
+                    onChange={(e) => setAgendaSearch(e.target.value)}
+                    placeholder="Cari nama agenda atau lokasi..."
+                    className="mref-input w-full pl-10 pr-4 py-2.5 rounded-full text-xs font-medium"
+                  />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAgendaCalendar((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer min-h-[38px] ${
-                    showAgendaCalendar ? 'mref-pill-active' : 'mref-pill'
-                  }`}
-                >
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  <span>{showAgendaCalendar ? 'Sembunyikan Kalender' : 'Kalender & Pengingat'}</span>
-                </button>
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Filter tingkat agenda"
+                    value={agendaLevelFilter}
+                    onChange={(e) =>
+                      setAgendaLevelFilter(e.target.value as 'Semua' | 'Kwartir' | 'Ambalan')
+                    }
+                    className="mref-input flex-1 sm:flex-none rounded-full px-3.5 py-2.5 text-xs font-bold sm:w-40 cursor-pointer"
+                  >
+                    <option value="Semua">Semua Tingkat</option>
+                    <option value="Kwartir">Tk. Kwartir</option>
+                    <option value="Ambalan">Tk. Ambalan</option>
+                  </select>
+                  <select
+                    aria-label="Filter status agenda"
+                    value={agendaStatusFilter}
+                    onChange={(e) =>
+                      setAgendaStatusFilter(e.target.value as 'Semua' | Agenda['status'])
+                    }
+                    className="mref-input flex-1 sm:flex-none rounded-full px-3.5 py-2.5 text-xs font-bold sm:w-44 cursor-pointer"
+                  >
+                    {agendaStatusTabs.map((st) => (
+                      <option key={st} value={st}>
+                        {st === 'Semua' ? 'Semua Status' : st}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowAgendaCalendar((v) => !v)}
+                    title={showAgendaCalendar ? 'Tutup Kalender' : 'Kalender & Pengingat'}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                      showAgendaCalendar ? 'mref-pill-active' : 'mref-pill'
+                    }`}
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    <span>{showAgendaCalendar ? 'Tutup' : 'Kalender'}</span>
+                  </button>
+                </div>
               </div>
 
               {showAgendaCalendar && (
@@ -4567,36 +4519,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   }}
                 />
               )}
-
-              {/* Status Filter Pills */}
-              <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
-                {agendaStatusTabs.map((st) => {
-                  const active = agendaStatusFilter === st;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setAgendaStatusFilter(st)}
-                      className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer ${
-                        active ? 'mref-pill-active' : 'mref-pill'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Search */}
-              <div className="relative max-w-md">
-                <input
-                  type="text"
-                  value={agendaSearch}
-                  onChange={(e) => setAgendaSearch(e.target.value)}
-                  placeholder="Cari nama agenda atau lokasi..."
-                  className="mref-input w-full px-4 py-2.5 rounded-full text-xs font-medium"
-                />
-              </div>
 
               {filteredAgendas.length === 0 ? (
                 <div className="mref-card rounded-3xl p-10 text-center space-y-2">
@@ -4754,6 +4676,15 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                             </p>
                           )}
 
+                          {ev.status === 'Selesai' && ev.notulensiSingkat && (
+                            <div className="text-xs leading-relaxed rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                              <div className="text-[10.5px] font-extrabold text-emerald-600 mb-0.5">
+                                Notulensi Kegiatan
+                              </div>
+                              <p className="mref-ink-secondary">{ev.notulensiSingkat}</p>
+                            </div>
+                          )}
+
                           <div className="space-y-1">
                             <div className="flex items-center justify-between text-[11px] mref-muted tabular-nums">
                               <span>Kuota Peserta</span>
@@ -4773,66 +4704,158 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t mref-hairline flex flex-wrap items-center justify-between gap-2.5">
-                          {ticket ? (
-                            <>
-                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                <span>
-                                  {ticket.checkin
-                                    ? `Hadir (${formatIndonesianDateLong(ticket.waktuCheckin)})`
-                                    : `Tiket ${ticket.kodeTiket}`}
-                                </span>
-                              </span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {ticket.checkin && (
+                        {(() => {
+                          const izinMatch = memberPengajuanList.find(
+                            (p) =>
+                              p.jenis === 'izin' &&
+                              String(p.agendaNama || '').trim().toLowerCase() ===
+                                String(ev.nama || '').trim().toLowerCase()
+                          );
+                          const isIzinMarked =
+                            ticket?.statusKehadiran === 'Izin' || Boolean(izinMatch);
+
+                          return (
+                            <div className="pt-3 border-t mref-hairline flex flex-wrap items-center justify-between gap-2.5">
+                              {ticket ? (
+                                <>
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+                                      ticket.statusKehadiran === 'Izin'
+                                        ? 'text-amber-600'
+                                        : 'text-emerald-600'
+                                    }`}
+                                  >
+                                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                    <span>
+                                      {ticket.checkin
+                                        ? `Hadir (${formatIndonesianDateLong(ticket.waktuCheckin)})`
+                                        : ticket.statusKehadiran === 'Izin'
+                                          ? `Izin (${ticket.keteranganIzin || 'Tercatat'})`
+                                          : `Tiket ${ticket.kodeTiket}`}
+                                    </span>
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {!ticket.checkin &&
+                                      ev.status !== 'Selesai' &&
+                                      !isIzinMarked && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setIzinKategori('Sakit');
+                                            setIzinAlasan('');
+                                            setIzinModalAgenda(ev);
+                                          }}
+                                          className="mref-pill inline-flex items-center gap-1 px-3 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                        >
+                                          <ClipboardCheck className="w-3.5 h-3.5 mref-accent" />
+                                          <span>Ajukan Izin</span>
+                                        </button>
+                                      )}
+                                    {ticket.checkin && (
+                                      <button
+                                        type="button"
+                                        disabled={downloadingCertId === ev.id}
+                                        onClick={() => void handleDownloadCertificate(ev, ticket)}
+                                        className="mref-pill inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                                      >
+                                        <FileBadge2 className="w-3.5 h-3.5 mref-accent" />
+                                        <span>
+                                          {downloadingCertId === ev.id
+                                            ? 'Membuat...'
+                                            : 'E-Sertifikat'}
+                                        </span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedTicketModal({ agenda: ev, peserta: ticket })
+                                      }
+                                      className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                    >
+                                      <QrCode className="w-3.5 h-3.5" />
+                                      <span>Tiket QR</span>
+                                    </button>
+                                  </div>
+                                </>
+                              ) : isIzinMarked && izinMatch ? (
+                                <>
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600">
+                                    <ClipboardCheck className="w-4 h-4 shrink-0" />
+                                    <span>
+                                      Izin ({izinMatch.kategori} · {izinMatch.status})
+                                    </span>
+                                  </span>
                                   <button
                                     type="button"
-                                    disabled={downloadingCertId === ev.id}
-                                    onClick={() => void handleDownloadCertificate(ev, ticket)}
-                                    className="mref-pill inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                                    onClick={() => {
+                                      setActiveTab('profil');
+                                      setProfileSubView('aspirasi');
+                                    }}
+                                    className="mref-pill px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer"
                                   >
-                                    <FileBadge2 className="w-3.5 h-3.5 mref-accent" />
-                                    <span>
-                                      {downloadingCertId === ev.id ? 'Membuat...' : 'E-Sertifikat'}
-                                    </span>
+                                    Lihat Status
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedTicketModal({ agenda: ev, peserta: ticket })}
-                                  className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
-                                >
-                                  <QrCode className="w-3.5 h-3.5" />
-                                  <span>Tiket QR</span>
-                                </button>
-                              </div>
-                            </>
-                          ) : ev.status === 'Selesai' ? (
-                            <span className="text-xs font-medium mref-muted">
-                              Kegiatan telah selesai
-                            </span>
-                          ) : !memberAgendaSelfRegister ? (
-                            <span className="text-xs font-medium mref-muted">
-                              Pendaftaran mandiri ditutup
-                            </span>
-                          ) : (
-                            <>
-                              <span className="text-xs font-medium mref-muted">
-                                {ev.terdaftar >= ev.kuota ? 'Kuota penuh' : 'Terbuka untuk anggota'}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={ev.terdaftar >= ev.kuota}
-                                onClick={() => handleRegisterToAgenda(ev)}
-                                className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold disabled:opacity-50 cursor-pointer"
-                              >
-                                <Ticket className="w-3.5 h-3.5" />
-                                <span>Daftar Kegiatan</span>
-                              </button>
-                            </>
-                          )}
-                        </div>
+                                </>
+                              ) : ev.status === 'Selesai' ? (
+                                <span className="text-xs font-medium mref-muted">
+                                  Kegiatan telah selesai
+                                </span>
+                              ) : ev.pendaftaranDitutup || !memberAgendaSelfRegister ? (
+                                <>
+                                  <span className="text-xs font-medium mref-muted">
+                                    {ev.pendaftaranDitutup
+                                      ? 'Pendaftaran ditutup penyelenggara'
+                                      : 'Pendaftaran mandiri ditutup'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIzinKategori('Sakit');
+                                      setIzinAlasan('');
+                                      setIzinModalAgenda(ev);
+                                    }}
+                                    className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                  >
+                                    <ClipboardCheck className="w-3.5 h-3.5 mref-accent" />
+                                    <span>Ajukan Izin</span>
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="text-xs font-medium mref-muted">
+                                    {ev.terdaftar >= ev.kuota
+                                      ? 'Kuota penuh'
+                                      : 'Terbuka untuk anggota'}
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIzinKategori('Sakit');
+                                        setIzinAlasan('');
+                                        setIzinModalAgenda(ev);
+                                      }}
+                                      className="mref-pill inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                    >
+                                      <ClipboardCheck className="w-3.5 h-3.5 mref-accent" />
+                                      <span>Izin</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={ev.terdaftar >= ev.kuota}
+                                      onClick={() => handleRegisterToAgenda(ev)}
+                                      className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                    >
+                                      <Ticket className="w-3.5 h-3.5" />
+                                      <span>Daftar Kegiatan</span>
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </article>
                     );
                   })}
@@ -4843,7 +4866,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
           {/* 3. NOTIFIKASI */}
           {activeTab === 'notifikasi' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
@@ -4868,6 +4891,107 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
               </div>
 
+              <section className="mref-card rounded-3xl p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl mref-crimson-icon flex items-center justify-center shrink-0">
+                      {notifPrefs.pushEnabled && browserNotifPerm === 'granted' ? (
+                        <BellRing className="w-5 h-5" />
+                      ) : (
+                        <BellOff className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-extrabold mref-ink">
+                        Push Notifikasi &amp; Pengingat H-1
+                      </h2>
+                      <p className="text-[11px] mref-muted">
+                        {browserNotifPerm === 'unsupported'
+                          ? 'Perangkat ini belum mendukung notifikasi push browser.'
+                          : browserNotifPerm === 'denied'
+                            ? 'Izin notifikasi diblokir di pengaturan browser Anda.'
+                            : notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                              ? 'Aktif · Mengingatkan jadwal agenda H-1 & Hari-H'
+                              : 'Aktifkan agar mendapat pengingat agenda otomatis H-1'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {browserNotifPerm !== 'unsupported' && browserNotifPerm !== 'denied' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!notifPrefs.pushEnabled || browserNotifPerm !== 'granted') {
+                            const perm = await requestBrowserNotificationPermission();
+                            setBrowserNotifPerm(perm);
+                            if (perm === 'granted') {
+                              const next = { ...notifPrefs, pushEnabled: true };
+                              setNotifPrefs(next);
+                              saveNotificationPrefs(next);
+                              await triggerLocalPushNotification(
+                                `${memberAppName} · Pengingat Aktif`,
+                                'Anda akan menerima pengingat kegiatan H-1 dan pembaruan pengurus.',
+                                'sipram-test-enable'
+                              );
+                              onNotify('Notifikasi push & pengingat H-1 diaktifkan.', 'success');
+                            } else {
+                              onNotify('Izin notifikasi belum diberikan di browser.', 'info');
+                            }
+                          } else {
+                            const next = { ...notifPrefs, pushEnabled: false };
+                            setNotifPrefs(next);
+                            saveNotificationPrefs(next);
+                            onNotify('Notifikasi push perangkat dijeda.', 'info');
+                          }
+                        }}
+                        className={`px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                          notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                            ? 'mref-pill'
+                            : 'mref-crimson-btn'
+                        }`}
+                      >
+                        {notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                          ? 'Nonaktifkan Push'
+                          : 'Aktifkan Pengingat Push'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  {[
+                    { key: 'agendaH1' as const, label: 'Pengingat Agenda H-1' },
+                    { key: 'iuranAndInventaris' as const, label: 'Iuran & Inventaris' },
+                    { key: 'aspirasiReply' as const, label: 'Balasan Izin & Aspirasi' },
+                  ].map((pref) => {
+                    const active = notifPrefs[pref.key];
+                    return (
+                      <button
+                        key={pref.key}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...notifPrefs, [pref.key]: !active };
+                          setNotifPrefs(next);
+                          saveNotificationPrefs(next);
+                        }}
+                        className={`rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors ${
+                          active ? 'mref-surface-muted mref-ink' : 'mref-surface-muted mref-muted opacity-70'
+                        }`}
+                      >
+                        <span className="truncate">{pref.label}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 mref-muted'
+                          }`}
+                        >
+                          {active ? 'Aktif' : 'Off'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* Pengumuman & Agenda */}
                 <div className="space-y-3">
@@ -4878,7 +5002,119 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     )}
                   </div>
 
-                  {unpaidIuranCount > 0 && (
+                  {notifPrefs.agendaH1 &&
+                    openAgendaItems
+                      .filter((ev) => {
+                        const cd = getDaysUntilAgenda(ev.tanggal);
+                        return Boolean(cd && (cd.days === 0 || cd.days === 1));
+                      })
+                      .map((ev) => {
+                        const cd = getDaysUntilAgenda(ev.tanggal);
+                        return (
+                          <button
+                            key={`h1-${ev.id}`}
+                            type="button"
+                            onClick={() => handleFocusAgenda(ev.id)}
+                            className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer border border-amber-500/30"
+                          >
+                            <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                              <BellRing className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-extrabold mref-ink truncate">
+                                  Pengingat {cd?.days === 0 ? 'Hari Ini' : 'Besok (H-1)'}: {ev.nama}
+                                </span>
+                                <span className="text-[10.5px] font-extrabold text-amber-600 shrink-0">
+                                  {cd?.label}
+                                </span>
+                              </div>
+                              <p className="text-xs mref-muted mt-1 truncate">
+                                {formatIndonesianDateLong(ev.tanggal)} · {ev.waktu || ''} · {ev.lokasi}
+                              </p>
+                            </div>
+                            <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
+                          </button>
+                        );
+                      })}
+
+                  {notifPrefs.aspirasiReply &&
+                    memberPengajuanList
+                      .filter((item) => item.status !== 'Menunggu' || Boolean(item.tanggapan))
+                      .slice(0, 3)
+                      .map((item) => (
+                        <button
+                          key={`req-${item.id}`}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('profil');
+                            setProfileSubView('aspirasi');
+                          }}
+                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                        >
+                          <div className="w-11 h-11 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                            <ClipboardCheck className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-extrabold mref-ink truncate">
+                                {item.judul}
+                              </span>
+                              <span className="text-[10.5px] font-bold mref-accent shrink-0">
+                                {item.status}
+                              </span>
+                            </div>
+                            <p className="text-xs mref-ink-secondary line-clamp-2 mt-1">
+                              {item.tanggapan || 'Pengajuan Anda sedang ditindaklanjuti pengurus.'}
+                            </p>
+                          </div>
+                          <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
+                        </button>
+                      ))}
+
+                  {notifPrefs.iuranAndInventaris &&
+                    (data.peminjamanInventaris || [])
+                      .filter((p) => {
+                        const sameNta =
+                          hasValidNta &&
+                          String(p.ntaPeminjam || '').trim().toLowerCase() === normDisplayNta;
+                        const sameName =
+                          normDisplayName &&
+                          String(p.namaPeminjam || '').trim().toLowerCase() === normDisplayName;
+                        return (sameNta || sameName) && p.status !== 'Dikembalikan';
+                      })
+                      .slice(0, 2)
+                      .map((pinjam) => (
+                        <button
+                          key={`pinjam-${pinjam.id}`}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('profil');
+                            setProfileSubView('inventaris');
+                          }}
+                          className="w-full text-left mref-card-interactive rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer"
+                        >
+                          <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                            <AlertCircle className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-extrabold mref-ink truncate">
+                                Pengingat Inventaris: {pinjam.namaBarang}
+                              </span>
+                              <span className="text-[10.5px] font-bold text-amber-600 shrink-0">
+                                {pinjam.status}
+                              </span>
+                            </div>
+                            <p className="text-xs mref-muted mt-1">
+                              Jatuh tempo kembali: {formatIndonesianDateLong(pinjam.tanggalRencanaKembali)}
+                            </p>
+                          </div>
+                          <ChevronRight className="w-4 h-4 mref-accent shrink-0 self-center" />
+                        </button>
+                      ))}
+
+                  {notifPrefs.iuranAndInventaris && unpaidIuranCount > 0 && (
                     <button
                       type="button"
                       onClick={() => {
@@ -5328,15 +5564,27 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </span>
               </div>
               <div className="flex justify-between gap-2">
+                <span className="text-[#8E8E93]">Akses Tiket</span>
+                <span className="font-semibold text-emerald-400">
+                  {offlineVaultSavedAt ? 'Tersimpan Offline · Siap Dipindai' : 'Tiket Aktif'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
                 <span className="text-[#8E8E93]">Status Cek-In</span>
                 <span
                   className={`font-semibold ${
-                    selectedTicketModal.peserta.checkin ? 'text-emerald-400' : 'text-amber-300'
+                    selectedTicketModal.peserta.checkin
+                      ? 'text-emerald-400'
+                      : selectedTicketModal.peserta.statusKehadiran === 'Izin'
+                        ? 'text-amber-300'
+                        : 'text-amber-300'
                   }`}
                 >
                   {selectedTicketModal.peserta.checkin
                     ? `Hadir (${formatIndonesianDateLong(selectedTicketModal.peserta.waktuCheckin)})`
-                    : 'Belum Cek-In'}
+                    : selectedTicketModal.peserta.statusKehadiran === 'Izin'
+                      ? `Izin (${selectedTicketModal.peserta.keteranganIzin || 'Tercatat'})`
+                      : 'Belum Cek-In'}
                 </span>
               </div>
             </div>
@@ -5372,6 +5620,75 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </div>
         )}
       </Modal>
+
+      {/* Modal Izin Tidak Hadir Agenda */}
+      <MemberIosModal
+        isOpen={Boolean(izinModalAgenda)}
+        onClose={() => setIzinModalAgenda(null)}
+        eyebrow={izinModalAgenda?.ambalanPenyelenggara || data.pengaturanAgenda.namaGugusDepan}
+        title="Ajukan Izin Tidak Hadir"
+        icon={<ClipboardCheck className="w-5 h-5" />}
+        asForm
+        onSubmit={handleSubmitAgendaIzin}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIzinModalAgenda(null)}
+              className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={submittingIzin}
+              className="mref-crimson-btn inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{submittingIzin ? 'Mengirim...' : 'Kirim Izin'}</span>
+            </button>
+          </>
+        }
+      >
+        {izinModalAgenda && (
+          <div className="space-y-3.5">
+            <div className="ios-inset-card rounded-2xl p-3.5 space-y-1 text-xs">
+              <div className="font-extrabold mref-ink">{izinModalAgenda.nama}</div>
+              <div className="mref-muted">
+                {formatIndonesianDateLong(izinModalAgenda.tanggal)} · {izinModalAgenda.lokasi}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                Kategori Alasan
+              </label>
+              <select
+                value={izinKategori}
+                onChange={(e) => setIzinKategori(e.target.value)}
+                className="mref-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
+              >
+                <option value="Sakit">Sakit</option>
+                <option value="Keperluan Keluarga">Keperluan Keluarga</option>
+                <option value="Tugas Sekolah/Kampus">Tugas Sekolah/Kampus</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
+                Keterangan Lengkap *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={izinAlasan}
+                onChange={(e) => setIzinAlasan(e.target.value)}
+                placeholder="Tuliskan alasan izin tidak dapat menghadiri kegiatan ini..."
+                className="mref-input w-full px-4 py-2.5 rounded-2xl text-sm resize-none"
+              />
+            </div>
+          </div>
+        )}
+      </MemberIosModal>
 
       {isQrScannerOpen && (
         <Suspense fallback={null}>

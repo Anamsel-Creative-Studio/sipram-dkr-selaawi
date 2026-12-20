@@ -703,12 +703,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           ctx.drawImage(img, 60, 50, 720, 720);
 
           ctx.fillStyle = '#0F172A';
-          ctx.font = '700 32px sans-serif';
+          ctx.font = '700 32px "Inter Variable", "Inter UI", "Inter", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Formulir Pendaftaran Anggota', canvas.width / 2, 825);
 
           ctx.fillStyle = '#475569';
-          ctx.font = '500 20px sans-serif';
+          ctx.font = '500 20px "Inter Variable", "Inter UI", "Inter", sans-serif';
           ctx.fillText(
             `${data.pengaturanAgenda.namaGugusDepan || 'SIPRAM'} · Scan tanpa login`,
             canvas.width / 2,
@@ -719,7 +719,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           const displayUrl =
             encodedUrl.length > 56 ? `${encodedUrl.slice(0, 53)}...` : encodedUrl;
           ctx.fillStyle = '#64748B';
-          ctx.font = '500 16px monospace';
+          ctx.font = '500 16px "Inter Variable", "Inter UI", "Inter", sans-serif';
           ctx.fillText(displayUrl, canvas.width / 2, 912);
 
           const pngUrl = canvas.toDataURL('image/png');

@@ -12,6 +12,8 @@ interface MemberQrScannerModalProps {
   onClose: () => void;
   onDetectedCode: (rawValue: string) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
+  title?: string;
+  subtitle?: string;
 }
 
 export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
@@ -19,6 +21,8 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
   onClose,
   onDetectedCode,
   onNotify,
+  title = 'Pindai QR Kegiatan & KTA',
+  subtitle = 'Scan QR presensi agenda atau verifikasi KTA anggota',
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -230,8 +234,8 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Pindai QR Kegiatan & KTA"
-      subtitle="Scan QR presensi agenda atau verifikasi KTA anggota"
+      title={title}
+      subtitle={subtitle}
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">

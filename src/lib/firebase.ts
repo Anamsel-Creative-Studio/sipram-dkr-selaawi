@@ -1,4 +1,14 @@
-export { auth, db, googleProvider, firebaseConfig, ALLOWED_UIDS } from '../firebase';
+export {
+  app,
+  analytics,
+  analyticsReady,
+  auth,
+  db,
+  googleProvider,
+  firebaseConfig,
+  isFirebaseConfigured,
+  ALLOWED_UIDS,
+} from '../firebase';
 
 export const FIRESTORE_COLLECTIONS = {
   pengurus: 'pengurus',

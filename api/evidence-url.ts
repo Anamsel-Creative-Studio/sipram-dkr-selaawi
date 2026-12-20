@@ -3,20 +3,22 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { createClient } from '@supabase/supabase-js';
 
+const readEnv = (val?: string): string => (typeof val === 'string' ? val.trim() : '');
+
 if (!getApps().length) {
+  const projectId =
+    readEnv(process.env.FIREBASE_PROJECT_ID) || readEnv(process.env.VITE_FIREBASE_PROJECT_ID);
   try {
-    initializeApp({
-      projectId: process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || 'sipram-dkr-selaawi',
-    });
+    initializeApp(projectId ? { projectId } : undefined);
   } catch {
     initializeApp();
   }
 }
 
 const ALLOWED_UIDS = [
-  process.env.UID_ORANG_1 || process.env.VITE_UID_ORANG_1 || 'UID_ORANG_1',
-  process.env.UID_ORANG_2 || process.env.VITE_UID_ORANG_2 || 'UID_ORANG_2',
-];
+  readEnv(process.env.UID_ORANG_1) || readEnv(process.env.VITE_UID_ORANG_1),
+  readEnv(process.env.UID_ORANG_2) || readEnv(process.env.VITE_UID_ORANG_2),
+].filter((uid) => Boolean(uid) && uid !== 'UID_ORANG_1' && uid !== 'UID_ORANG_2');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -44,7 +46,7 @@ export default async function handler(req: Request, res: Response) {
     const uid = decodedToken.uid;
     const email = decodedToken.email?.toLowerCase() || '';
     const isOwner = email === 'admin.dkrselaawi@gmail.com';
-    if (!isOwner && ALLOWED_UIDS.length > 0 && !ALLOWED_UIDS.includes('UID_ORANG_1') && !ALLOWED_UIDS.includes(uid)) {
+    if (!isOwner && ALLOWED_UIDS.length > 0 && !ALLOWED_UIDS.includes(uid)) {
       return res.status(403).json({ error: 'Forbidden: Akun Anda tidak memiliki izin untuk mengunggah bukti.' });
     }
 

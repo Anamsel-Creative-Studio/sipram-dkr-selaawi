@@ -1,6 +1,8 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/inter/wght-italic.css';
 import './index.css';
 
 const PRELOAD_RELOAD_KEY = 'sipram_preload_reload_ts';

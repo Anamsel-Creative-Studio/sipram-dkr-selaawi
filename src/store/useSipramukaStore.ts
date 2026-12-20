@@ -1949,7 +1949,7 @@ export function useSipramukaStore() {
   );
 
   const checkInByTicketCode = useCallback(
-    (kodeOrNta: string): CheckInResult => {
+    (kodeOrNta: string, targetAgendaName?: string): CheckInResult => {
       const parsed = parseQrCodePayload(kodeOrNta);
       const normalized = parsed.code.trim().toUpperCase();
       if (!normalized) {
@@ -1957,11 +1957,18 @@ export function useSipramukaStore() {
         return { success: false };
       }
 
+      const cleanTargetAgenda = (targetAgendaName || '').trim();
+      const targetAgendaKey = cleanTargetAgenda.toLowerCase();
       const current = dataRef.current;
       const waktu = formatJakartaTimeNow();
-      const target = current.pesertaAgenda.find(
-        (p) => p.kodeTiket.toUpperCase() === normalized || p.nta.toUpperCase() === normalized
-      );
+
+      const target = current.pesertaAgenda.find((p) => {
+        const codeMatches =
+          p.kodeTiket.toUpperCase() === normalized || p.nta.toUpperCase() === normalized;
+        if (!codeMatches) return false;
+        if (!targetAgendaKey) return true;
+        return (p.acara || '').trim().toLowerCase() === targetAgendaKey;
+      });
 
       if (target) {
         const matchedPengurus = current.pengurus.find(
@@ -1974,16 +1981,45 @@ export function useSipramukaStore() {
           (ag) => ag.nta.toUpperCase() === target.nta.toUpperCase()
         );
 
+        if (cleanTargetAgenda && target.checkin) {
+          addToast(
+            `${target.nama} sudah tercatat hadir pada ${target.waktuCheckin}.`,
+            'info'
+          );
+          return {
+            success: true,
+            pesertaId: target.id,
+            testedCode: normalized,
+            nama: target.nama,
+            waktu: target.waktuCheckin,
+            nta: target.nta,
+            organisasi: target.sangga,
+            jabatan:
+              matchedPengurus?.jabatan ||
+              (matchedPembina ? matchedPembina.jabatan || 'Pembina' : undefined),
+            acara: target.acara,
+            foto: matchedPengurus?.foto || matchedPembina?.foto || matchedAnggota?.foto,
+            ktaFotoAdjust:
+              matchedPengurus?.ktaFotoAdjust ||
+              matchedPembina?.ktaFotoAdjust ||
+              matchedAnggota?.ktaFotoAdjust,
+            kodeTiket: target.kodeTiket,
+          };
+        }
+
         setData((prev) => ({
           ...prev,
           pesertaAgenda: prev.pesertaAgenda.map((p) =>
-            p.id === target.id ? { ...p, checkin: true, waktuCheckin: waktu } : p
+            p.id === target.id
+              ? { ...p, checkin: true, waktuCheckin: waktu, statusKehadiran: 'Hadir' }
+              : p
           ),
         }));
 
         void patchFirestoreDoc('pesertaAgenda', target.id, {
           checkin: true,
           waktuCheckin: waktu,
+          statusKehadiran: 'Hadir',
         }).catch((err) => handlePersistError('check-in QR', err));
 
         addToast(`Cek-In Berhasil: ${target.nama} (${waktu})`, 'success');
@@ -2014,7 +2050,8 @@ export function useSipramukaStore() {
       const matchedPerson = matchedPengurus ?? matchedPembina ?? matchedAnggota;
 
       if (matchedPerson) {
-        const acaraName = current.agenda[0]?.nama ?? 'Kegiatan Gugus Depan';
+        const acaraName =
+          cleanTargetAgenda || current.agenda[0]?.nama || 'Kegiatan Gugus Depan';
         const orgName = matchedPengurus
           ? matchedPengurus.unit
           : matchedPembina
@@ -2031,18 +2068,36 @@ export function useSipramukaStore() {
           sangga: orgName,
           checkin: true,
           waktuCheckin: waktu,
+          statusKehadiran: 'Hadir',
         };
+
+        const matchedAgenda = current.agenda.find(
+          (ag) => (ag.nama || '').trim().toLowerCase() === acaraName.trim().toLowerCase()
+        );
 
         setData((prev) => ({
           ...prev,
           pesertaAgenda: [...prev.pesertaAgenda, newPeserta],
+          agenda:
+            matchedAgenda && cleanTargetAgenda
+              ? prev.agenda.map((ag) =>
+                  ag.id === matchedAgenda.id
+                    ? { ...ag, terdaftar: Number(ag.terdaftar || 0) + 1 }
+                    : ag
+                )
+              : prev.agenda,
         }));
 
         void upsertFirestoreDoc('pesertaAgenda', newPeserta).catch((err) =>
           handlePersistError('check-in KTA', err)
         );
+        if (matchedAgenda && cleanTargetAgenda) {
+          void patchFirestoreDoc('agenda', matchedAgenda.id, {
+            terdaftar: Number(matchedAgenda.terdaftar || 0) + 1,
+          }).catch((err) => handlePersistError('pembaruan kuota agenda', err));
+        }
 
-        addToast(`Cek-In KTA Berhasil: ${matchedPerson.nama} (${waktu})`, 'success');
+        addToast(`Absensi Berhasil: ${matchedPerson.nama} (${waktu})`, 'success');
         return {
           success: true,
           pesertaId: newPesertaId,
@@ -2063,6 +2118,71 @@ export function useSipramukaStore() {
 
       addToast(`Data "${normalized}" tidak ditemukan di database peserta maupun KTA.`, 'error');
       return { success: false, testedCode: normalized, waktu };
+    },
+    [addToast, handlePersistError]
+  );
+
+  const markPesertaAgendaIzin = useCallback(
+    (payload: {
+      acara: string;
+      nama: string;
+      nta: string;
+      sangga?: string;
+      keteranganIzin: string;
+    }) => {
+      const current = dataRef.current;
+      const acaraKey = payload.acara.trim().toLowerCase();
+      const ntaKey = normalizeNtaKey(payload.nta);
+      const nameKey = payload.nama.trim().toLowerCase();
+
+      const existing = current.pesertaAgenda.find((p) => {
+        if ((p.acara || '').trim().toLowerCase() !== acaraKey) return false;
+        if (ntaKey && ntaKey !== '-' && normalizeNtaKey(p.nta) === ntaKey) return true;
+        return (p.nama || '').trim().toLowerCase() === nameKey;
+      });
+
+      if (existing) {
+        setData((prev) => ({
+          ...prev,
+          pesertaAgenda: prev.pesertaAgenda.map((p) =>
+            p.id === existing.id
+              ? {
+                  ...p,
+                  checkin: false,
+                  statusKehadiran: 'Izin',
+                  keteranganIzin: payload.keteranganIzin,
+                }
+              : p
+          ),
+        }));
+        void patchFirestoreDoc('pesertaAgenda', existing.id, {
+          checkin: false,
+          statusKehadiran: 'Izin',
+          keteranganIzin: payload.keteranganIzin,
+        }).catch((err) => handlePersistError('status izin agenda', err));
+      } else {
+        const ticket = generateTicketCode(current.pesertaAgenda.map((p) => p.kodeTiket));
+        const item: PesertaAgenda = {
+          id: Date.now(),
+          kodeTiket: ticket.toUpperCase(),
+          nama: payload.nama,
+          nta: payload.nta || '-',
+          acara: payload.acara,
+          sangga: payload.sangga || '-',
+          checkin: false,
+          waktuCheckin: '-',
+          statusKehadiran: 'Izin',
+          keteranganIzin: payload.keteranganIzin,
+        };
+        setData((prev) => ({
+          ...prev,
+          pesertaAgenda: [...prev.pesertaAgenda, item],
+        }));
+        void upsertFirestoreDoc('pesertaAgenda', item).catch((err) =>
+          handlePersistError('status izin agenda', err)
+        );
+      }
+      addToast(`Izin untuk "${payload.acara}" berhasil dicatat.`, 'success');
     },
     [addToast, handlePersistError]
   );
@@ -2399,6 +2519,7 @@ export function useSipramukaStore() {
     updateTransaksiKeuangan,
     deleteTransaksiKeuangan,
     checkInByTicketCode,
+    markPesertaAgendaIzin,
     undoCheckIn,
     updatePengaturan,
     importFullBackup,

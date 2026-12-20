@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   collection,
@@ -15,40 +17,75 @@ import {
 import nodemailer from 'nodemailer';
 import { buildMemberWelcomeEmail } from './emailCore.js';
 
+const readServerEnv = (value?: string): string =>
+  typeof value === 'string' ? value.trim() : '';
+
+interface AppletFirebaseFile {
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId?: string;
+  measurementId?: string;
+  firestoreDatabaseId?: string;
+}
+
+function loadLocalAppletFirebaseConfig(): AppletFirebaseFile | null {
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      return JSON.parse(fs.readFileSync(configPath, 'utf8')) as AppletFirebaseFile;
+    }
+  } catch {
+    // Ignore missing or unreadable local applet config
+  }
+  return null;
+}
+
+const envServerApiKey =
+  readServerEnv(process.env.FIREBASE_API_KEY) ||
+  readServerEnv(process.env.VITE_FIREBASE_API_KEY);
+const appletFallback = envServerApiKey ? null : loadLocalAppletFirebaseConfig();
+
 const firebaseServerConfig = {
-  apiKey:
-    process.env.FIREBASE_API_KEY ||
-    process.env.VITE_FIREBASE_API_KEY ||
-    'AIzaSyDUoiEyu8GS3oOrPUB4SXE_Lg0Td5Z9jeY',
+  apiKey: envServerApiKey || readServerEnv(appletFallback?.apiKey),
   authDomain:
-    process.env.FIREBASE_AUTH_DOMAIN ||
-    process.env.VITE_FIREBASE_AUTH_DOMAIN ||
-    'sipram-dkr-selaawi.firebaseapp.com',
+    readServerEnv(process.env.FIREBASE_AUTH_DOMAIN) ||
+    readServerEnv(process.env.VITE_FIREBASE_AUTH_DOMAIN) ||
+    readServerEnv(appletFallback?.authDomain),
   projectId:
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.VITE_FIREBASE_PROJECT_ID ||
-    'sipram-dkr-selaawi',
+    readServerEnv(process.env.FIREBASE_PROJECT_ID) ||
+    readServerEnv(process.env.VITE_FIREBASE_PROJECT_ID) ||
+    readServerEnv(appletFallback?.projectId),
   storageBucket:
-    process.env.FIREBASE_STORAGE_BUCKET ||
-    process.env.VITE_FIREBASE_STORAGE_BUCKET ||
-    'sipram-dkr-selaawi.firebasestorage.app',
+    readServerEnv(process.env.FIREBASE_STORAGE_BUCKET) ||
+    readServerEnv(process.env.VITE_FIREBASE_STORAGE_BUCKET) ||
+    readServerEnv(appletFallback?.storageBucket),
   messagingSenderId:
-    process.env.FIREBASE_MESSAGING_SENDER_ID ||
-    process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
-    '274735944265',
+    readServerEnv(process.env.FIREBASE_MESSAGING_SENDER_ID) ||
+    readServerEnv(process.env.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+    readServerEnv(appletFallback?.messagingSenderId),
   appId:
-    process.env.FIREBASE_APP_ID ||
-    process.env.VITE_FIREBASE_APP_ID ||
-    '1:274735944265:web:21e2a9e3a434f704162598',
+    readServerEnv(process.env.FIREBASE_APP_ID) ||
+    readServerEnv(process.env.VITE_FIREBASE_APP_ID) ||
+    readServerEnv(appletFallback?.appId),
   measurementId:
-    process.env.FIREBASE_MEASUREMENT_ID ||
-    process.env.VITE_FIREBASE_MEASUREMENT_ID ||
-    'G-4QVZH34ER0',
+    readServerEnv(process.env.FIREBASE_MEASUREMENT_ID) ||
+    readServerEnv(process.env.VITE_FIREBASE_MEASUREMENT_ID) ||
+    readServerEnv(appletFallback?.measurementId),
 };
+
+const firebaseServerDatabaseId = envServerApiKey
+  ? readServerEnv(process.env.FIREBASE_DATABASE_ID) ||
+    readServerEnv(process.env.VITE_FIREBASE_DATABASE_ID)
+  : readServerEnv(appletFallback?.firestoreDatabaseId);
 
 const firebaseApp =
   getApps().length > 0 ? getApp() : initializeApp(firebaseServerConfig);
-const firestore = getFirestore(firebaseApp);
+const firestore = firebaseServerDatabaseId
+  ? getFirestore(firebaseApp, firebaseServerDatabaseId)
+  : getFirestore(firebaseApp);
 
 const USERS_COLLECTION = 'authUsers';
 const OTPS_COLLECTION = 'authOtps';
@@ -1029,13 +1066,13 @@ async function sendOtpEmail(options: {
   const textBody = `${heading}\n\n${intro}\n\nKode OTP: ${otpCode}\n\nKode ini berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`;
 
   const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 28px;">
+    <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 28px;">
       <div style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">SIPRAM</div>
       <h2 style="margin: 8px 0 12px; font-size: 20px; color: #FFFFFF;">${heading}</h2>
       <p style="font-size: 14px; line-height: 1.6; color: #DFC7CF; margin: 0 0 20px;">${intro}</p>
       <div style="background: #220911; border: 1px solid #800020; border-radius: 12px; padding: 18px; text-align: center; margin-bottom: 20px;">
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #B894A1; margin-bottom: 6px;">Kode Verifikasi OTP</div>
-        <div style="font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 0.25em; color: #FFFFFF;">${otpCode}</div>
+        <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 800; letter-spacing: 0.25em; color: #FFFFFF;">${otpCode}</div>
       </div>
       <p style="font-size: 12px; line-height: 1.5; color: #B894A1; margin: 0;">
         Kode berlaku selama <strong>10 menit</strong>. Abaikan email ini jika Anda tidak merasa melakukan permintaan ini.

@@ -28,9 +28,12 @@ import {
   Anggota,
   BeritaItem,
   BeritaKategori,
+  CheckInResult,
   GenderCode,
   MemberAccountProfile,
   MemberActivityCategory,
+  PartisipanKarier,
+  PeminjamanInventaris,
   PengaturanAgenda,
   PesertaAgenda,
   SipramukaData,
@@ -82,14 +85,27 @@ interface KelolaAplikasiViewProps {
   onDeleteBerita: (id: number) => void;
   onAddAgenda?: (payload: Omit<Agenda, 'id'>) => void;
   onUpdateAgenda: (id: number, updates: Partial<Agenda>) => void;
+  onDeleteAgenda?: (id: number) => void;
   onAddAnggota?: (payload: Omit<Anggota, 'id'>) => void;
   onUpdateAnggota: (id: number, updates: Partial<Anggota>) => void;
+  onAddPartisipanKarier?: (payload: Omit<PartisipanKarier, 'id'>) => void;
+  onUpdatePartisipanKarier?: (id: number, updates: Partial<PartisipanKarier>) => void;
+  onUpdatePeminjamanInventaris?: (id: number, updates: Partial<PeminjamanInventaris>) => void;
   onAddPesertaAgenda?: (
     payload: Omit<PesertaAgenda, 'id' | 'kodeTiket' | 'checkin' | 'waktuCheckin'> & {
       kodeTiket?: string;
     }
   ) => void;
+  onMarkPesertaIzin?: (payload: {
+    acara: string;
+    nama: string;
+    nta: string;
+    sangga?: string;
+    keteranganIzin: string;
+  }) => void;
   onUpdatePengaturan: (updates: Partial<PengaturanAgenda>) => void;
+  onCheckInByCode?: (kodeOrNta: string, targetAgendaName?: string) => CheckInResult;
+  onUndoCheckIn?: (pesertaId: number) => void;
   onPreviewQrScan?: (code: string) => void;
   onOpenMemberApp: (context?: {
     tab?: 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil';
@@ -141,10 +157,18 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   onUpdateBerita,
   onDeleteBerita,
   onAddAgenda,
+  onUpdateAgenda,
+  onDeleteAgenda,
   onAddAnggota,
   onUpdateAnggota,
+  onAddPartisipanKarier,
+  onUpdatePartisipanKarier,
+  onUpdatePeminjamanInventaris,
   onAddPesertaAgenda,
+  onMarkPesertaIzin,
   onUpdatePengaturan,
+  onCheckInByCode,
+  onUndoCheckIn,
   onPreviewQrScan,
   onOpenMemberApp,
   onOpenOrgApp,
@@ -264,11 +288,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 70, 50, 500, 500);
       ctx.fillStyle = '#111827';
-      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.font = 'bold 26px "Inter Variable", "Inter UI", "Inter", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`Aplikasi Anggota ${appTitle}`, canvas.width / 2, 608);
       ctx.fillStyle = '#6B7280';
-      ctx.font = '18px system-ui, sans-serif';
+      ctx.font = '18px "Inter Variable", "Inter UI", "Inter", sans-serif';
       ctx.fillText(
         data.pengaturanAgenda.namaGugusDepan || 'Pindai untuk membuka Aplikasi Anggota',
         canvas.width / 2,
@@ -748,6 +772,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             onUpdateAnggota={onUpdateAnggota}
             onAddPesertaAgenda={onAddPesertaAgenda || (() => {})}
             onAddBerita={onAddBerita}
+            onAddPartisipanKarier={onAddPartisipanKarier}
+            onUpdatePartisipanKarier={onUpdatePartisipanKarier}
+            onMarkPesertaIzin={onMarkPesertaIzin}
             onPreviewQrScan={onPreviewQrScan}
             onExitToAdminLogin={() => onSelectSubmenu('pengaturan-aplikasi')}
             onNotify={onNotify}
@@ -854,7 +881,14 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             onUpdateBerita={onUpdateBerita}
             onDeleteBerita={onDeleteBerita}
             onAddAgenda={onAddAgenda}
+            onUpdateAgenda={onUpdateAgenda}
+            onDeleteAgenda={onDeleteAgenda}
             onAddAnggota={onAddAnggota}
+            onUpdateAnggota={onUpdateAnggota}
+            onUpdatePartisipanKarier={onUpdatePartisipanKarier}
+            onUpdatePeminjamanInventaris={onUpdatePeminjamanInventaris}
+            onCheckInByCode={onCheckInByCode}
+            onUndoCheckIn={onUndoCheckIn}
             onExitToLogin={() => onSelectSubmenu('pengaturan-aplikasi')}
             onNotify={onNotify}
           />

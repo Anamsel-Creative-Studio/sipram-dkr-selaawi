@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --default-font-family: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --default-mono-font-family: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-rose-50: #fdf2f4;
   --color-rose-100: #f8dfe5;
   --color-rose-200: #eebec9;
@@ -30,6 +33,9 @@
 
 @layer base {
   html {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-variant-numeric: tabular-nums lining-nums;
     color-scheme: dark;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
@@ -862,6 +868,8 @@ html[data-theme="light"] .bg-\[\#800020\],
 html[data-theme="light"] .bg-\[\#C81E4B\],
 html[data-theme="light"] .bg-black\/55,
 html[data-theme="light"] .from-black\/80 .text-white,
+html[data-theme="light"] [role="tab"][aria-selected="true"],
+html[data-theme="light"] [role="tab"][aria-selected="true"] *,
 html[data-theme="light"] [style*="linear-gradient"],
 html[data-theme="light"] [style*="linear-gradient"] .text-white,
 html[data-theme="light"] [style*="linear-gradient"] .text-rose-100,
@@ -1901,7 +1909,7 @@ html[data-theme="light"] .ios27-notif-stack-hint {
   --mref-silver-bg: #cbd5e1;
   --mref-bronze-bg: #cd7f42;
   --mref-star-gold: #ffd23f;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
@@ -1954,6 +1962,11 @@ html[data-theme="light"] .ios27-notif-stack-hint {
 
 .member-ref-shell[data-member-theme="light"] {
   color-scheme: light;
+}
+
+.member-ref-shell.member-ref-portal-overlay {
+  background-color: rgba(0, 0, 0, 0.45);
+  background-image: none;
 }
 
 html:not([data-theme="light"]) .news-editorial {
@@ -2071,6 +2084,82 @@ html:not([data-theme="light"]) .news-editorial {
   border: 1px solid var(--mref-border);
   box-shadow: var(--mref-shadow-card);
   color: var(--mref-ink);
+}
+
+:is(.member-ref-shell, .news-editorial) .mref-modal-card,
+:is(.member-ref-shell, .news-editorial) .ios-sheet-card {
+  background: rgba(242, 242, 247, 0.99);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  box-shadow:
+    0 24px 64px -16px rgba(15, 23, 42, 0.28),
+    0 4px 16px -4px rgba(15, 23, 42, 0.08);
+  color: #1c1c1e;
+}
+
+.member-ref-shell[data-member-theme="dark"] .mref-modal-card,
+.member-ref-shell[data-member-theme="dark"] .ios-sheet-card,
+html:not([data-theme="light"]) .news-editorial .mref-modal-card,
+html:not([data-theme="light"]) .news-editorial .ios-sheet-card {
+  background: rgba(28, 28, 30, 0.985);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 28px 72px -16px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+:is(.member-ref-shell, .news-editorial) .ios-sheet-card .mref-surface-muted,
+:is(.member-ref-shell, .news-editorial) .ios-inset-card {
+  background-color: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(60, 60, 67, 0.10);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.member-ref-shell[data-member-theme="dark"] .ios-sheet-card .mref-surface-muted,
+.member-ref-shell[data-member-theme="dark"] .ios-inset-card,
+html:not([data-theme="light"]) .news-editorial .ios-sheet-card .mref-surface-muted,
+html:not([data-theme="light"]) .news-editorial .ios-inset-card {
+  background-color: #2c2c2e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+
+:is(.member-ref-shell, .news-editorial) .ios-sheet-card .mref-input {
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(60, 60, 67, 0.16);
+}
+
+.member-ref-shell[data-member-theme="dark"] .ios-sheet-card .mref-input,
+html:not([data-theme="light"]) .news-editorial .ios-sheet-card .mref-input {
+  background: #2c2c2e;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+:is(.member-ref-shell, .news-editorial) .ios-close-btn {
+  background: rgba(120, 120, 128, 0.16);
+  color: #3a3a3c;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+:is(.member-ref-shell, .news-editorial) .ios-close-btn:hover {
+  background: rgba(120, 120, 128, 0.24);
+}
+
+.member-ref-shell[data-member-theme="dark"] .ios-close-btn,
+html:not([data-theme="light"]) .news-editorial .ios-close-btn {
+  background: rgba(120, 120, 128, 0.30);
+  color: #e5e5ea;
+}
+
+.member-ref-shell[data-member-theme="dark"] .ios-close-btn:hover,
+html:not([data-theme="light"]) .news-editorial .ios-close-btn:hover {
+  background: rgba(120, 120, 128, 0.42);
 }
 
 :is(.member-ref-shell, .news-editorial) .mref-card-interactive {
@@ -2705,13 +2794,36 @@ html[data-member-active-theme="light"] .glass-modal-panel .text-\[\#ff455f\] {
   color: #9b0923 !important;
 }
 
-/* Global Inter UI enforcement for legacy inline/SVG/code numbers */
+/* Global Inter UI enforcement for every element, letter, and number without exception */
+:root,
+html,
+body,
+#root,
+.font-sans,
+.font-display,
+.font-serif,
 .font-mono,
+.tabular-nums,
 code,
 pre,
 kbd,
-samp {
+samp,
+svg,
+svg text,
+svg tspan {
   font-family: var(--font-sans) !important;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+body *,
+body *::before,
+body *::after,
+input::placeholder,
+textarea::placeholder,
+body *::placeholder {
+  font-family: var(--font-sans) !important;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-variant-numeric: tabular-nums lining-nums;
 }
 

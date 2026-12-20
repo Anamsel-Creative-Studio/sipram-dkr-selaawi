@@ -141,16 +141,16 @@ export async function downloadActivityCertificatePng(
   // Header organization
   ctx.textAlign = 'center';
   ctx.fillStyle = '#800020';
-  ctx.font = '700 22px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '700 22px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('GERAKAN PRAMUKA', width / 2, 250);
 
   ctx.fillStyle = '#4B2834';
-  ctx.font = '600 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '600 18px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText((gugusDepan || 'Gugus Depan / Kwartir Ranting').toUpperCase(), width / 2, 280);
 
   // Certificate main title
   ctx.fillStyle = '#180B10';
-  ctx.font = '800 50px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '800 50px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('SERTIFIKAT KEGIATAN', width / 2, 362);
 
   // Gold divider pill
@@ -162,33 +162,33 @@ export async function downloadActivityCertificatePng(
   ctx.stroke();
 
   ctx.fillStyle = '#8B5E00';
-  ctx.font = '700 14px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '700 14px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText(`NO. TIKET VERIFIKASI: ${peserta.kodeTiket}`, width / 2, 408);
 
   // Recipient intro
   ctx.fillStyle = '#5E424C';
-  ctx.font = '500 21px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '500 21px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('Diberikan dengan bangga kepada:', width / 2, 474);
 
   // Recipient Name
   ctx.fillStyle = '#800020';
-  ctx.font = '800 44px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '800 44px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText(peserta.nama.toUpperCase(), width / 2, 534);
 
   // NTA & Unit pill
   ctx.fillStyle = '#332027';
-  ctx.font = '600 19px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '600 19px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   const unitText = peserta.sangga ? ` · ${peserta.sangga}` : '';
   ctx.fillText(`NTA: ${peserta.nta || '-'}${unitText}`, width / 2, 572);
 
   // Participation statement
   ctx.fillStyle = '#4B363E';
-  ctx.font = '500 20px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '500 20px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('Atas partisipasi aktif dan kehadirannya sebagai Peserta pada kegiatan:', width / 2, 636);
 
   // Event Name
   ctx.fillStyle = '#180B10';
-  ctx.font = '800 32px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '800 32px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   const afterTitleY = wrapCenteredText(ctx, agenda.nama, width / 2, 692, 1140, 42, 2);
 
   // Details Card Box
@@ -217,22 +217,22 @@ export async function downloadActivityCertificatePng(
       ctx.stroke();
     }
     ctx.fillStyle = '#8E6774';
-    ctx.font = '700 12px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '700 12px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillText(c.label, cx, detailY + 42);
 
     ctx.fillStyle = '#180B10';
-    ctx.font = '700 16px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '700 16px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
     const clipped = c.val.length > 34 ? `${c.val.slice(0, 31)}...` : c.val;
     ctx.fillText(clipped, cx, detailY + 72);
   });
 
   // Footer motto & verification note
   ctx.fillStyle = '#800020';
-  ctx.font = '700 16px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '700 16px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('SATYAKU KUDARMAKAN, DARMAKU KUBAKTIKAN', width / 2, height - 122);
 
   ctx.fillStyle = '#8E6774';
-  ctx.font = '500 13px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '500 13px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText(
     `Dokumen Elektronik Terverifikasi SIPRAM · ${agenda.ambalanPenyelenggara || gugusDepan}`,
     width / 2,

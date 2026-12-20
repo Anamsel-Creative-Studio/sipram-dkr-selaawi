@@ -26,6 +26,7 @@ import {
 import { MemberLeaderboardEntry } from '../../utils/activityPoints';
 import { computeMemberBadges } from '../../utils/memberOfflineVault';
 import { getInitials } from '../shared/EditorialChrome';
+import { MemberIosModal } from './MemberIosModal';
 
 export interface PublicMemberProfileTarget {
   key: string;
@@ -118,106 +119,107 @@ export const MemberPublicProfileModal: React.FC<MemberPublicProfileModalProps> =
     window.setTimeout(() => setCopied(false), 1800);
   };
 
-  return (
+  const heroBanner = (
     <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Profil ${member.nama}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      className="relative px-5 pt-3 pb-16 text-white shrink-0"
+      style={{
+        background: 'linear-gradient(135deg, #6b001b 0%, #9b0923 52%, #b41634 100%)',
       }}
     >
-      <div className="mref-card w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[88dvh] rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col shadow-2xl border mref-hairline">
-        {/* Hero Crimson Header */}
-        <div
-          className="relative px-5 pt-6 pb-14 text-white shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #6b001b 0%, #9b0923 52%, #b41634 100%)',
-          }}
-        >
-          <div className="absolute inset-0 opacity-15 pointer-events-none" aria-hidden="true">
-            <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-white/30 blur-2xl" />
-            <div className="absolute -bottom-12 -left-10 w-40 h-40 rounded-full bg-rose-200/30 blur-2xl" />
-          </div>
-
-          <div className="relative flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/18 backdrop-blur-sm text-[11px] font-bold">
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>{member.isSelf ? 'Profil Anda' : 'Profil Anggota'}</span>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Tutup profil anggota"
-              className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 flex items-center justify-center text-white transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      <div className="flex justify-center pb-2.5 sm:hidden" aria-hidden="true">
+        <span className="w-9 h-1 rounded-full bg-white/40" />
+      </div>
+      <div className="relative flex items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold">
+          <UserCheck className="w-3.5 h-3.5" />
+          <span>{member.isSelf ? 'Profil Anda' : 'Profil Anggota'}</span>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup profil anggota"
+          className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" strokeWidth={2.5} />
+        </button>
+      </div>
+    </div>
+  );
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 pb-6 -mt-12 relative z-10 space-y-4">
-          {/* Identity Block */}
-          <div className="flex flex-col items-center text-center gap-2.5">
-            <ProfileAvatarLarge photoURL={member.photoURL} name={member.nama} />
+  return (
+    <MemberIosModal
+      isOpen={Boolean(member)}
+      onClose={onClose}
+      ariaLabel={`Profil ${member.nama}`}
+      heroBanner={heroBanner}
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full mref-crimson-btn py-2.5 rounded-full text-xs font-bold cursor-pointer"
+        >
+          Tutup Profil
+        </button>
+      }
+    >
+      {/* Identity Block */}
+      <div className="flex flex-col items-center text-center gap-2.5">
+        <ProfileAvatarLarge photoURL={member.photoURL} name={member.nama} />
 
-            <div className="space-y-1.5 max-w-full">
-              <h2 className="text-xl sm:text-[22px] font-extrabold tracking-tight mref-ink leading-tight break-words">
-                {member.nama}
-              </h2>
+        <div className="space-y-1.5 max-w-full">
+          <h2 className="text-xl sm:text-[22px] font-extrabold tracking-tight mref-ink leading-tight break-words">
+            {member.nama}
+          </h2>
 
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                <span className="mref-crimson-badge inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold">
-                  <Award className="w-3 h-3 shrink-0" />
-                  <span>{member.roleLabel}</span>
-                </span>
-                {member.hasAppAccount && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600">
-                    <ShieldCheck className="w-3 h-3 shrink-0" />
-                    <span>Terverifikasi</span>
-                  </span>
-                )}
-              </div>
-
-              <p className="text-xs font-medium mref-muted">
-                {member.ambalan}
-                {member.pangkalan && member.pangkalan !== member.ambalan
-                  ? ` · ${member.pangkalan}`
-                  : ''}
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <span className="mref-crimson-badge inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold">
+              <Award className="w-3 h-3 shrink-0" />
+              <span>{member.roleLabel}</span>
+            </span>
+            {member.hasAppAccount && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600">
+                <ShieldCheck className="w-3 h-3 shrink-0" />
+                <span>Terverifikasi</span>
+              </span>
+            )}
           </div>
 
-          {/* 3-Column Highlight Stats */}
-          <div className="rounded-2xl mref-surface-muted px-2 py-3.5 grid grid-cols-3 divide-x mref-hairline tabular-nums text-center">
-            <div className="px-2">
-              <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-accent">
-                <Star className="w-4 h-4 mref-star-gold shrink-0" />
-                <span>{totalPoints.toLocaleString('id-ID')}</span>
-              </div>
-              <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Poin Total</div>
-            </div>
-            <div className="px-2">
-              <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-ink">
-                <Trophy className="w-4 h-4 mref-accent shrink-0" />
-                <span>{member.rank && member.rank !== '-' ? `#${member.rank}` : '-'}</span>
-              </div>
-              <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Peringkat</div>
-            </div>
-            <div className="px-2">
-              <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-ink">
-                <CalendarDays className="w-4 h-4 mref-accent shrink-0" />
-                <span>{member.kegiatanCount}</span>
-              </div>
-              <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Kegiatan</div>
-            </div>
-          </div>
+          <p className="text-xs font-medium mref-muted">
+            {member.ambalan}
+            {member.pangkalan && member.pangkalan !== member.ambalan
+              ? ` · ${member.pangkalan}`
+              : ''}
+          </p>
+        </div>
+      </div>
 
-          {/* Public Scouting Details */}
-          <div className="rounded-2xl border mref-hairline overflow-hidden">
+      {/* 3-Column Highlight Stats */}
+      <div className="rounded-2xl ios-inset-card px-2 py-3.5 grid grid-cols-3 divide-x mref-hairline tabular-nums text-center">
+        <div className="px-2">
+          <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-accent">
+            <Star className="w-4 h-4 mref-star-gold shrink-0" />
+            <span>{totalPoints.toLocaleString('id-ID')}</span>
+          </div>
+          <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Poin Total</div>
+        </div>
+        <div className="px-2">
+          <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-ink">
+            <Trophy className="w-4 h-4 mref-accent shrink-0" />
+            <span>{member.rank && member.rank !== '-' ? `#${member.rank}` : '-'}</span>
+          </div>
+          <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Peringkat</div>
+        </div>
+        <div className="px-2">
+          <div className="inline-flex items-center justify-center gap-1 text-base sm:text-lg font-extrabold mref-ink">
+            <CalendarDays className="w-4 h-4 mref-accent shrink-0" />
+            <span>{member.kegiatanCount}</span>
+          </div>
+          <div className="text-[10.5px] font-semibold mref-muted mt-0.5">Kegiatan</div>
+        </div>
+      </div>
+
+      {/* Public Scouting Details */}
+      <div className="rounded-2xl ios-inset-card overflow-hidden">
             <div className="px-4 py-2.5 mref-divider flex items-center gap-2">
               <IdCard className="w-4 h-4 mref-accent shrink-0" />
               <h3 className="text-xs font-extrabold mref-ink">Informasi Kepramukaan</h3>
@@ -335,7 +337,7 @@ export const MemberPublicProfileModal: React.FC<MemberPublicProfileModalProps> =
 
           {/* Public SKU / TKK / Diklat Highlights */}
           {(member.karierItems.length > 0 || member.diklatItems.length > 0) && (
-            <div className="rounded-2xl border mref-hairline overflow-hidden">
+            <div className="rounded-2xl ios-inset-card overflow-hidden">
               <div className="px-4 py-2.5 mref-divider flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <GraduationCap className="w-4 h-4 mref-accent shrink-0" />
@@ -387,20 +389,7 @@ export const MemberPublicProfileModal: React.FC<MemberPublicProfileModalProps> =
               pada tampilan profil publik.
             </p>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3.5 border-t mref-hairline shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full mref-crimson-btn py-2.5 rounded-full text-xs font-bold cursor-pointer"
-          >
-            Tutup Profil
-          </button>
-        </div>
-      </div>
-    </div>
+    </MemberIosModal>
   );
 };
 

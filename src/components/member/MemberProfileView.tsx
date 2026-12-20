@@ -404,9 +404,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4">
       {headerRight && (
-        <div className="flex items-center justify-end gap-2 shrink-0">{headerRight}</div>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
+            Profil
+          </h1>
+          <div className="flex items-center gap-2 shrink-0">{headerRight}</div>
+        </div>
       )}
 
       {/* Responsive Layout: 1-col Mobile, 2-col Tablet & Desktop */}

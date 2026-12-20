@@ -73,7 +73,7 @@ function buildInvitationHtml(options: {
   const safeSenderEmail = options.senderEmail ? escapeHtml(options.senderEmail) : '';
 
   return `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 28px;">
+    <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 28px;">
       <div style="font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">
         ${safeGudep}
       </div>
@@ -190,7 +190,7 @@ export function buildMemberWelcomeEmail(options: {
   ].join('\n');
 
   const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 18px; padding: 28px;">
+    <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 18px; padding: 28px;">
       <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">
         Gerakan Pramuka · ${safeGudep}
       </div>
@@ -214,7 +214,7 @@ export function buildMemberWelcomeEmail(options: {
           </tr>
           <tr>
             <td style="padding: 5px 0; color: #B894A1;">No. NTA / Kode</td>
-            <td style="padding: 5px 0; font-family: monospace; font-weight: 700; color: #FDA4AF;">${safeNta}</td>
+            <td style="padding: 5px 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; color: #FDA4AF;">${safeNta}</td>
           </tr>
           <tr>
             <td style="padding: 5px 0; color: #B894A1;">Golongan &amp; SKU</td>
@@ -241,11 +241,11 @@ export function buildMemberWelcomeEmail(options: {
         <table style="width: 100%; border-collapse: collapse; font-size: 13px; background: #14050A; border: 1px solid #4E2231; border-radius: 10px;">
           <tr>
             <td style="padding: 10px 14px; color: #B894A1; width: 140px; border-bottom: 1px solid #2C101A;">Username</td>
-            <td style="padding: 10px 14px; font-family: monospace; font-size: 15px; font-weight: 700; color: #FFFFFF; border-bottom: 1px solid #2C101A;">${safeUsername}</td>
+            <td style="padding: 10px 14px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #FFFFFF; border-bottom: 1px solid #2C101A;">${safeUsername}</td>
           </tr>
           <tr>
             <td style="padding: 10px 14px; color: #B894A1;">Password Default</td>
-            <td style="padding: 10px 14px; font-family: monospace; font-size: 15px; font-weight: 700; color: #FDA4AF;">${safePassword}</td>
+            <td style="padding: 10px 14px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #FDA4AF;">${safePassword}</td>
           </tr>
         </table>
         <p style="font-size: 11px; color: #B894A1; margin: 10px 0 0; line-height: 1.5;">
@@ -363,7 +363,7 @@ export async function handleEmailAction(
       const gudepName = settings.namaGugusDepan?.trim() || 'DKR Selaawi';
       const subject = `Uji Coba Email Otomatis SIPRAM — ${gudepName}`;
       const textBody = `Halo ${session.sub || 'Admin'},\n\nIni adalah email uji coba dari sistem SIPRAM (${gudepName}). Pengiriman otomatis username & password default anggota baru siap digunakan.`;
-      const htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 24px;"><div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">SIPRAM · ${escapeHtml(gudepName)}</div><h2 style="margin: 8px 0 10px; font-size: 19px; color: #FFFFFF;">Email Uji Coba Berhasil Terkirim</h2><p style="font-size: 13px; line-height: 1.6; color: #DFC7CF; margin: 0;">Halo <strong>${escapeHtml(session.sub || 'Admin')}</strong>,<br/>Konfigurasi pengiriman email SIPRAM aktif dan siap mengirim username serta password default secara otomatis setiap kali anggota baru mendaftar.</p></div>`;
+      const htmlBody = `<div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 24px;"><div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">SIPRAM · ${escapeHtml(gudepName)}</div><h2 style="margin: 8px 0 10px; font-size: 19px; color: #FFFFFF;">Email Uji Coba Berhasil Terkirim</h2><p style="font-size: 13px; line-height: 1.6; color: #DFC7CF; margin: 0;">Halo <strong>${escapeHtml(session.sub || 'Admin')}</strong>,<br/>Konfigurasi pengiriman email SIPRAM aktif dan siap mengirim username serta password default secara otomatis setiap kali anggota baru mendaftar.</p></div>`;
 
       if (hasDirectServerMail) {
         await sendTransactionalEmail({

@@ -12,13 +12,12 @@ import {
   Lock,
   Moon,
   Shield,
-  Smartphone,
   Sun,
   User,
   UserPlus,
   Users,
 } from 'lucide-react';
-import { auth, ALLOWED_UIDS } from '../../firebase';
+import { auth, ALLOWED_UIDS, isFirebaseConfigured } from '../../firebase';
 import {
   AccountType,
   ManagedMenuId,
@@ -51,6 +50,7 @@ interface LoginViewProps {
   namaGugusDepan: string;
   themeMode: 'dark' | 'light';
   initialRole?: LoginRole;
+  initialIdentifier?: string;
   onToggleTheme: (mode: 'dark' | 'light') => void;
   onAuthenticated: (session: AuthSession) => void;
   onMemberAuthenticated?: (session: {
@@ -63,8 +63,6 @@ interface LoginViewProps {
     username: string;
     memberProfile: MemberAccountProfile;
   }) => void;
-  onOpenMemberApp?: () => void;
-  onOpenOrgApp?: () => void;
   onOpenPublicForm?: () => void;
 }
 
@@ -72,45 +70,33 @@ const ROLE_OPTIONS: Array<{
   id: LoginRole;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  heading: string;
-  subtitle: string;
   identifierLabel: string;
   identifierPlaceholder: string;
   submitLabel: string;
-  badgeText: string;
 }> = [
   {
     id: 'admin',
     label: 'Admin',
     icon: Shield,
-    heading: 'Masuk Dashboard Admin',
-    subtitle: 'Gunakan akun Firebase Admin terdaftar untuk mengelola sistem.',
     identifierLabel: 'Email Admin',
     identifierPlaceholder: 'admin@domain.com',
     submitLabel: 'Masuk ke Dashboard',
-    badgeText: 'Autentikasi Firebase Auth',
   },
   {
     id: 'organisasi',
     label: 'Organisasi',
     icon: Building2,
-    heading: 'Masuk Aplikasi Organisasi',
-    subtitle: 'Akses portal Ambalan/Organisasi untuk kelola berita & agenda.',
     identifierLabel: 'Username / Email Organisasi',
     identifierPlaceholder: 'ambalan.diponegoro atau email',
     submitLabel: 'Masuk Aplikasi Organisasi',
-    badgeText: 'Akun Organisasi / Ambalan',
   },
   {
     id: 'anggota',
     label: 'Anggota',
     icon: Users,
-    heading: 'Masuk Aplikasi Anggota',
-    subtitle: 'Akses KTA digital, agenda, direktori, dan poin keaktifan.',
     identifierLabel: 'Username / Email / NTA Anggota',
     identifierPlaceholder: 'username, email, atau nomor NTA',
     submitLabel: 'Masuk Aplikasi Anggota',
-    badgeText: 'Akun Terdaftar Anggota',
   },
 ];
 
@@ -120,15 +106,14 @@ const inputLightClass =
   'w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:border-[#800020] transition-colors';
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  namaGugusDepan,
+  namaGugusDepan: _namaGugusDepan,
   themeMode,
   initialRole = 'admin',
+  initialIdentifier = '',
   onToggleTheme,
   onAuthenticated,
   onMemberAuthenticated,
   onOrgAuthenticated,
-  onOpenMemberApp,
-  onOpenOrgApp,
   onOpenPublicForm,
 }) => {
   const [selectedRole, setSelectedRole] = useState<LoginRole>(initialRole);
@@ -137,7 +122,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   );
 
   // Login state
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [loginPassword, setLoginPassword] = useState('');
   const [failedAttempts, setFailedAttempts] = useState(0);
 
@@ -145,7 +130,24 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [infoMsg, setInfoMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState(() =>
+    initialIdentifier
+      ? 'Username Anda sudah diisi otomatis. Masukkan kata sandi akun Anda untuk masuk.'
+      : ''
+  );
+
+  useEffect(() => {
+    setSelectedRole(initialRole);
+  }, [initialRole]);
+
+  useEffect(() => {
+    if (initialIdentifier) {
+      setIdentifier(initialIdentifier);
+      setInfoMsg(
+        'Username Anda sudah diisi otomatis. Masukkan kata sandi akun Anda untuk masuk.'
+      );
+    }
+  }, [initialIdentifier]);
 
   const handleSelectRole = (role: LoginRole) => {
     setSelectedRole(role);
@@ -200,6 +202,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setSubmitting(true);
     try {
       if (selectedRole === 'admin') {
+        if (!isFirebaseConfigured) {
+          setErrorMsg(
+            'Konfigurasi Firebase (VITE_FIREBASE_API_KEY / VITE_FIREBASE_PROJECT_ID) belum tersedia di environment.'
+          );
+          setSubmitting(false);
+          return;
+        }
+
         const userCredential = await signInWithEmailAndPassword(auth, cleanIdentifier, loginPassword);
         const firebaseUser = userCredential.user;
 
@@ -208,7 +218,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
         if (
           !isOwnerEmail &&
           ALLOWED_UIDS.length > 0 &&
-          !ALLOWED_UIDS.includes('UID_ORANG_1') &&
           !ALLOWED_UIDS.includes(firebaseUser.uid)
         ) {
           console.warn('LoginView: signOut triggered - technical reason: uid_not_allowed', {
@@ -276,17 +285,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
         }
         if (onOrgAuthenticated) {
           onOrgAuthenticated(sessionPayload);
-        } else {
-          onOpenOrgApp?.();
         }
         return;
       }
 
       if (onMemberAuthenticated) {
         onMemberAuthenticated(sessionPayload);
-      } else {
-        onOpenMemberApp?.();
       }
+      return;
     } catch (err: any) {
       const nextAttempts = failedAttempts + 1;
       setFailedAttempts(nextAttempts);
@@ -298,6 +304,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
         msg = 'Terlalu banyak percobaan masuk yang gagal. Silakan coba beberapa saat lagi.';
       } else if (code === 'auth/invalid-email') {
         msg = 'Format alamat email tidak valid.';
+      } else if (code === 'auth/invalid-api-key') {
+        msg = 'Kunci API Firebase tidak valid. Periksa konfigurasi VITE_FIREBASE_API_KEY.';
       } else if (err?.message) {
         msg = err.message;
       }
@@ -345,7 +353,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   return (
     <div
-      className={`relative min-h-screen w-full overflow-y-auto app-glass-canvas flex flex-col justify-between p-4 sm:p-6 ${
+      className={`font-sans relative min-h-screen w-full overflow-y-auto app-glass-canvas flex flex-col justify-between p-4 sm:p-6 ${
         isLight ? 'text-slate-900' : 'text-[#F8EEF1]'
       }`}
     >
@@ -375,18 +383,22 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       <div className="relative z-10 w-full max-w-md mx-auto my-6 sm:my-8">
         <div
-          className={`rounded-3xl border p-6 sm:p-7 space-y-5 backdrop-blur-2xl shadow-xl ${
+          style={{
+            backdropFilter: 'blur(26px) saturate(165%)',
+            WebkitBackdropFilter: 'blur(26px) saturate(165%)',
+          }}
+          className={`rounded-3xl p-6 sm:p-7 space-y-5 backdrop-blur-2xl transition-colors ${
             isLight
-              ? 'bg-white/95 border-slate-200/90 text-slate-900'
-              : 'bg-[#1F0B12]/95 border-[#3D1A26] text-[#F8EEF1]'
+              ? 'bg-white/70 text-slate-900 shadow-[0_20px_48px_-14px_rgba(15,23,42,0.14)]'
+              : 'bg-[#180B10]/65 text-[#F8EEF1] shadow-[0_24px_52px_-14px_rgba(0,0,0,0.62)]'
           }`}
         >
-          {/* Brand Header with solid crisp white logo tile */}
+          {/* Brand Header (borderless transparent logo) */}
           <div className="flex flex-col items-center text-center space-y-3">
-            <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200/90 shadow-md flex items-center justify-center p-2">
+            <div className="flex items-center justify-center">
               <RamyaLogo
                 alt="Logo Ramya Ratgata Selaawi"
-                className="w-full h-full object-contain"
+                className="h-16 w-auto object-contain"
               />
             </div>
             <div>
@@ -395,17 +407,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   isLight ? 'text-slate-900' : 'text-white'
                 }`}
               >
-                SIPRAM
+                Masuk ke SIPRAM
               </h1>
               <p className={`text-xs mt-1 ${isLight ? 'text-slate-500' : 'text-[#B894A1]'}`}>
-                Sistem Informasi Manajemen & Portal Satu Pintu
-              </p>
-              <p
-                className={`text-[11px] font-semibold mt-0.5 ${
-                  isLight ? 'text-[#800020]' : 'text-rose-300'
-                }`}
-              >
-                {namaGugusDepan}
+                Gunakan username/email dan password Anda.
               </p>
             </div>
           </div>
@@ -432,7 +437,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   onClick={() => handleSelectRole(role.id)}
                   className={`relative flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                     active
-                      ? 'text-white'
+                      ? '!text-white'
                       : isLight
                         ? 'text-slate-600 hover:text-slate-900'
                         : 'text-[#B894A1] hover:text-white'
@@ -445,8 +450,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] shadow-sm"
                     />
                   )}
-                  <Icon className="relative z-10 w-3.5 h-3.5 shrink-0" />
-                  <span className="relative z-10 truncate">{role.label}</span>
+                  <Icon
+                    className={`relative z-10 w-3.5 h-3.5 shrink-0 transition-colors ${
+                      active ? '!text-white' : ''
+                    }`}
+                  />
+                  <span
+                    className={`relative z-10 truncate transition-colors ${
+                      active ? '!text-white' : ''
+                    }`}
+                  >
+                    {role.label}
+                  </span>
                 </button>
               );
             })}
@@ -486,16 +501,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
             )}
 
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <h2
-                  className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}
-                >
-                  {activeRoleMeta.heading}
-                </h2>
-                <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-[#B894A1]'}`}>
-                  {activeRoleMeta.subtitle}
-                </p>
-              </div>
 
               <div className="space-y-1.5">
                 <label
@@ -594,75 +599,27 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </button>
               )}
 
-              <div className="flex items-center justify-between gap-2 text-[11px] pt-0.5">
-                <span className={isLight ? 'text-slate-400' : 'text-[#9C7683]'}>
-                  Portal Satu Pintu SIPRAM
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 ${
-                    isLight ? 'text-slate-500' : 'text-[#B894A1]'
-                  }`}
-                >
-                  <Shield className={`w-3 h-3 shrink-0 ${isLight ? 'text-[#800020]' : 'text-rose-300'}`} />
-                  <span>{activeRoleMeta.badgeText}</span>
-                </span>
-              </div>
             </form>
           </div>
 
-          {(onOpenPublicForm || onOpenMemberApp || onOpenOrgApp) && (
+          {onOpenPublicForm && (
             <div
               className={`border-t pt-4 space-y-2 ${
                 isLight ? 'border-slate-200' : 'border-[#331520]'
               }`}
             >
-              {onOpenPublicForm && (
-                <button
-                  type="button"
-                  onClick={onOpenPublicForm}
-                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    isLight
-                      ? 'bg-rose-50 border-rose-200 text-[#800020] hover:bg-rose-100'
-                      : 'bg-gradient-to-r from-[#800020]/45 to-[#4C0519]/45 border-[#800020]/45 hover:border-rose-400 text-white'
-                  }`}
-                >
-                  <UserPlus className="w-4 h-4 shrink-0" />
-                  <span>Daftar Anggota Baru (Formulir Terbuka Tanpa Login)</span>
-                </button>
-              )}
-
-              {(onOpenMemberApp || onOpenOrgApp) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {onOpenOrgApp && (
-                    <button
-                      type="button"
-                      onClick={onOpenOrgApp}
-                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
-                        isLight
-                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                          : 'bg-[#16070C] border-[#4E2231] hover:border-[#6A2D41] text-[#FAF2F5]'
-                      }`}
-                    >
-                      <Building2 className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-[#800020]' : 'text-rose-300'}`} />
-                      <span>Portal Organisasi</span>
-                    </button>
-                  )}
-                  {onOpenMemberApp && (
-                    <button
-                      type="button"
-                      onClick={onOpenMemberApp}
-                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
-                        isLight
-                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                          : 'bg-[#16070C] border-[#4E2231] hover:border-[#6A2D41] text-[#FAF2F5]'
-                      }`}
-                    >
-                      <Smartphone className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-[#800020]' : 'text-rose-300'}`} />
-                      <span>Portal Anggota</span>
-                    </button>
-                  )}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={onOpenPublicForm}
+                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  isLight
+                    ? 'bg-rose-50 border-rose-200 text-[#800020] hover:bg-rose-100'
+                    : 'bg-gradient-to-r from-[#800020]/45 to-[#4C0519]/45 border-[#800020]/45 hover:border-rose-400 text-white'
+                }`}
+              >
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span>Daftar Anggota Baru</span>
+              </button>
             </div>
           )}
         </div>
