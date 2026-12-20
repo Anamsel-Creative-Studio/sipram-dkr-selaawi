@@ -163,6 +163,33 @@ export function isMemberAppQueryRoute(): boolean {
 }
 
 /**
+ * Checks whether the current browser URL explicitly targets the Organization App portal
+ * (e.g. ?app=organisasi, ?app=org, ?app=ambalan, or /organisasi).
+ */
+export function isOrgAppQueryRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isPublicRegistrationRoute()) return false;
+  try {
+    const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+    if (
+      pathname === '/organisasi' ||
+      pathname === '/org' ||
+      pathname === '/ambalan' ||
+      pathname === '/aplikasi-organisasi'
+    ) {
+      return true;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const appParam = (params.get('app') || params.get('mode') || params.get('portal') || '')
+      .trim()
+      .toLowerCase();
+    return appParam === 'organisasi' || appParam === 'org' || appParam === 'ambalan';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Builds the canonical public member form URL for QR codes and sharing.
  * Priority:
  * 1. Explicit customOrigin (e.g. saved in settings.publicFormBaseUrl)

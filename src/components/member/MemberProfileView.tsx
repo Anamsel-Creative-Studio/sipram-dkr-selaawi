@@ -8,9 +8,11 @@ import {
   IdCard,
   Info,
   LogOut,
+  MessageSquarePlus,
   Pencil,
   Settings,
   Shield,
+  Sparkles,
   Trophy,
   User as UserIcon,
   Users,
@@ -29,18 +31,34 @@ interface MemberProfileViewProps {
   isGuestPreview: boolean;
   previewPickerSlot?: React.ReactNode;
   headerRight?: React.ReactNode;
-  subView: 'menu' | 'data-anggota' | 'kta' | 'karier' | 'iuran' | 'inventaris' | 'pengaturan';
+  subView:
+    | 'menu'
+    | 'data-anggota'
+    | 'kta'
+    | 'direktori'
+    | 'pencapaian'
+    | 'karier'
+    | 'iuran'
+    | 'inventaris'
+    | 'aspirasi'
+    | 'pengaturan';
   subViewContent?: React.ReactNode;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
   unpaidIuranCount?: number;
   karierCount?: number;
+  totalMembersCount?: number;
+  unlockedBadgesCount?: number;
+  profileCompletionPct?: number;
   offlineSavedLabel?: string;
   onEditAvatar: () => void;
   onOpenDataDiri: () => void;
   onOpenKta: () => void;
+  onOpenDirektori: () => void;
+  onOpenPencapaian: () => void;
   onOpenKarier: () => void;
   onOpenIuran: () => void;
   onOpenInventaris: () => void;
+  onOpenAspirasi: () => void;
   onOpenLeaderboard: () => void;
   onOpenRiwayatKegiatan: () => void;
   onOpenPengaturan: () => void;
@@ -104,13 +122,19 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   previewViewport = 'desktop',
   unpaidIuranCount = 0,
   karierCount = 0,
+  totalMembersCount = 0,
+  unlockedBadgesCount = 0,
+  profileCompletionPct = 100,
   offlineSavedLabel,
   onEditAvatar,
   onOpenDataDiri,
   onOpenKta,
+  onOpenDirektori,
+  onOpenPencapaian,
   onOpenKarier,
   onOpenIuran,
   onOpenInventaris,
+  onOpenAspirasi,
   onOpenLeaderboard,
   onOpenRiwayatKegiatan,
   onOpenPengaturan,
@@ -135,6 +159,26 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       onClick: onOpenKta,
     },
     {
+      id: 'direktori',
+      title: 'Direktori Anggota',
+      desc:
+        totalMembersCount > 0
+          ? `Lihat profil ${totalMembersCount} anggota Pramuka lainnya`
+          : 'Jelajahi & lihat profil sesama anggota',
+      icon: Users,
+      onClick: onOpenDirektori,
+    },
+    {
+      id: 'pencapaian',
+      title: 'Pencapaian & Misi',
+      desc:
+        unlockedBadgesCount > 0
+          ? `${unlockedBadgesCount} lencana diraih · Misi & target poin`
+          : 'Progres misi harian, lencana & rincian poin',
+      icon: Sparkles,
+      onClick: onOpenPencapaian,
+    },
+    {
       id: 'karier',
       title: 'SKU, TKK & Diklat',
       desc:
@@ -143,6 +187,13 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           : 'Pantau kemajuan SKU, TKK & ajukan ujian',
       icon: GraduationCap,
       onClick: onOpenKarier,
+    },
+    {
+      id: 'aspirasi',
+      title: 'Izin, Surat & Aspirasi',
+      desc: 'Ajukan izin kegiatan, surat, atau masukan',
+      icon: MessageSquarePlus,
+      onClick: onOpenAspirasi,
     },
     {
       id: 'iuran',
@@ -164,8 +215,8 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     },
     {
       id: 'prestasi',
-      title: 'Prestasi & Pencapaian',
-      desc: 'Daftar prestasi, lencana & rincian poin Anda',
+      title: 'Papan Peringkat',
+      desc: 'Lihat leaderboard & posisi keaktifan Anda',
       icon: Award,
       onClick: onOpenLeaderboard,
     },
@@ -256,6 +307,32 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           <span className="text-[11px] font-medium mref-muted">Kegiatan</span>
         </button>
       </div>
+
+      {/* Kelengkapan Profil Bar when below 100% */}
+      {profileCompletionPct < 100 && (
+        <button
+          type="button"
+          onClick={onOpenDataDiri}
+          className="w-full mref-card rounded-2xl p-3.5 text-left space-y-2 hover:opacity-95 transition-opacity cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold mref-ink">Kelengkapan Profil</span>
+            <span className="font-extrabold mref-accent tabular-nums">{profileCompletionPct}%</span>
+          </div>
+          <div className="w-full h-2 rounded-full mref-surface-muted overflow-hidden">
+            <div
+              style={{
+                width: `${profileCompletionPct}%`,
+                background: 'var(--mref-accent-gradient)',
+              }}
+              className="h-full rounded-full transition-all duration-500"
+            />
+          </div>
+          <p className="text-[11px] mref-muted">
+            Ketuk untuk melengkapi data diri &amp; raih bonus poin profil lengkap.
+          </p>
+        </button>
+      )}
 
       {/* Optional Guest Preview Member Picker */}
       {previewPickerSlot && <div className="w-full">{previewPickerSlot}</div>}

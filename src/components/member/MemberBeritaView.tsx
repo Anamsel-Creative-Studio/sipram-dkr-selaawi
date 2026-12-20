@@ -5,13 +5,16 @@ import {
   Building2,
   CalendarDays,
   ChevronRight,
+  Clock,
   Flame,
   MapPin,
   Megaphone,
+  MessageSquarePlus,
   Newspaper,
   PenSquare,
   Plus,
   Search,
+  Sparkles,
   Star,
   Trophy,
   Upload,
@@ -53,6 +56,7 @@ interface MemberBeritaViewProps {
   isAmbalanAccount?: boolean;
   ambalanName?: string;
   pangkalanName?: string;
+  memberName?: string;
   dailyStreak?: number;
   readBeritaCount?: number;
   userTotalPoints?: number;
@@ -62,6 +66,9 @@ interface MemberBeritaViewProps {
   onFocusAgenda: (agendaId: number) => void;
   onOpenAgendaTab: () => void;
   onOpenLeaderboardTab?: () => void;
+  onOpenAchievements?: () => void;
+  onOpenDirectory?: () => void;
+  onOpenAspirasi?: () => void;
   onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void;
   headerRight?: React.ReactNode;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
@@ -112,6 +119,14 @@ function formatShortDate(isoDate?: unknown): string {
   }
 }
 
+function estimateReadMinutes(item: BeritaItem): number {
+  const words = `${item.judul || ''} ${item.ringkasan || ''} ${item.isi || ''}`
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 180));
+}
+
 export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   newsItems,
   filteredNews,
@@ -125,6 +140,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   isAmbalanAccount = false,
   ambalanName,
   pangkalanName,
+  memberName,
   dailyStreak = 0,
   readBeritaCount = 0,
   userTotalPoints = 0,
@@ -133,11 +149,15 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   onFocusAgenda,
   onOpenAgendaTab,
   onOpenLeaderboardTab,
+  onOpenAchievements,
+  onOpenDirectory,
+  onOpenAspirasi,
   onNotify,
   headerRight,
   previewViewport = 'desktop',
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [sumberFilter, setSumberFilter] = useState<'Semua' | 'Kwartir' | 'Ambalan'>('Semua');
   const [composerOpen, setComposerOpen] = useState(false);
@@ -172,6 +192,20 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   useEffect(() => {
     setSlideIndex(0);
   }, [selectedCategory, search, sumberFilter]);
+
+  useEffect(() => {
+    if (heroPaused || featuredSlides.length <= 1) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSlideIndex((curr) => (curr + 1) % featuredSlides.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [heroPaused, featuredSlides.length]);
 
   const handleNextSlide = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -397,6 +431,62 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
         </div>
       )}
 
+      {/* Compact Member Summary & Quick Shortcuts */}
+      {(onOpenAchievements || onOpenDirectory || onOpenAspirasi) && (
+        <div className="mref-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-extrabold mref-ink tabular-nums">
+              <span className="inline-flex items-center gap-1 text-amber-600">
+                <Flame className="w-3.5 h-3.5" />
+                {dailyStreak}h
+              </span>
+              <span className="opacity-30">|</span>
+              <span className="inline-flex items-center gap-1 mref-accent">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                {userTotalPoints.toLocaleString('id-ID')}
+              </span>
+            </div>
+            {memberName && (
+              <span className="text-xs mref-muted truncate hidden sm:inline">
+                Halo, <strong className="mref-ink">{memberName.split(' ')[0]}</strong>
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
+            {onOpenAchievements && (
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3 mref-accent" />
+                Misi
+              </button>
+            )}
+            {onOpenAspirasi && (
+              <button
+                type="button"
+                onClick={onOpenAspirasi}
+                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
+              >
+                <MessageSquarePlus className="w-3 h-3 mref-accent" />
+                Izin/Aspirasi
+              </button>
+            )}
+            {onOpenDirectory && (
+              <button
+                type="button"
+                onClick={onOpenDirectory}
+                className="mref-pill inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer"
+              >
+                <Users className="w-3 h-3 mref-accent" />
+                Anggota
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Main Content Layout: 1-col Mobile, Full Hero + 2-col Tablet, Hero + Right Rail Desktop */}
       {!activeHero ? (
         <div className="mref-card rounded-3xl p-10 text-center space-y-2.5">
@@ -418,6 +508,8 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
             <div className="space-y-3">
               <article
                 onClick={() => onOpenArticle(activeHero)}
+                onMouseEnter={() => setHeroPaused(true)}
+                onMouseLeave={() => setHeroPaused(false)}
                 className="group relative rounded-[24px] overflow-hidden aspect-[16/11.5] sm:aspect-[16/9] lg:aspect-[16/8.6] cursor-pointer"
                 style={{
                   boxShadow:
@@ -445,10 +537,16 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 <div className="mref-hero-overlay absolute inset-0 p-4 sm:p-6 flex flex-col justify-end">
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-2">
-                      <span className="mref-hero-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                        <span>{activeHero.unggulan ? 'Berita Utama' : activeHero.kategori}</span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mref-hero-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          <span>{activeHero.unggulan ? 'Berita Utama' : activeHero.kategori}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/35 backdrop-blur-sm text-white/90 text-[10.5px] font-semibold">
+                          <Clock className="w-3 h-3" />
+                          {estimateReadMinutes(activeHero)} mnt baca
+                        </span>
+                      </div>
 
                       <h2 className="text-[19px] sm:text-2xl font-extrabold leading-[1.22] tracking-tight line-clamp-2 [text-wrap:balance]">
                         {activeHero.judul}
@@ -510,6 +608,42 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Mobile/Tablet Upcoming Agendas Horizontal Strip */}
+            {safeUpcomingAgendas.length > 0 && (
+              <div className="xl:hidden space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-xs font-extrabold mref-ink">Agenda Terdekat</span>
+                  <button
+                    type="button"
+                    onClick={onOpenAgendaTab}
+                    className="text-[11px] font-bold mref-accent cursor-pointer"
+                  >
+                    Semua Agenda →
+                  </button>
+                </div>
+                <div className="flex items-stretch gap-2.5 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
+                  {safeUpcomingAgendas.slice(0, 4).map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => onFocusAgenda(ev.id)}
+                      className="mref-card rounded-2xl p-3 flex items-center gap-2.5 shrink-0 w-[235px] text-left cursor-pointer hover:opacity-90 transition-opacity"
+                    >
+                      <div className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                        <CalendarDays className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold mref-ink truncate">{ev.nama}</div>
+                        <div className="text-[10.5px] mref-muted truncate tabular-nums">
+                          {formatShortDate(ev.tanggal)}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Secondary News Card List */}
             {listItems.length > 0 && (

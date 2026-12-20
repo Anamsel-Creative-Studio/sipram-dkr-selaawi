@@ -44,6 +44,7 @@ interface MemberLeaderboardViewProps {
   karierCount?: number;
   diklatCount?: number;
   onSelectEntry?: (entry: MemberLeaderboardEntry) => void;
+  onOpenDirectory?: () => void;
   headerRight?: React.ReactNode;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
@@ -196,6 +197,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   karierCount = 0,
   diklatCount = 0,
   onSelectEntry,
+  onOpenDirectory,
   headerRight,
   previewViewport = 'desktop',
 }) => {
@@ -637,19 +639,31 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               </div>
             </div>
 
-            {totalBaseRowsCount > 5 && (
-              <button
-                type="button"
-                onClick={() => setShowAllRows((prev) => !prev)}
-                className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
-              >
-                <span>{showAllRows ? 'Ringkas' : 'Lihat Semua'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {!hasMoreRows && totalBaseRowsCount <= 5 && (
-              <span className="text-xs font-bold mref-muted tabular-nums">Semua tampil</span>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {onOpenDirectory && (
+                <button
+                  type="button"
+                  onClick={onOpenDirectory}
+                  className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 mref-accent" />
+                  <span className="hidden sm:inline">Direktori</span>
+                </button>
+              )}
+              {totalBaseRowsCount > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllRows((prev) => !prev)}
+                  className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                >
+                  <span>{showAllRows ? 'Ringkas' : 'Lihat Semua'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {!hasMoreRows && totalBaseRowsCount <= 5 && !onOpenDirectory && (
+                <span className="text-xs font-bold mref-muted tabular-nums">Semua tampil</span>
+              )}
+            </div>
           </div>
 
           {/* Search Bar */}

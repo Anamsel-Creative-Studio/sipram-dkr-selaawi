@@ -9,7 +9,9 @@ import {
   ArrowRight,
   Award,
   Bell,
+  BellRing,
   CalendarDays,
+  CalendarPlus,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -18,6 +20,7 @@ import {
   Eye,
   EyeOff,
   FileBadge2,
+  Fingerprint,
   Flame,
   IdCard,
   KeyRound,
@@ -29,8 +32,11 @@ import {
   Pencil,
   Printer,
   QrCode,
+  ScanFace,
   Settings,
   Shield,
+  ShieldCheck,
+  Smartphone,
   Star,
   Sun,
   Ticket,
@@ -40,6 +46,7 @@ import {
   UserCheck,
   UserPlus,
   User as UserIcon,
+  Users,
   Wallet,
   WifiOff,
 } from 'lucide-react';
@@ -87,10 +94,33 @@ import {
   saveSeenAnnouncement,
 } from '../../utils/memberNotifications';
 import { loadMemberOfflineVault, saveMemberOfflineVault } from '../../utils/memberOfflineVault';
+import {
+  BiometricCapability,
+  BiometricPreference,
+  enrollBiometricDeviceLock,
+  enrollBiometricServer,
+  getBiometricCapability,
+  loadBiometricPreference,
+  revokeBiometricCredential,
+  updateBiometricPreference,
+  verifyBiometricServerLogin,
+  verifyLocalDeviceBiometric,
+} from '../../utils/biometricAuth';
 import { Modal } from '../Modal';
 import { RamyaLogo, ShinyAppLogo } from '../RamyaLogo';
 import { MemberBeritaView } from '../member/MemberBeritaView';
 import { MemberBottomDock, MemberDesktopSidebar } from '../member/MemberNavigation';
+import {
+  buildPublicMemberTarget,
+  type PublicMemberProfileTarget,
+} from '../member/MemberPublicProfileModal';
+import {
+  MemberAgendaCalendarPanel,
+  downloadAgendaIcsFile,
+  getDaysUntilAgenda,
+  loadAgendaReminders,
+  saveAgendaReminders,
+} from '../member/MemberAgendaCalendarPanel';
 
 const KartuAnggotaVirtual = lazy(() =>
   import('../KartuAnggotaVirtual').then((m) => ({ default: m.KartuAnggotaVirtual }))
@@ -121,15 +151,36 @@ const MemberProfileView = lazy(() =>
 const MemberQrScannerModal = lazy(() =>
   import('../member/MemberQrScannerModal').then((m) => ({ default: m.MemberQrScannerModal }))
 );
+const MemberDirectorySubView = lazy(() =>
+  import('../member/MemberDirectorySubView').then((m) => ({ default: m.MemberDirectorySubView }))
+);
+const MemberPublicProfileModal = lazy(() =>
+  import('../member/MemberPublicProfileModal').then((m) => ({
+    default: m.MemberPublicProfileModal,
+  }))
+);
+const MemberAchievementsSubView = lazy(() =>
+  import('../member/MemberAchievementsSubView').then((m) => ({
+    default: m.MemberAchievementsSubView,
+  }))
+);
+const MemberAspirasiSubView = lazy(() =>
+  import('../member/MemberAspirasiSubView').then((m) => ({
+    default: m.MemberAspirasiSubView,
+  }))
+);
 
 export type MemberTabId = 'beranda' | 'agenda' | 'notifikasi' | 'leaderboard' | 'profil';
 export type MemberProfileSubView =
   | 'menu'
   | 'data-anggota'
   | 'kta'
+  | 'direktori'
+  | 'pencapaian'
   | 'karier'
   | 'iuran'
   | 'inventaris'
+  | 'aspirasi'
   | 'pengaturan';
 
 interface MemberAppViewProps {
@@ -477,6 +528,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [agendaSearch, setAgendaSearch] = useState('');
   const [agendaStatusFilter, setAgendaStatusFilter] = useState<'Semua' | Agenda['status']>('Semua');
   const [agendaLevelFilter, setAgendaLevelFilter] = useState<'Semua' | 'Kwartir' | 'Ambalan'>('Semua');
+  const [agendaSelectedDate, setAgendaSelectedDate] = useState<string | null>(null);
+  const [showAgendaCalendar, setShowAgendaCalendar] = useState(true);
+  const [agendaReminderIds, setAgendaReminderIds] = useState<number[]>(() =>
+    loadAgendaReminders()
+  );
   const [highlightedAgendaId, setHighlightedAgendaId] = useState<number | null>(null);
   const agendaCardRefs = useRef<Record<number, HTMLElement | null>>({});
   const [selectedTicketModal, setSelectedTicketModal] = useState<{
@@ -518,6 +574,51 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [isOfflineDevice, setIsOfflineDevice] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
+  const [selectedPublicMember, setSelectedPublicMember] =
+    useState<PublicMemberProfileTarget | null>(null);
+
+  // Biometric (Fingerprint / Face ID) state
+  const [biometricCap, setBiometricCap] = useState<BiometricCapability | null>(null);
+  const [biometricPref, setBiometricPref] = useState<BiometricPreference | null>(() =>
+    loadBiometricPreference()
+  );
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [biometricLocked, setBiometricLocked] = useState(false);
+  const lastHiddenAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getBiometricCapability().then((cap) => {
+      if (active) setBiometricCap(cap);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-lock when returning to app from background if enabled
+  useEffect(() => {
+    if (isPreviewMode || !biometricPref?.enabled || !biometricPref.autoLockEnabled) return;
+    if (!memberProfile && !firebaseUser) return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        lastHiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === 'visible') {
+        const hiddenAt = lastHiddenAtRef.current;
+        if (!hiddenAt) return;
+        const elapsedMs = Date.now() - hiddenAt;
+        const thresholdMs = (biometricPref.autoLockMinutes ?? 5) * 60 * 1000;
+        if (elapsedMs >= thresholdMs) {
+          setBiometricLocked(true);
+        }
+        lastHiddenAtRef.current = null;
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [isPreviewMode, biometricPref, memberProfile, firebaseUser]);
   const ktaCardRef = useRef<HTMLDivElement | null>(null);
   const profileTopRef = useRef<HTMLDivElement | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
@@ -925,14 +1026,24 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       const statusOk = agendaStatusFilter === 'Semua' || ev.status === agendaStatusFilter;
       const levelOk =
         agendaLevelFilter === 'Semua' || resolveAgendaLevel(ev) === agendaLevelFilter;
+      let dateOk = true;
+      if (agendaSelectedDate) {
+        const d = new Date(ev.tanggal);
+        const key = Number.isNaN(d.getTime())
+          ? ''
+          : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+              d.getDate()
+            ).padStart(2, '0')}`;
+        dateOk = key === agendaSelectedDate;
+      }
       const textOk =
         !q ||
         String(ev.nama || '').toLowerCase().includes(q) ||
         String(ev.lokasi || '').toLowerCase().includes(q) ||
         String(ev.kode || '').toLowerCase().includes(q);
-      return statusOk && levelOk && textOk;
+      return statusOk && levelOk && dateOk && textOk;
     });
-  }, [data.agenda, agendaSearch, agendaStatusFilter, agendaLevelFilter]);
+  }, [data.agenda, agendaSearch, agendaStatusFilter, agendaLevelFilter, agendaSelectedDate]);
 
   const openAgendaItems = useMemo(
     () =>
@@ -989,6 +1100,116 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       rank: leaderboardEntries.length > 0 ? leaderboardEntries.length + 1 : 1,
     };
   }, [leaderboardEntries, effectiveProfile, data]);
+
+  const pesertaAgendaCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of data.pesertaAgenda || []) {
+      if (!p) continue;
+      const ntaKey = String(p.nta || '').trim().toLowerCase();
+      const nameKey = String(p.nama || '').trim().toLowerCase();
+      if (ntaKey && ntaKey !== '-' && ntaKey !== 'calon-anggota') {
+        map.set(`nta:${ntaKey}`, (map.get(`nta:${ntaKey}`) ?? 0) + 1);
+      }
+      if (nameKey) {
+        map.set(`name:${nameKey}`, (map.get(`name:${nameKey}`) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [data.pesertaAgenda]);
+
+  const directoryMembers = useMemo<PublicMemberProfileTarget[]>(() => {
+    const result: PublicMemberProfileTarget[] = [];
+    const seenAnggotaIds = new Set<number>();
+    const seenNtas = new Set<string>();
+    const seenNames = new Set<string>();
+    const pengurusList = Array.isArray(data.pengurus) ? data.pengurus : [];
+    const karierList = Array.isArray(data.partisipanKarier) ? data.partisipanKarier : [];
+    const diklatList = Array.isArray(data.diklat) ? data.diklat : [];
+    const anggotaList = Array.isArray(data.anggota) ? data.anggota : [];
+    const lbByUid = new Map(leaderboardEntries.map((e) => [e.uid, e]));
+    const fallbackAmb = data.pengaturanAgenda.namaGugusDepan;
+    const selfUid = effectiveProfile?.uid;
+    const selfNta = effectiveProfile?.nta;
+
+    for (const acc of memberAccounts) {
+      if (!acc || acc.accountRole === 'ambalan') continue;
+      const normNta = String(acc.nta || '').trim().toLowerCase();
+      const normName = String(acc.nama || '').trim().toLowerCase();
+      const hasValidNta = Boolean(normNta && normNta !== '-' && normNta !== 'calon-anggota');
+      const matchedAnggota = anggotaList.find(
+        (a) =>
+          Boolean(a) &&
+          ((acc.anggotaId && a.id === acc.anggotaId) ||
+            (hasValidNta && String(a.nta || '').trim().toLowerCase() === normNta) ||
+            (normName && String(a.nama || '').trim().toLowerCase() === normName))
+      );
+      if (matchedAnggota) seenAnggotaIds.add(matchedAnggota.id);
+      if (hasValidNta) seenNtas.add(normNta);
+      if (normName) seenNames.add(normName);
+
+      result.push(
+        buildPublicMemberTarget({
+          key: `acc:${acc.uid}`,
+          account: acc,
+          anggota: matchedAnggota,
+          pengurusList,
+          karierList,
+          diklatList,
+          pesertaAgendaCountMap,
+          leaderboardEntry: lbByUid.get(acc.uid),
+          fallbackAmbalan: fallbackAmb,
+          selfUid,
+          selfNta,
+        })
+      );
+    }
+
+    for (const ang of anggotaList) {
+      if (!ang || seenAnggotaIds.has(ang.id)) continue;
+      const normNta = String(ang.nta || '').trim().toLowerCase();
+      const normName = String(ang.nama || '').trim().toLowerCase();
+      const hasValidNta = Boolean(normNta && normNta !== '-' && normNta !== 'calon-anggota');
+      if (hasValidNta && seenNtas.has(normNta)) continue;
+      if (!hasValidNta && normName && seenNames.has(normName)) continue;
+      if (hasValidNta) seenNtas.add(normNta);
+      if (normName) seenNames.add(normName);
+
+      result.push(
+        buildPublicMemberTarget({
+          key: `ang:${ang.id}`,
+          anggota: ang,
+          pengurusList,
+          karierList,
+          diklatList,
+          pesertaAgendaCountMap,
+          fallbackAmbalan: fallbackAmb,
+          selfUid,
+          selfNta,
+        })
+      );
+    }
+
+    return result.sort((a, b) => {
+      const ptsA = a.leaderboardEntry?.totalPoints ?? 0;
+      const ptsB = b.leaderboardEntry?.totalPoints ?? 0;
+      if (Boolean(a.hasAppAccount) !== Boolean(b.hasAppAccount)) {
+        return a.hasAppAccount ? -1 : 1;
+      }
+      if (ptsB !== ptsA) return ptsB - ptsA;
+      return a.nama.localeCompare(b.nama, 'id-ID');
+    });
+  }, [
+    memberAccounts,
+    data.anggota,
+    data.pengurus,
+    data.partisipanKarier,
+    data.diklat,
+    data.pengaturanAgenda.namaGugusDepan,
+    leaderboardEntries,
+    pesertaAgendaCountMap,
+    effectiveProfile?.uid,
+    effectiveProfile?.nta,
+  ]);
 
   // Keep offline vault synced unconditionally above all early return gates (Rules of Hooks)
   useEffect(() => {
@@ -1232,6 +1453,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const handleMemberSignOut = async () => {
     try {
+      setBiometricLocked(false);
       if (firebaseUser) {
         console.warn('MemberApp: signOut triggered - technical reason: manual_member_logout');
         await signOut(auth);
@@ -1242,6 +1464,125 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       onNotify('Anda telah keluar dari akun anggota.', 'info');
     } catch {
       onNotify('Gagal keluar dari sesi akun.', 'error');
+    }
+  };
+
+  const handleBiometricQuickSignIn = async () => {
+    setAuthError('');
+    setBiometricBusy(true);
+    try {
+      const res = await verifyBiometricServerLogin(biometricPref);
+      if (!res.ok || !res.token || !res.user) {
+        const msg = res.message || 'Masuk dengan Sidik Jari / Face ID belum berhasil.';
+        setAuthError(msg);
+        onNotify(msg, 'error');
+        return;
+      }
+      const nextPref = loadBiometricPreference();
+      if (nextPref) setBiometricPref(nextPref);
+      onMemberAuthenticated?.({
+        token: res.token,
+        username: res.user.username || biometricPref?.username || '',
+        memberProfile: res.user as unknown as MemberAccountProfile,
+      });
+      onNotify(
+        `Selamat datang kembali, ${(res.user.nama as string) || (res.user.namaLengkap as string) || biometricPref?.displayName || 'Anggota'}!`,
+        'success'
+      );
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleEnrollBiometric = async () => {
+    if (!effectiveProfile) return;
+    setBiometricBusy(true);
+    try {
+      const common = {
+        uid: effectiveProfile.uid,
+        username: effectiveProfile.username || effectiveProfile.email || effectiveProfile.nama,
+        identifier: effectiveProfile.username || effectiveProfile.email || effectiveProfile.nta || '',
+        displayName: effectiveProfile.nama,
+        autoLockEnabled: true,
+        autoLockMinutes: biometricPref?.autoLockMinutes ?? 5,
+      };
+      const result = memberAuthToken
+        ? await enrollBiometricServer({
+            memberAuthToken,
+            ...common,
+          })
+        : await enrollBiometricDeviceLock(common);
+
+      if (!result.ok || !result.preference) {
+        onNotify(result.message, 'error');
+        return;
+      }
+      setBiometricPref(result.preference);
+      onNotify(result.message, 'success');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleTestBiometric = async () => {
+    setBiometricBusy(true);
+    try {
+      const result = await verifyLocalDeviceBiometric(biometricPref);
+      if (!result.ok) {
+        onNotify(result.message, 'error');
+        return;
+      }
+      const nextPref = loadBiometricPreference();
+      if (nextPref) setBiometricPref(nextPref);
+      onNotify(result.message, 'success');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleDisableBiometric = async () => {
+    setBiometricBusy(true);
+    try {
+      await revokeBiometricCredential(memberAuthToken ?? undefined);
+      setBiometricPref(null);
+      setBiometricLocked(false);
+      onNotify('Akses Sidik Jari / Face ID dinonaktifkan di perangkat ini.', 'info');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleToggleAutoLock = (enabled: boolean) => {
+    const next = updateBiometricPreference({ autoLockEnabled: enabled });
+    if (next) {
+      setBiometricPref(next);
+      onNotify(
+        enabled
+          ? 'Kunci otomatis biometrik diaktifkan.'
+          : 'Kunci otomatis biometrik dinonaktifkan.',
+        'info'
+      );
+    }
+  };
+
+  const handleChangeAutoLockMinutes = (minutes: number) => {
+    const next = updateBiometricPreference({ autoLockMinutes: minutes });
+    if (next) setBiometricPref(next);
+  };
+
+  const handleUnlockBiometric = async () => {
+    setBiometricBusy(true);
+    try {
+      const result = await verifyLocalDeviceBiometric(biometricPref);
+      if (!result.ok) {
+        onNotify(result.message, 'error');
+        return;
+      }
+      const nextPref = loadBiometricPreference();
+      if (nextPref) setBiometricPref(nextPref);
+      setBiometricLocked(false);
+    } finally {
+      setBiometricBusy(false);
     }
   };
 
@@ -1649,9 +1990,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
         <div className="relative z-10 flex items-center justify-center">
           <ShinyAppLogo
+            variant="tile"
             logoUrl={memberAppLogoUrl}
             alt={`Logo ${memberAppName}`}
-            sizeClass="h-24 sm:h-28 w-auto"
+            appName={memberAppName}
+            subtitle="Menyiapkan aplikasi anggota..."
+            showProgressBar
           />
           <span className="sr-only">Memuat...</span>
         </div>
@@ -1812,17 +2156,17 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             }`}
           >
             <div className="flex flex-col items-center text-center space-y-3">
-              <div className="h-16 flex items-center justify-center">
+              <div className="w-[76px] h-[76px] rounded-[22px] bg-white border border-slate-200/80 shadow-[0_12px_28px_-12px_rgba(128,0,32,0.28)] flex items-center justify-center p-2 overflow-hidden">
                 {memberAppLogoUrl ? (
                   <img
                     src={memberAppLogoUrl}
                     alt={`Logo ${memberAppName}`}
-                    className="h-16 w-16 rounded-2xl object-contain"
+                    className="w-full h-full rounded-xl object-contain"
                   />
                 ) : (
                   <RamyaLogo
                     alt={`Logo ${memberAppName}`}
-                    className="h-16 w-auto object-contain"
+                    className="w-full h-full object-contain"
                   />
                 )}
               </div>
@@ -1839,7 +2183,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
                   }`}
                 >
-                  Masukan username/email/ dan password akun anggota Anda.
+                  Masukkan username/email dan kata sandi akun anggota Anda.
                 </p>
                 <p
                   className={`text-[11px] font-semibold mt-0.5 ${
@@ -1988,14 +2332,52 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
                   <button
                     type="submit"
-                    disabled={credAuthLoading || googleAuthLoading}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
+                    disabled={credAuthLoading || googleAuthLoading || biometricBusy}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
                   >
                     <span>
                       {credAuthLoading ? 'Memverifikasi...' : `Masuk ke ${memberAppName}`}
                     </span>
                     {!credAuthLoading && <ArrowRight className="w-4 h-4" />}
                   </button>
+
+                  {biometricPref?.enabled && biometricPref.mode === 'webauthn' && (
+                    <button
+                      type="button"
+                      disabled={biometricBusy || credAuthLoading}
+                      onClick={() => void handleBiometricQuickSignIn()}
+                      className={`w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer disabled:opacity-60 ${
+                        isLightLogin
+                          ? 'bg-white border-rose-200 text-[#800020] hover:bg-rose-50/70 shadow-sm'
+                          : 'bg-white/10 border-rose-400/35 text-rose-100 hover:bg-white/15'
+                      }`}
+                    >
+                      <Fingerprint className="w-4 h-4 shrink-0" />
+                      <span>
+                        {biometricBusy
+                          ? 'Memverifikasi...'
+                          : `Masuk Cepat dengan ${biometricCap?.label || 'Sidik Jari / Face ID'}`}
+                      </span>
+                    </button>
+                  )}
+
+                  {biometricPref?.enabled && biometricPref.mode === 'device-lock' && (
+                    <p
+                      className={`text-center text-[11px] leading-snug ${
+                        isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
+                      }`}
+                    >
+                      Kunci cepat{' '}
+                      <strong className={isLightLogin ? 'text-slate-700' : 'text-white'}>
+                        {biometricCap?.shortLabel || 'Biometrik'}
+                      </strong>{' '}
+                      aktif untuk akun{' '}
+                      <strong className={isLightLogin ? 'text-slate-700' : 'text-white'}>
+                        {biometricPref.displayName}
+                      </strong>
+                      . Masuk untuk membuka kembali sesi.
+                    </p>
+                  )}
                 </form>
               )}
 
@@ -2283,6 +2665,75 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   // Main Authenticated (or Preview) Member App: Synchronized with KelolaAplikasiView
   if (!effectiveProfile) {
     return null;
+  }
+
+  // Biometric Auto-Lock Overlay when returning from background
+  if (!isPreviewMode && biometricLocked && biometricPref?.enabled) {
+    return (
+      <div
+        className={`relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden ${
+          isLight ? 'member-login-canvas-light' : 'member-login-canvas-dark'
+        }`}
+      >
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <div className="glass-orb glass-orb-1" />
+          <div className="glass-orb glass-orb-2" />
+        </div>
+        <div
+          className={`relative z-10 w-full max-w-sm rounded-3xl border p-7 text-center space-y-5 ${
+            isLight ? 'glass-login-card-light' : 'glass-login-card-dark'
+          }`}
+        >
+          <div className="flex justify-center">
+            <ShinyAppLogo
+              variant="tile"
+              logoUrl={memberAppLogoUrl}
+              alt={memberAppName}
+              sizeClass="w-20 h-20"
+            />
+          </div>
+          <div className="space-y-1">
+            <h2
+              className={`text-lg font-extrabold ${isLight ? 'text-slate-900' : 'text-white'}`}
+            >
+              Aplikasi Terkunci
+            </h2>
+            <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-[#AEAEB2]'}`}>
+              Verifikasi {biometricCap?.label || 'Sidik Jari / Face ID'} untuk membuka akun{' '}
+              <strong className={isLight ? 'text-slate-800' : 'text-white'}>
+                {effectiveProfile.nama}
+              </strong>
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={biometricBusy}
+              onClick={() => void handleUnlockBiometric()}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+            >
+              <Fingerprint className="w-5 h-5" />
+              <span>
+                {biometricBusy
+                  ? 'Memverifikasi...'
+                  : `Buka dengan ${biometricCap?.shortLabel || 'Biometrik'}`}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleMemberSignOut()}
+              className={`w-full py-2.5 px-4 rounded-xl border text-xs font-semibold cursor-pointer ${
+                isLight
+                  ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  : 'border-white/15 text-[#AEAEB2] hover:bg-white/5'
+              }`}
+            >
+              Ganti Akun / Keluar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
   const activeProfile = effectiveProfile;
   const displayNta = activeProfile.nta || effectiveMatchedAnggota?.nta || 'CALON-ANGGOTA';
@@ -2590,7 +3041,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             [
               { id: 'data-anggota', label: 'Data Diri' },
               { id: 'kta', label: 'KTA' },
+              { id: 'direktori', label: 'Direktori' },
+              { id: 'pencapaian', label: 'Misi' },
               { id: 'karier', label: 'SKU/TKK' },
+              { id: 'aspirasi', label: 'Izin/Aspirasi' },
               { id: 'iuran', label: 'Iuran' },
               { id: 'inventaris', label: 'Inventaris' },
               { id: 'pengaturan', label: 'Pengaturan' },
@@ -3108,6 +3562,72 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </Suspense>
       )}
 
+      {/* SUB-HALAMAN: DIREKTORI ANGGOTA */}
+      {profileSubView === 'direktori' && (
+        <Suspense
+          fallback={
+            <div className="min-h-[200px] flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full border-2 border-[#9b0923]/30 border-t-[#9b0923] animate-spin" />
+            </div>
+          }
+        >
+          <MemberDirectorySubView
+            members={directoryMembers}
+            loading={accountsLoading}
+            onSelectMember={(member) => setSelectedPublicMember(member)}
+          />
+        </Suspense>
+      )}
+
+      {/* SUB-HALAMAN: PENCAPAIAN & MISI */}
+      {profileSubView === 'pencapaian' && (
+        <Suspense
+          fallback={
+            <div className="min-h-[200px] flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full border-2 border-[#9b0923]/30 border-t-[#9b0923] animate-spin" />
+            </div>
+          }
+        >
+          <MemberAchievementsSubView
+            entry={activeActivityEntry}
+            profile={activeProfile}
+            karierCount={matchedKarier.length}
+            diklatCount={matchedDiklat.length}
+            rank={memberRankValue}
+            onOpenBerita={() => {
+              setActiveTab('beranda');
+            }}
+            onOpenAgenda={() => {
+              setActiveTab('agenda');
+            }}
+            onOpenKarier={() => setProfileSubView('karier')}
+            onOpenDataDiri={() => {
+              setIsEditingProfile(false);
+              setProfileSubView('data-anggota');
+            }}
+            onOpenLeaderboard={() => setActiveTab('leaderboard')}
+          />
+        </Suspense>
+      )}
+
+      {/* SUB-HALAMAN: IZIN, SURAT & ASPIRASI */}
+      {profileSubView === 'aspirasi' && (
+        <Suspense
+          fallback={
+            <div className="min-h-[200px] flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full border-2 border-[#9b0923]/30 border-t-[#9b0923] animate-spin" />
+            </div>
+          }
+        >
+          <MemberAspirasiSubView
+            profile={activeProfile}
+            agendas={data.agenda || []}
+            isGuestPreview={isGuestPreview}
+            onNotify={onNotify}
+          />
+        </Suspense>
+      )}
+
       {/* SUB-HALAMAN 3: PENGATURAN AKUN */}
       {profileSubView === 'pengaturan' && (
         <div className="space-y-4">
@@ -3153,6 +3673,181 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </button>
               </div>
             </div>
+          </section>
+
+          {/* Akses Cepat & Biometrik (Sidik Jari / Face ID) */}
+          <section className="mref-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  {biometricCap?.shortLabel === 'Face ID' ? (
+                    <ScanFace className="w-5 h-5" />
+                  ) : (
+                    <Fingerprint className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-extrabold mref-ink">
+                      Sidik Jari / Face ID
+                    </h3>
+                    {biometricPref?.enabled ? (
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 border border-emerald-500/25 ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
+                        <ShieldCheck className="w-3 h-3" />
+                        Aktif
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold mref-surface-muted mref-muted">
+                        Belum Aktif
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs mref-muted mt-0.5 leading-relaxed">
+                    Masuk dan buka kembali aplikasi lebih cepat menggunakan{' '}
+                    <span className="font-semibold mref-ink">
+                      {biometricCap?.label || 'Sidik Jari / Face ID'}
+                    </span>{' '}
+                    tanpa perlu mengetik ulang kata sandi.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {biometricCap && biometricCap.unavailableReason && (
+              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5 text-xs">
+                <Smartphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className={`${isLight ? 'text-amber-900' : 'text-amber-200'} leading-relaxed`}>
+                  {biometricCap.unavailableReason}
+                </p>
+              </div>
+            )}
+
+            {biometricPref?.enabled ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl mref-surface-muted border mref-hairline p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="mref-muted">Perangkat Terdaftar</span>
+                    <span className="font-bold mref-ink">{biometricPref.deviceLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="mref-muted">Mode Autentikasi</span>
+                    <span className="font-bold mref-accent">
+                      {biometricPref.mode === 'webauthn'
+                        ? 'Masuk Cepat (Server Verified)'
+                        : 'Kunci Layar Perangkat'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="mref-muted">Akun Tertaut</span>
+                    <span className="font-bold mref-ink truncate">{biometricPref.displayName}</span>
+                  </div>
+                  {biometricPref.enrolledAt && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="mref-muted">Diaktifkan Pada</span>
+                      <span className="font-semibold mref-ink tabular-nums">
+                        {formatIndonesianDateLong(biometricPref.enrolledAt)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Kunci Otomatis saat kembali ke aplikasi */}
+                <div className="rounded-2xl border mref-hairline p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold mref-ink">
+                        Kunci Otomatis Aplikasi
+                      </div>
+                      <p className="text-[11px] mref-muted mt-0.5">
+                        Minta verifikasi {biometricCap?.shortLabel || 'biometrik'} saat aplikasi dibuka kembali.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={biometricPref.autoLockEnabled}
+                      onClick={() => handleToggleAutoLock(!biometricPref.autoLockEnabled)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                        biometricPref.autoLockEnabled ? 'bg-[#9b0923]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                          biometricPref.autoLockEnabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {biometricPref.autoLockEnabled && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] font-semibold mref-muted mr-1">
+                        Kunci setelah:
+                      </span>
+                      {[
+                        { val: 0, label: 'Langsung' },
+                        { val: 1, label: '1 menit' },
+                        { val: 5, label: '5 menit' },
+                        { val: 15, label: '15 menit' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => handleChangeAutoLockMinutes(opt.val)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                            biometricPref.autoLockMinutes === opt.val
+                              ? 'mref-pill-active'
+                              : 'mref-pill'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={biometricBusy}
+                    onClick={() => void handleTestBiometric()}
+                    className="mref-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    <Fingerprint className="w-3.5 h-3.5 mref-accent" />
+                    <span>{biometricBusy ? 'Memverifikasi...' : 'Uji Verifikasi'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={biometricBusy}
+                    onClick={() => void handleDisableBiometric()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Nonaktifkan Biometrik</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-[11px] mref-muted max-w-md leading-relaxed">
+                  Data sidik jari atau wajah disimpan aman oleh sistem perangkat Anda dan tidak pernah dikirim ke server.
+                </p>
+                <button
+                  type="button"
+                  disabled={biometricBusy || isGuestPreview}
+                  onClick={() => void handleEnrollBiometric()}
+                  className="mref-crimson-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  <Fingerprint className="w-4 h-4" />
+                  <span>
+                    {biometricBusy
+                      ? 'Menyiapkan...'
+                      : `Aktifkan ${biometricCap?.shortLabel || 'Sidik Jari / Face ID'}`}
+                  </span>
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Foto Profil */}
@@ -3754,6 +4449,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               isAmbalanAccount={isAmbalanAccount}
               ambalanName={activeProfile.ambalan}
               pangkalanName={activeProfile.pangkalan}
+              memberName={activeProfile.nama}
               dailyStreak={activeActivityEntry.streak}
               readBeritaCount={activeActivityEntry.beritaReadCount}
               userTotalPoints={activeActivityEntry.totalPoints}
@@ -3763,6 +4459,18 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               onFocusAgenda={handleFocusAgenda}
               onOpenAgendaTab={() => handleSelectMemberTab('agenda')}
               onOpenLeaderboardTab={() => handleSelectMemberTab('leaderboard')}
+              onOpenAchievements={() => {
+                setProfileSubView('pencapaian');
+                setActiveTab('profil');
+              }}
+              onOpenDirectory={() => {
+                setProfileSubView('direktori');
+                setActiveTab('profil');
+              }}
+              onOpenAspirasi={() => {
+                setProfileSubView('aspirasi');
+                setActiveTab('profil');
+              }}
               onNotify={onNotify}
               headerRight={headerActionButtons}
               previewViewport={previewViewport}
@@ -3784,27 +4492,81 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 {headerActionButtons}
               </div>
 
-              {/* Level Filter Pills (Semua / Tk. Kwartir / Tk. Ambalan) */}
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { id: 'Semua', label: 'Semua Tingkat' },
-                    { id: 'Kwartir', label: 'Tk. Kwartir' },
-                    { id: 'Ambalan', label: 'Tk. Ambalan' },
-                  ] as const
-                ).map((lvl) => (
-                  <button
-                    key={lvl.id}
-                    type="button"
-                    onClick={() => setAgendaLevelFilter(lvl.id)}
-                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer min-h-[38px] ${
-                      agendaLevelFilter === lvl.id ? 'mref-pill-active' : 'mref-pill'
-                    }`}
-                  >
-                    {lvl.label}
-                  </button>
-                ))}
+              {/* Level Filter Pills (Semua / Tk. Kwartir / Tk. Ambalan) + Calendar Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: 'Semua', label: 'Semua Tingkat' },
+                      { id: 'Kwartir', label: 'Tk. Kwartir' },
+                      { id: 'Ambalan', label: 'Tk. Ambalan' },
+                    ] as const
+                  ).map((lvl) => (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => setAgendaLevelFilter(lvl.id)}
+                      className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer min-h-[38px] ${
+                        agendaLevelFilter === lvl.id ? 'mref-pill-active' : 'mref-pill'
+                      }`}
+                    >
+                      {lvl.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAgendaCalendar((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer min-h-[38px] ${
+                    showAgendaCalendar ? 'mref-pill-active' : 'mref-pill'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  <span>{showAgendaCalendar ? 'Sembunyikan Kalender' : 'Kalender & Pengingat'}</span>
+                </button>
               </div>
+
+              {showAgendaCalendar && (
+                <MemberAgendaCalendarPanel
+                  agendas={data.agenda || []}
+                  registeredAgendaIds={
+                    new Set(
+                      (data.agenda || [])
+                        .filter((ev) => Boolean(findMemberTicketForAgenda(ev)))
+                        .map((ev) => ev.id)
+                    )
+                  }
+                  reminderIds={agendaReminderIds}
+                  selectedDate={agendaSelectedDate}
+                  onSelectDate={setAgendaSelectedDate}
+                  onToggleReminder={(ev) => {
+                    const exists = agendaReminderIds.includes(ev.id);
+                    const next = exists
+                      ? agendaReminderIds.filter((id) => id !== ev.id)
+                      : [...agendaReminderIds, ev.id];
+                    setAgendaReminderIds(next);
+                    saveAgendaReminders(next);
+                    onNotify(
+                      exists
+                        ? `Pengingat untuk "${ev.nama}" dihapus.`
+                        : `Pengingat untuk "${ev.nama}" diaktifkan.`,
+                      exists ? 'info' : 'success'
+                    );
+                  }}
+                  onFocusAgenda={(id) => {
+                    setHighlightedAgendaId(id);
+                    window.setTimeout(() => {
+                      agendaCardRefs.current[id]?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      });
+                    }, 80);
+                    window.setTimeout(() => {
+                      setHighlightedAgendaId((curr) => (curr === id ? null : curr));
+                    }, 2800);
+                  }}
+                />
+              )}
 
               {/* Status Filter Pills */}
               <div className="flex items-center gap-2 overflow-x-auto news-no-scrollbar pb-1 -mx-1 px-1">
@@ -3908,10 +4670,75 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                 </div>
                               )}
                             </div>
-                            <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                              <CalendarDays className="w-5 h-5" />
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const exists = agendaReminderIds.includes(ev.id);
+                                  const next = exists
+                                    ? agendaReminderIds.filter((id) => id !== ev.id)
+                                    : [...agendaReminderIds, ev.id];
+                                  setAgendaReminderIds(next);
+                                  saveAgendaReminders(next);
+                                  onNotify(
+                                    exists
+                                      ? `Pengingat untuk "${ev.nama}" dihapus.`
+                                      : `Pengingat untuk "${ev.nama}" diaktifkan.`,
+                                    exists ? 'info' : 'success'
+                                  );
+                                }}
+                                title={
+                                  agendaReminderIds.includes(ev.id)
+                                    ? 'Hapus pengingat agenda'
+                                    : 'Ingatkan saya'
+                                }
+                                aria-label={
+                                  agendaReminderIds.includes(ev.id)
+                                    ? 'Hapus pengingat agenda'
+                                    : 'Ingatkan saya'
+                                }
+                                className={`w-9 h-9 rounded-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
+                                  agendaReminderIds.includes(ev.id)
+                                    ? 'bg-amber-500/20 text-amber-600'
+                                    : 'mref-surface-muted mref-muted hover:mref-accent'
+                                }`}
+                              >
+                                {agendaReminderIds.includes(ev.id) ? (
+                                  <BellRing className="w-4 h-4" />
+                                ) : (
+                                  <Bell className="w-4 h-4" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  downloadAgendaIcsFile(ev);
+                                  onNotify('File kalender (.ics) diunduh.', 'success');
+                                }}
+                                title="Tambahkan ke kalender perangkat (.ics)"
+                                aria-label="Tambahkan ke kalender perangkat"
+                                className="w-9 h-9 rounded-xl mref-crimson-icon inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <CalendarPlus className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
+
+                          {(() => {
+                            const cd = getDaysUntilAgenda(ev.tanggal);
+                            if (!cd || cd.days < 0) return null;
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold w-fit ${
+                                  cd.urgent
+                                    ? 'bg-amber-500/15 text-amber-600'
+                                    : 'mref-surface-muted mref-muted'
+                                }`}
+                              >
+                                {cd.label}
+                              </span>
+                            );
+                          })()}
 
                           <div className="space-y-1 text-xs mref-muted">
                             <div className="tabular-nums">
@@ -4237,14 +5064,36 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 karierCount={matchedKarier.length}
                 diklatCount={matchedDiklat.length}
                 onSelectEntry={(entry) => {
-                  if (isGuestPreview) {
-                    selectPreviewProfileAndScroll(`acc:${entry.uid}`);
-                  } else {
-                    onNotify(
-                      `${entry.account.nama} · Tk. Ambalan: ${entry.ambalanLevelPoints} · Tk. Kwartir: ${entry.kwartirLevelPoints} Poin`,
-                      'info'
-                    );
+                  const found = directoryMembers.find(
+                    (m) => m.key === `acc:${entry.uid}` || m.account?.uid === entry.uid
+                  );
+                  if (found) {
+                    setSelectedPublicMember({
+                      ...found,
+                      leaderboardEntry: entry,
+                      rank: entry.rank,
+                    });
+                    return;
                   }
+                  const target = buildPublicMemberTarget({
+                    key: `acc:${entry.uid}`,
+                    account: entry.account,
+                    anggota: entry.anggotaRecord ?? undefined,
+                    pengurusList: Array.isArray(data.pengurus) ? data.pengurus : [],
+                    karierList: Array.isArray(data.partisipanKarier) ? data.partisipanKarier : [],
+                    diklatList: Array.isArray(data.diklat) ? data.diklat : [],
+                    pesertaAgendaCountMap,
+                    leaderboardEntry: entry,
+                    rank: entry.rank,
+                    fallbackAmbalan: data.pengaturanAgenda.namaGugusDepan,
+                    selfUid: activeProfile.uid,
+                    selfNta: activeProfile.nta,
+                  });
+                  setSelectedPublicMember(target);
+                }}
+                onOpenDirectory={() => {
+                  setProfileSubView('direktori');
+                  setActiveTab('profil');
                 }}
                 headerRight={headerActionButtons}
                 previewViewport={previewViewport}
@@ -4276,6 +5125,33 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 previewViewport={previewViewport}
                 unpaidIuranCount={unpaidIuranCount}
                 karierCount={matchedKarier.length + matchedDiklat.length}
+                totalMembersCount={directoryMembers.length}
+                unlockedBadgesCount={
+                  [
+                    activeActivityEntry.totalPoints >= 300,
+                    activeActivityEntry.checkInCount >= 2,
+                    activeActivityEntry.streak >= 5,
+                    (activeProfile.beritaPublishedCount ?? 0) >= 1 ||
+                      activeActivityEntry.beritaReadCount >= 5,
+                    matchedKarier.length + matchedDiklat.length >= 1,
+                    (activeProfile.activityBreakdown?.beritaShareCount ?? 0) >= 3,
+                    activeActivityEntry.kwartirLevelPoints >= 100,
+                    isMemberProfileComplete(activeProfile),
+                  ].filter(Boolean).length
+                }
+                profileCompletionPct={Math.round(
+                  ([
+                    Boolean(activeProfile.nama?.trim()),
+                    Boolean(activeProfile.nta && activeProfile.nta !== '-'),
+                    Boolean(activeProfile.golongan),
+                    Boolean(activeProfile.ambalan?.trim()),
+                    Boolean(activeProfile.noTelepon?.trim()),
+                    Boolean(activeProfile.alamatLengkap?.trim()),
+                    Boolean(profilePhotoSrc),
+                  ].filter(Boolean).length /
+                    7) *
+                    100
+                )}
                 offlineSavedLabel={offlineVaultSavedAt ? 'Tersimpan' : undefined}
                 previewPickerSlot={
                   isGuestPreview && profilePickerOptions.length > 1 ? (
@@ -4312,9 +5188,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   setProfileSubView('data-anggota');
                 }}
                 onOpenKta={() => setProfileSubView('kta')}
+                onOpenDirektori={() => setProfileSubView('direktori')}
+                onOpenPencapaian={() => setProfileSubView('pencapaian')}
                 onOpenKarier={() => setProfileSubView('karier')}
                 onOpenIuran={() => setProfileSubView('iuran')}
                 onOpenInventaris={() => setProfileSubView('inventaris')}
+                onOpenAspirasi={() => setProfileSubView('aspirasi')}
                 onOpenLeaderboard={() => setActiveTab('leaderboard')}
                 onOpenRiwayatKegiatan={() => setActiveTab('agenda')}
                 onOpenPengaturan={() => setProfileSubView('pengaturan')}
@@ -4355,7 +5234,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#800020]/15 border border-[#800020]/30 flex items-center justify-center p-2.5 overflow-hidden">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-white border border-slate-200/80 shadow-md flex items-center justify-center p-2 overflow-hidden">
             {memberAppLogoUrl ? (
               <img
                 src={memberAppLogoUrl}
@@ -4501,6 +5380,21 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             onClose={() => setIsQrScannerOpen(false)}
             onDetectedCode={handleQrScannedInMemberApp}
             onNotify={onNotify}
+          />
+        </Suspense>
+      )}
+
+      {selectedPublicMember && (
+        <Suspense fallback={null}>
+          <MemberPublicProfileModal
+            member={selectedPublicMember}
+            onClose={() => setSelectedPublicMember(null)}
+            onCopyNta={(ntaVal) => {
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(ntaVal);
+              }
+              onNotify(`NTA ${ntaVal} disalin.`, 'success');
+            }}
           />
         </Suspense>
       )}

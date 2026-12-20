@@ -50,6 +50,7 @@ import { KelolaPengaturanSection } from '../kelola/KelolaPengaturanSection';
 import { KelolaUserSection } from '../kelola/KelolaUserSection';
 import { Modal } from '../Modal';
 import { MemberAppView, MemberTabId } from './MemberAppView';
+import { OrgAppView } from './OrgAppView';
 
 export type ProfileSubView = 'menu' | 'data-anggota' | 'kta' | 'pengaturan';
 
@@ -79,7 +80,9 @@ interface KelolaAplikasiViewProps {
   onAddBerita: (payload: Omit<BeritaItem, 'id'>) => void;
   onUpdateBerita: (id: number, updates: Partial<BeritaItem>) => void;
   onDeleteBerita: (id: number) => void;
+  onAddAgenda?: (payload: Omit<Agenda, 'id'>) => void;
   onUpdateAgenda: (id: number, updates: Partial<Agenda>) => void;
+  onAddAnggota?: (payload: Omit<Anggota, 'id'>) => void;
   onUpdateAnggota: (id: number, updates: Partial<Anggota>) => void;
   onAddPesertaAgenda?: (
     payload: Omit<PesertaAgenda, 'id' | 'kodeTiket' | 'checkin' | 'waktuCheckin'> & {
@@ -93,6 +96,7 @@ interface KelolaAplikasiViewProps {
     profileKey?: string;
     profileSubView?: ProfileSubView;
   }) => void;
+  onOpenOrgApp?: () => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
 
@@ -136,19 +140,28 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   onAddBerita,
   onUpdateBerita,
   onDeleteBerita,
+  onAddAgenda,
+  onAddAnggota,
   onUpdateAnggota,
   onAddPesertaAgenda,
   onUpdatePengaturan,
   onPreviewQrScan,
   onOpenMemberApp,
+  onOpenOrgApp,
   onNotify,
 }) => {
-  const activeTab: 'aplikasi-anggota' | 'kelola-user' | 'pengaturan-aplikasi' =
-    activeSubmenu === 'kelola-user'
-      ? 'kelola-user'
-      : activeSubmenu === 'pengaturan-aplikasi'
-        ? 'pengaturan-aplikasi'
-        : 'aplikasi-anggota';
+  const activeTab:
+    | 'aplikasi-anggota'
+    | 'aplikasi-organisasi'
+    | 'kelola-user'
+    | 'pengaturan-aplikasi' =
+    activeSubmenu === 'aplikasi-organisasi'
+      ? 'aplikasi-organisasi'
+      : activeSubmenu === 'kelola-user'
+        ? 'kelola-user'
+        : activeSubmenu === 'pengaturan-aplikasi'
+          ? 'pengaturan-aplikasi'
+          : 'aplikasi-anggota';
 
   const embeddedInitialTab = mapSubmenuToMemberTab(activeSubmenu);
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>(
@@ -205,6 +218,10 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
 
   const memberAppUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/?app=anggota` : '/?app=anggota';
+  const orgAppUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?app=organisasi`
+      : '/?app=organisasi';
 
   const publicRegisterUrl = useMemo(() => {
     return buildPublicMemberFormUrl(data.pengaturanAgenda.publicFormBaseUrl);
@@ -739,7 +756,113 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       )}
 
       {/* =========================================================
-          SUBMENU 2: KELOLA USER
+          SUBMENU 2: APLIKASI ORGANISASI
+         ========================================================= */}
+      {activeTab === 'aplikasi-organisasi' && (
+        <div className="space-y-3.5">
+          <div className="news-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold news-ink truncate">
+                  Aplikasi Organisasi ({data.pengaturanAgenda.orgAppName || data.pengaturanAgenda.memberAppName || 'SIPRAM'})
+                </h2>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  Aktif
+                </span>
+              </div>
+              <p className="text-[11px] news-muted truncate">
+                Portal khusus Ambalan/Organisasi dengan navigasi Beranda, Agenda, Tambah Berita, Anggota, dan Profil.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopyLink(
+                    orgAppUrl,
+                    'org-app',
+                    'Tautan Aplikasi Organisasi berhasil disalin.'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border news-hairline hover:border-[#800020]/50 text-xs font-semibold news-ink transition-colors cursor-pointer"
+              >
+                {copiedKey === 'org-app' ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 news-accent" />
+                )}
+                <span>{copiedKey === 'org-app' ? 'Disalin' : 'Salin Tautan'}</span>
+              </button>
+
+              <div
+                role="group"
+                aria-label="Pilih ukuran pratinjau aplikasi organisasi"
+                className="inline-flex items-center p-0.5 rounded-xl border news-hairline bg-slate-500/5"
+              >
+                {(
+                  [
+                    { id: 'desktop', label: 'Desktop', icon: Monitor },
+                    { id: 'tablet', label: 'Tablet', icon: Tablet },
+                    { id: 'mobile', label: 'Mobile', icon: Smartphone },
+                  ] as const
+                ).map((mode) => {
+                  const Icon = mode.icon;
+                  const active = previewViewport === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setPreviewViewport(mode.id)}
+                      title={`Pratinjau ${mode.label}`}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        active
+                          ? 'bg-gradient-to-r from-[#800020] to-[#4C0519] text-white shadow-sm'
+                          : 'news-ink-secondary hover:news-ink'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden md:inline">{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {onOpenOrgApp && (
+                <button
+                  type="button"
+                  onClick={onOpenOrgApp}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Layar Penuh</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <OrgAppView
+            data={data}
+            memberAccounts={memberAccounts}
+            themeMode={themeMode}
+            isPreviewMode={true}
+            embeddedInAdmin={true}
+            previewViewport={previewViewport}
+            onToggleTheme={onToggleTheme}
+            onAddBerita={onAddBerita}
+            onUpdateBerita={onUpdateBerita}
+            onDeleteBerita={onDeleteBerita}
+            onAddAgenda={onAddAgenda}
+            onAddAnggota={onAddAnggota}
+            onExitToLogin={() => onSelectSubmenu('pengaturan-aplikasi')}
+            onNotify={onNotify}
+          />
+        </div>
+      )}
+
+      {/* =========================================================
+          SUBMENU 3: KELOLA USER
          ========================================================= */}
       {activeTab === 'kelola-user' && (
         <KelolaUserSection

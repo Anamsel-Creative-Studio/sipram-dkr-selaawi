@@ -21,6 +21,7 @@ export const FIRESTORE_COLLECTIONS = {
   iuranAnggota: 'iuranAnggota',
   anggaranKegiatan: 'anggaranKegiatan',
   transaksiKeuangan: 'transaksiKeuangan',
+  pengajuanAnggota: 'pengajuanAnggota',
   pengaturan: 'pengaturan',
 } as const;
 

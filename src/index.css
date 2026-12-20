@@ -1093,10 +1093,126 @@ html:not([data-theme="light"]) .ramya-logo-white.inline-flex {
   .logo-gleam-img,
   .logo-gleam-img-light,
   .logo-gleam-img-dark,
-  .logo-gleam-sweep {
+  .logo-gleam-sweep,
+  .sipram-splash-tile,
+  .sipram-tile-sheen,
+  .sipram-splash-bar-fill {
     animation: none !important;
   }
+  .sipram-tile-sheen {
+    opacity: 0 !important;
+  }
 }
+
+@keyframes sipramTileFloat {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.035) translateY(-3px);
+  }
+}
+
+@keyframes sipramTileSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  65% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0.9;
+  }
+  80%, 100% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sipramSplashProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.sipram-splash-tile {
+  background: #ffffff;
+  box-shadow:
+    0 24px 60px -16px rgba(128, 0, 32, 0.18),
+    0 8px 24px -8px rgba(15, 23, 42, 0.08),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  animation: sipramTileFloat 2.4s ease-in-out infinite;
+}
+
+html:not([data-theme="light"]) .sipram-splash-tile,
+[data-member-theme="dark"] .sipram-splash-tile,
+.member-login-canvas-dark .sipram-splash-tile {
+  background: #ffffff;
+  box-shadow:
+    0 24px 70px -16px rgba(155, 18, 52, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.sipram-tile-sheen {
+  position: absolute;
+  inset: 0;
+  width: 65%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 24%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.18) 76%,
+    transparent 100%
+  );
+  animation: sipramTileSheen 1.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sipram-splash-title {
+  color: #f8eef1;
+}
+
+html[data-theme="light"] .sipram-splash-title,
+.member-login-canvas-light .sipram-splash-title,
+[data-member-theme="light"] .sipram-splash-title {
+  color: #1e1318;
+}
+
+.sipram-splash-sub {
+  color: rgba(248, 238, 241, 0.65);
+}
+
+html[data-theme="light"] .sipram-splash-sub,
+.member-login-canvas-light .sipram-splash-sub,
+[data-member-theme="light"] .sipram-splash-sub {
+  color: #64748b;
+}
+
+.sipram-splash-bar {
+  position: relative;
+  width: 8.5rem;
+  height: 3px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: rgba(128, 0, 32, 0.16);
+}
+
+.sipram-splash-bar-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #800020 0%, #c41e42 50%, #800020 100%);
+  animation: sipramSplashProgress 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 
 /* Check-In Green Checkmark Popup Animation */
 @keyframes checkinPopIn {

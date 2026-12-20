@@ -89,6 +89,7 @@ export const MENU_STRUCTURE: MenuSection[] = [
     icon: 'smartphone',
     submenus: [
       { id: 'aplikasi-anggota', label: 'Aplikasi Anggota' },
+      { id: 'aplikasi-organisasi', label: 'Aplikasi Organisasi' },
       { id: 'kelola-user', label: 'Kelola User' },
       { id: 'pengaturan-aplikasi', label: 'Pengaturan' },
     ],

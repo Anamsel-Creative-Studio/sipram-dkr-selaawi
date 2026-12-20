@@ -54,11 +54,13 @@ const USERS_COLLECTION = 'authUsers';
 const OTPS_COLLECTION = 'authOtps';
 const MEMBER_CREDENTIALS_COLLECTION = 'memberCredentials';
 const MEMBER_ACCOUNTS_COLLECTION = 'memberAccounts';
+const MEMBER_BIOMETRICS_COLLECTION = 'memberBiometrics';
 const ANGGOTA_COLLECTION = 'anggota';
 const PENGATURAN_COLLECTION = 'pengaturan';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000; // 45 seconds
 const OTP_MAX_ATTEMPTS = 5;
 
@@ -215,6 +217,139 @@ export interface AuthResponseLike {
 
 const revokedTokenIds = new Set<string>();
 const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+interface StoredMemberBiometricRecord {
+  credentialId: string;
+  uid: string;
+  username: string;
+  publicKeySpki: string; // base64url SPKI DER
+  alg: 'ES256' | 'RS256';
+  counter: number;
+  rpId: string;
+  deviceLabel: string;
+  enrolledAt: string;
+  lastUsedAt: string;
+}
+
+interface PendingWebAuthnChallenge {
+  challenge: string; // base64url
+  kind: 'register' | 'login';
+  uid?: string;
+  credentialId?: string;
+  rpId: string;
+  origin: string;
+  expiresAt: number;
+}
+
+const webAuthnChallenges = new Map<string, PendingWebAuthnChallenge>();
+
+function pruneExpiredWebAuthnChallenges(): void {
+  const now = Date.now();
+  for (const [id, entry] of webAuthnChallenges.entries()) {
+    if (now > entry.expiresAt) {
+      webAuthnChallenges.delete(id);
+    }
+  }
+}
+
+function resolveRequestOriginAndRpId(req: AuthRequestLike): { origin: string; rpId: string } {
+  const originHeader = getHeader(req, 'origin') || '';
+  const forwardedHost = getHeader(req, 'x-forwarded-host') || getHeader(req, 'host') || '';
+  const forwardedProto = getHeader(req, 'x-forwarded-proto') || 'https';
+  let origin = originHeader.trim();
+  let rpId = '';
+
+  if (origin) {
+    try {
+      const parsed = new URL(origin);
+      rpId = parsed.hostname;
+      origin = parsed.origin;
+    } catch {
+      origin = '';
+    }
+  }
+
+  if (!rpId && forwardedHost) {
+    const cleanHost = forwardedHost.split(',')[0].trim();
+    rpId = cleanHost.split(':')[0];
+    if (!origin) {
+      const proto = forwardedProto.split(',')[0].trim() || 'https';
+      origin = `${proto}://${cleanHost}`;
+    }
+  }
+
+  return { origin, rpId: rpId || 'localhost' };
+}
+
+function decodeBase64Url(input: string): Buffer | null {
+  if (typeof input !== 'string' || !input.trim()) return null;
+  try {
+    return Buffer.from(input.trim(), 'base64url');
+  } catch {
+    return null;
+  }
+}
+
+function isValidBiometricDocId(credentialId: string): boolean {
+  return typeof credentialId === 'string' && credentialId.length >= 8 && credentialId.length <= 512 && /^[A-Za-z0-9_-]+$/.test(credentialId);
+}
+
+function parseClientDataJSON(clientDataB64u: string): {
+  type?: string;
+  challenge?: string;
+  origin?: string;
+} | null {
+  const buf = decodeBase64Url(clientDataB64u);
+  if (!buf) return null;
+  try {
+    const parsed = JSON.parse(buf.toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as { type?: string; challenge?: string; origin?: string };
+  } catch {
+    return null;
+  }
+}
+
+function verifyWebAuthnAssertionSignature(params: {
+  publicKeySpkiB64u: string;
+  alg: 'ES256' | 'RS256';
+  authenticatorDataB64u: string;
+  clientDataJSONB64u: string;
+  signatureB64u: string;
+}): { ok: boolean; signCount: number; flags: number; rpIdHash: Buffer } | null {
+  const spkiBuf = decodeBase64Url(params.publicKeySpkiB64u);
+  const authDataBuf = decodeBase64Url(params.authenticatorDataB64u);
+  const clientDataBuf = decodeBase64Url(params.clientDataJSONB64u);
+  const signatureBuf = decodeBase64Url(params.signatureB64u);
+
+  if (!spkiBuf || !authDataBuf || !clientDataBuf || !signatureBuf || authDataBuf.length < 37) {
+    return null;
+  }
+
+  const rpIdHash = authDataBuf.subarray(0, 32);
+  const flags = authDataBuf[32];
+  const signCount = authDataBuf.readUInt32BE(33);
+
+  const clientDataHash = crypto.createHash('sha256').update(clientDataBuf).digest();
+  const signedPayload = Buffer.concat([authDataBuf, clientDataHash]);
+
+  try {
+    const publicKey = crypto.createPublicKey({
+      key: spkiBuf,
+      format: 'der',
+      type: 'spki',
+    });
+    const verified = crypto.verify(
+      'sha256',
+      signedPayload,
+      params.alg === 'RS256' ? publicKey : { key: publicKey, dsaEncoding: 'der' },
+      signatureBuf
+    );
+    return { ok: verified, signCount, flags, rpIdHash };
+  } catch {
+    return null;
+  }
+}
 
 export function checkRateLimit(key: string, maxRequests = 25, windowMs = 10 * 60 * 1000): boolean {
   const now = Date.now();
@@ -1947,6 +2082,378 @@ export async function handleAuthAction(
           revokedTokenIds.add(payload.jti);
         }
       }
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    // ── WebAuthn Biometric (Fingerprint / Face ID) Endpoints ──────────────
+    if (action === 'member-biometric-register-options' && method === 'POST') {
+      const token = extractBearerToken(req);
+      const payload = token ? verifyMemberSessionToken(token) : null;
+      if (!payload) {
+        res.status(401).json({ error: 'Sesi anggota tidak valid atau telah berakhir.' });
+        return;
+      }
+
+      if (!checkRateLimit(`bio-reg:${payload.uid}`, 15, 10 * 60 * 1000)) {
+        res.status(429).json({ error: 'Terlalu banyak percobaan aktivasi biometrik. Coba lagi nanti.' });
+        return;
+      }
+
+      const cred = await findMemberCredentialById(payload.uid);
+      if (!cred) {
+        res.status(404).json({ error: 'Data akun anggota tidak ditemukan.' });
+        return;
+      }
+
+      pruneExpiredWebAuthnChallenges();
+      const { origin, rpId } = resolveRequestOriginAndRpId(req);
+      const challenge = crypto.randomBytes(32).toString('base64url');
+      const challengeId = crypto.randomUUID();
+      webAuthnChallenges.set(challengeId, {
+        challenge,
+        kind: 'register',
+        uid: cred.uid,
+        rpId,
+        origin,
+        expiresAt: Date.now() + WEBAUTHN_CHALLENGE_TTL_MS,
+      });
+
+      res.status(200).json({
+        ok: true,
+        challengeId,
+        challenge,
+        rp: {
+          name: 'SIPRAM',
+          id: rpId,
+        },
+        user: {
+          id: cred.uid,
+          name: cred.username,
+          displayName: cred.nama || cred.username,
+        },
+      });
+      return;
+    }
+
+    if (action === 'member-biometric-register-verify' && method === 'POST') {
+      const token = extractBearerToken(req);
+      const payload = token ? verifyMemberSessionToken(token) : null;
+      if (!payload) {
+        res.status(401).json({ error: 'Sesi anggota tidak valid atau telah berakhir.' });
+        return;
+      }
+
+      pruneExpiredWebAuthnChallenges();
+      const body = (req.body ?? {}) as {
+        challengeId?: unknown;
+        credentialId?: unknown;
+        clientDataJSON?: unknown;
+        publicKeySpki?: unknown;
+        alg?: unknown;
+        deviceLabel?: unknown;
+      };
+
+      const challengeId = typeof body.challengeId === 'string' ? body.challengeId.trim() : '';
+      const credentialId = typeof body.credentialId === 'string' ? body.credentialId.trim() : '';
+      const clientDataJSON = typeof body.clientDataJSON === 'string' ? body.clientDataJSON.trim() : '';
+      const publicKeySpki = typeof body.publicKeySpki === 'string' ? body.publicKeySpki.trim() : '';
+      const alg: 'ES256' | 'RS256' = body.alg === 'RS256' ? 'RS256' : 'ES256';
+      const deviceLabel =
+        typeof body.deviceLabel === 'string' && body.deviceLabel.trim()
+          ? body.deviceLabel.trim().slice(0, 60)
+          : 'Perangkat Ini';
+
+      const pending = webAuthnChallenges.get(challengeId);
+      webAuthnChallenges.delete(challengeId); // single-use
+
+      if (
+        !pending ||
+        pending.kind !== 'register' ||
+        pending.uid !== payload.uid ||
+        Date.now() > pending.expiresAt
+      ) {
+        res.status(400).json({ error: 'Tantangan verifikasi biometrik tidak valid atau kedaluwarsa.' });
+        return;
+      }
+
+      if (!isValidBiometricDocId(credentialId)) {
+        res.status(400).json({ error: 'ID kredensial biometrik tidak valid.' });
+        return;
+      }
+
+      const clientData = parseClientDataJSON(clientDataJSON);
+      if (
+        !clientData ||
+        clientData.type !== 'webauthn.create' ||
+        clientData.challenge !== pending.challenge
+      ) {
+        res.status(400).json({ error: 'Data verifikasi pendaftaran biometrik tidak sesuai.' });
+        return;
+      }
+
+      if (pending.origin && clientData.origin && clientData.origin !== pending.origin) {
+        res.status(400).json({ error: 'Asal permintaan biometrik tidak diizinkan.' });
+        return;
+      }
+
+      const spkiBuf = decodeBase64Url(publicKeySpki);
+      if (!spkiBuf || spkiBuf.length < 32 || spkiBuf.length > 2048) {
+        res.status(400).json({ error: 'Kunci publik biometrik tidak valid.' });
+        return;
+      }
+
+      try {
+        crypto.createPublicKey({ key: spkiBuf, format: 'der', type: 'spki' });
+      } catch {
+        res.status(400).json({ error: 'Format kunci publik biometrik tidak didukung.' });
+        return;
+      }
+
+      const cred = await findMemberCredentialById(payload.uid);
+      if (!cred) {
+        res.status(404).json({ error: 'Data akun anggota tidak ditemukan.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const record: StoredMemberBiometricRecord = {
+        credentialId,
+        uid: cred.uid,
+        username: cred.username,
+        publicKeySpki,
+        alg,
+        counter: 0,
+        rpId: pending.rpId,
+        deviceLabel,
+        enrolledAt: nowIso,
+        lastUsedAt: nowIso,
+      };
+
+      await setDoc(doc(firestore, MEMBER_BIOMETRICS_COLLECTION, credentialId), record);
+
+      res.status(200).json({
+        ok: true,
+        credentialId,
+        deviceLabel,
+        enrolledAt: nowIso,
+      });
+      return;
+    }
+
+    if (action === 'member-biometric-login-options' && method === 'POST') {
+      if (!checkRateLimit(`bio-login-opt:${clientIp}`, 30, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan masuk biometrik. Silakan tunggu beberapa menit.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as { credentialId?: unknown };
+      const credentialId = typeof body.credentialId === 'string' ? body.credentialId.trim() : '';
+      if (!isValidBiometricDocId(credentialId)) {
+        res.status(400).json({ error: 'Kredensial biometrik tidak ditemukan.' });
+        return;
+      }
+
+      const bioSnap = await getDoc(doc(firestore, MEMBER_BIOMETRICS_COLLECTION, credentialId));
+      if (!bioSnap.exists()) {
+        res.status(404).json({
+          error: 'Data Sidik Jari / Face ID belum terdaftar di server. Masuk dengan kata sandi lalu aktifkan kembali di Pengaturan.',
+        });
+        return;
+      }
+
+      const bioRecord = bioSnap.data() as StoredMemberBiometricRecord;
+      pruneExpiredWebAuthnChallenges();
+      const { origin, rpId } = resolveRequestOriginAndRpId(req);
+      const effectiveRpId = bioRecord.rpId || rpId;
+      const challenge = crypto.randomBytes(32).toString('base64url');
+      const challengeId = crypto.randomUUID();
+      webAuthnChallenges.set(challengeId, {
+        challenge,
+        kind: 'login',
+        uid: bioRecord.uid,
+        credentialId: bioRecord.credentialId,
+        rpId: effectiveRpId,
+        origin,
+        expiresAt: Date.now() + WEBAUTHN_CHALLENGE_TTL_MS,
+      });
+
+      res.status(200).json({
+        ok: true,
+        challengeId,
+        challenge,
+        rpId: effectiveRpId,
+      });
+      return;
+    }
+
+    if (action === 'member-biometric-login-verify' && method === 'POST') {
+      if (!checkRateLimit(`bio-login-verify:${clientIp}`, 30, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan verifikasi biometrik. Silakan tunggu beberapa menit.',
+        });
+        return;
+      }
+
+      pruneExpiredWebAuthnChallenges();
+      const body = (req.body ?? {}) as {
+        challengeId?: unknown;
+        credentialId?: unknown;
+        clientDataJSON?: unknown;
+        authenticatorData?: unknown;
+        signature?: unknown;
+      };
+
+      const challengeId = typeof body.challengeId === 'string' ? body.challengeId.trim() : '';
+      const credentialId = typeof body.credentialId === 'string' ? body.credentialId.trim() : '';
+      const clientDataJSON = typeof body.clientDataJSON === 'string' ? body.clientDataJSON.trim() : '';
+      const authenticatorData = typeof body.authenticatorData === 'string' ? body.authenticatorData.trim() : '';
+      const signature = typeof body.signature === 'string' ? body.signature.trim() : '';
+
+      const pending = webAuthnChallenges.get(challengeId);
+      webAuthnChallenges.delete(challengeId); // single-use
+
+      if (
+        !pending ||
+        pending.kind !== 'login' ||
+        pending.credentialId !== credentialId ||
+        Date.now() > pending.expiresAt
+      ) {
+        res.status(401).json({ error: 'Sesi verifikasi biometrik kedaluwarsa. Coba lagi.' });
+        return;
+      }
+
+      if (!isValidBiometricDocId(credentialId)) {
+        res.status(401).json({ error: 'Kredensial biometrik tidak valid.' });
+        return;
+      }
+
+      const clientData = parseClientDataJSON(clientDataJSON);
+      if (
+        !clientData ||
+        clientData.type !== 'webauthn.get' ||
+        clientData.challenge !== pending.challenge
+      ) {
+        res.status(401).json({ error: 'Respons verifikasi biometrik tidak valid.' });
+        return;
+      }
+
+      if (pending.origin && clientData.origin && clientData.origin !== pending.origin) {
+        res.status(401).json({ error: 'Asal permintaan masuk biometrik tidak sesuai.' });
+        return;
+      }
+
+      const bioRef = doc(firestore, MEMBER_BIOMETRICS_COLLECTION, credentialId);
+      const bioSnap = await getDoc(bioRef);
+      if (!bioSnap.exists()) {
+        res.status(404).json({ error: 'Kredensial biometrik tidak ditemukan.' });
+        return;
+      }
+
+      const bioRecord = bioSnap.data() as StoredMemberBiometricRecord;
+      if (pending.uid && bioRecord.uid !== pending.uid) {
+        res.status(401).json({ error: 'Kredensial biometrik tidak cocok.' });
+        return;
+      }
+
+      const sigResult = verifyWebAuthnAssertionSignature({
+        publicKeySpkiB64u: bioRecord.publicKeySpki,
+        alg: bioRecord.alg === 'RS256' ? 'RS256' : 'ES256',
+        authenticatorDataB64u: authenticatorData,
+        clientDataJSONB64u: clientDataJSON,
+        signatureB64u: signature,
+      });
+
+      if (!sigResult || !sigResult.ok) {
+        res.status(401).json({ error: 'Tanda tangan biometrik tidak valid.' });
+        return;
+      }
+
+      // Verify RP ID hash
+      const expectedRpHash = crypto.createHash('sha256').update(pending.rpId).digest();
+      if (!crypto.timingSafeEqual(sigResult.rpIdHash, expectedRpHash)) {
+        res.status(401).json({ error: 'Domain autentikasi biometrik tidak sesuai.' });
+        return;
+      }
+
+      // Require User Present (bit 0) and User Verified (bit 2)
+      const userPresent = Boolean(sigResult.flags & 0x01);
+      const userVerified = Boolean(sigResult.flags & 0x04);
+      if (!userPresent || !userVerified) {
+        res.status(401).json({ error: 'Verifikasi pengguna (Sidik Jari / Face ID) tidak terpenuhi.' });
+        return;
+      }
+
+      // Replay protection via authenticator counter when supported (>0)
+      if (
+        (bioRecord.counter > 0 || sigResult.signCount > 0) &&
+        sigResult.signCount <= bioRecord.counter
+      ) {
+        res.status(401).json({ error: 'Terdeteksi anomali kunci biometrik. Silakan masuk dengan kata sandi.' });
+        return;
+      }
+
+      const cred = await findMemberCredentialById(bioRecord.uid);
+      if (!cred) {
+        res.status(401).json({ error: 'Akun anggota terkait tidak ditemukan.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      await setDoc(
+        bioRef,
+        {
+          counter: sigResult.signCount,
+          lastUsedAt: nowIso,
+        },
+        { merge: true }
+      );
+
+      const memberProfile = await resolveMemberAccountDoc(cred);
+      const token = signMemberSessionToken({
+        uid: cred.uid,
+        username: cred.username,
+        email: cred.email,
+        anggotaId: cred.anggotaId,
+        nta: cred.nta,
+      });
+
+      res.status(200).json({
+        ok: true,
+        accountScope: 'member',
+        token,
+        username: cred.username,
+        memberProfile,
+      });
+      return;
+    }
+
+    if (action === 'member-biometric-revoke' && method === 'POST') {
+      const token = extractBearerToken(req);
+      const payload = token ? verifyMemberSessionToken(token) : null;
+      if (!payload) {
+        res.status(401).json({ error: 'Sesi anggota tidak valid atau telah berakhir.' });
+        return;
+      }
+
+      const body = (req.body ?? {}) as { credentialId?: unknown };
+      const credentialId = typeof body.credentialId === 'string' ? body.credentialId.trim() : '';
+      if (!isValidBiometricDocId(credentialId)) {
+        res.status(400).json({ error: 'ID kredensial biometrik tidak valid.' });
+        return;
+      }
+
+      const bioRef = doc(firestore, MEMBER_BIOMETRICS_COLLECTION, credentialId);
+      const bioSnap = await getDoc(bioRef);
+      if (bioSnap.exists()) {
+        const bioRecord = bioSnap.data() as StoredMemberBiometricRecord;
+        if (bioRecord.uid === payload.uid) {
+          await deleteDoc(bioRef);
+        }
+      }
+
       res.status(200).json({ ok: true });
       return;
     }

@@ -37,16 +37,25 @@ interface ShinyAppLogoProps {
   logoUrl?: string;
   alt?: string;
   sizeClass?: string;
+  variant?: 'plain' | 'tile';
+  appName?: string;
+  subtitle?: string;
+  showProgressBar?: boolean;
 }
 
 /**
- * Borderless, background-free gleaming logo for loading/entry transitions
- * in both WebApp and Aplikasi Anggota.
+ * Gleaming logo component for loading/launch transitions in both WebApp and Aplikasi Anggota.
+ * - variant='tile': full-white rounded app icon tile with diagonal liquid sheen & progress bar
+ * - variant='plain': borderless, background-free gleaming emblem
  */
 export const ShinyAppLogo: React.FC<ShinyAppLogoProps> = ({
   logoUrl,
   alt = 'Logo SIPRAM',
   sizeClass = 'h-20 sm:h-24 w-auto',
+  variant = 'plain',
+  appName,
+  subtitle,
+  showProgressBar = false,
 }) => {
   const cleanUrl = (logoUrl || '').trim();
   const canMaskCustomUrl =
@@ -54,6 +63,61 @@ export const ShinyAppLogo: React.FC<ShinyAppLogoProps> = ({
     (cleanUrl.startsWith('/') ||
       cleanUrl.startsWith('data:') ||
       cleanUrl.startsWith('blob:'));
+
+  if (variant === 'tile') {
+    const imgSrc = cleanUrl || RAMYA_LOGO_COLOR_SRC;
+    const canMask = !cleanUrl || canMaskCustomUrl;
+    return (
+      <div className="flex flex-col items-center justify-center gap-5 select-none">
+        <div className="sipram-splash-tile relative w-28 h-28 sm:w-32 sm:h-32 rounded-[30px] bg-white flex items-center justify-center p-4 overflow-hidden">
+          <div className="relative w-full h-full flex items-center justify-center">
+            <img
+              src={imgSrc}
+              alt={alt}
+              draggable={false}
+              className="w-full h-full object-contain"
+            />
+            {canMask && (
+              <span
+                aria-hidden="true"
+                className="logo-gleam-sweep"
+                style={{
+                  WebkitMaskImage: `url(${imgSrc})`,
+                  maskImage: `url(${imgSrc})`,
+                  WebkitMaskSize: 'contain',
+                  maskSize: 'contain',
+                  WebkitMaskRepeat: 'no-repeat',
+                  maskRepeat: 'no-repeat',
+                  WebkitMaskPosition: 'center',
+                  maskPosition: 'center',
+                }}
+              />
+            )}
+          </div>
+          <span aria-hidden="true" className="sipram-tile-sheen" />
+        </div>
+        {(appName || subtitle || showProgressBar) && (
+          <div className="flex flex-col items-center text-center gap-1.5">
+            {appName && (
+              <span className="text-base sm:text-lg font-extrabold tracking-[0.18em] sipram-splash-title">
+                {appName}
+              </span>
+            )}
+            {subtitle && (
+              <span className="text-xs font-medium tracking-wide sipram-splash-sub">
+                {subtitle}
+              </span>
+            )}
+            {showProgressBar && (
+              <div className="sipram-splash-bar mt-1" aria-hidden="true">
+                <span className="sipram-splash-bar-fill" />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (cleanUrl) {
     return (
@@ -107,4 +171,3 @@ export const ShinyAppLogo: React.FC<ShinyAppLogoProps> = ({
     </div>
   );
 };
-

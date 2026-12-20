@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#b91c1c" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SIPRAM" />
     <meta name="application-name" content="SIPRAM" />
-    <meta name="msapplication-TileColor" content="#b91c1c" />
+    <meta name="msapplication-TileColor" content="#ffffff" />
     <meta name="msapplication-TileImage" content="/icon-192.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -44,50 +44,101 @@
         min-height: 100vh;
         width: 100%;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 1.5rem;
         background:
-          radial-gradient(ellipse 68% 58% at 12% 8%, rgba(155, 18, 52, 0.28) 0%, transparent 60%),
-          radial-gradient(ellipse 62% 52% at 90% 18%, rgba(128, 0, 32, 0.22) 0%, transparent 62%),
+          radial-gradient(ellipse 68% 58% at 15% 10%, rgba(155, 18, 52, 0.24) 0%, transparent 60%),
+          radial-gradient(ellipse 62% 52% at 88% 85%, rgba(128, 0, 32, 0.18) 0%, transparent 62%),
           linear-gradient(155deg, #16090e 0%, #0b0508 55%, #12080d 100%);
       }
       html[data-theme="light"] .boot-splash {
         background:
-          radial-gradient(ellipse 70% 58% at 10% 8%, rgba(225, 29, 72, 0.14) 0%, transparent 62%),
-          radial-gradient(ellipse 60% 52% at 90% 18%, rgba(155, 9, 35, 0.10) 0%, transparent 60%),
-          linear-gradient(145deg, #faf5f7 0%, #eff2f8 50%, #f6edf1 100%);
+          radial-gradient(ellipse 65% 55% at 50% 42%, rgba(255, 255, 255, 1) 0%, rgba(250, 246, 247, 0.96) 55%, #f4eef0 100%);
+      }
+      .boot-icon-tile {
+        position: relative;
+        width: 7.25rem;
+        height: 7.25rem;
+        border-radius: 1.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        overflow: hidden;
+        background: #ffffff;
+        box-shadow:
+          0 24px 60px -16px rgba(128, 0, 32, 0.18),
+          0 8px 24px -8px rgba(15, 23, 42, 0.08),
+          inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+        animation: bootFloat 2.4s ease-in-out infinite;
+      }
+      html:not([data-theme="light"]) .boot-icon-tile {
+        background: #ffffff;
+        box-shadow:
+          0 24px 70px -16px rgba(155, 18, 52, 0.45),
+          0 0 0 1px rgba(255, 255, 255, 0.22);
       }
       .boot-logo-wrap {
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        width: 100%;
+        height: 100%;
       }
       .boot-logo-img {
-        height: 6rem;
-        width: auto;
+        width: 100%;
+        height: 100%;
         object-fit: contain;
         user-select: none;
       }
-      .boot-logo-dark .boot-logo-img {
-        opacity: 0.72;
+      @keyframes bootFloat {
+        0%, 100% { transform: scale(1) translateY(0); }
+        50% { transform: scale(1.035) translateY(-3px); }
       }
-      html[data-theme="light"] .boot-logo-dark { display: none; }
-      html:not([data-theme="light"]) .boot-logo-light { display: none; }
       @keyframes bootSweep {
-        0% { background-position: 185% 50%; opacity: 0; }
-        12% { opacity: 1; }
-        65% { background-position: -85% 50%; opacity: 1; }
-        80%, 100% { background-position: -85% 50%; opacity: 0; }
+        0% { background-position: 200% 50%; opacity: 0; }
+        14% { opacity: 1; }
+        68% { background-position: -100% 50%; opacity: 1; }
+        82%, 100% { background-position: -100% 50%; opacity: 0; }
+      }
+      @keyframes bootCardSheen {
+        0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+        18% { opacity: 0.9; }
+        65% { transform: translateX(180%) skewX(-22deg); opacity: 0.9; }
+        80%, 100% { transform: translateX(180%) skewX(-22deg); opacity: 0; }
+      }
+      @keyframes bootProgress {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(220%); }
+      }
+      .boot-card-sheen {
+        position: absolute;
+        inset: 0;
+        width: 65%;
+        pointer-events: none;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.15) 25%,
+          rgba(255, 255, 255, 0.85) 50%,
+          rgba(255, 255, 255, 0.15) 75%,
+          transparent 100%
+        );
+        animation: bootCardSheen 1.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
       .boot-sweep {
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background-image: linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.32) 42%, rgba(255,255,255,0.96) 50%, rgba(255,255,255,0.32) 58%, transparent 72%);
+        background-image: linear-gradient(115deg, transparent 26%, rgba(255,255,255,0.45) 42%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0.45) 58%, transparent 74%);
         background-size: 240% 100%;
         background-repeat: no-repeat;
-        animation: bootSweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation: bootSweep 1.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        -webkit-mask-image: url('/logo-ramya-color.png');
+        mask-image: url('/logo-ramya-color.png');
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;
@@ -95,31 +146,74 @@
         -webkit-mask-position: center;
         mask-position: center;
       }
-      .boot-sweep-light {
-        -webkit-mask-image: url('/logo-ramya-color.png');
-        mask-image: url('/logo-ramya-color.png');
+      .boot-brand-text {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4rem;
       }
-      .boot-sweep-dark {
-        background-image: linear-gradient(115deg, transparent 28%, rgba(255,224,234,0.35) 42%, rgba(255,255,255,1) 50%, rgba(255,224,234,0.35) 58%, transparent 72%);
-        -webkit-mask-image: url('/logo-ramya-white.png');
-        mask-image: url('/logo-ramya-white.png');
+      .boot-brand-title {
+        font-size: 1.05rem;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        color: #f8eef1;
+      }
+      html[data-theme="light"] .boot-brand-title {
+        color: #1e1318;
+      }
+      .boot-brand-sub {
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: rgba(248, 238, 241, 0.6);
+      }
+      html[data-theme="light"] .boot-brand-sub {
+        color: #64748b;
+      }
+      .boot-bar {
+        position: relative;
+        width: 8.5rem;
+        height: 3px;
+        border-radius: 9999px;
+        overflow: hidden;
+        background: rgba(128, 0, 32, 0.14);
+        margin-top: 0.25rem;
+      }
+      .boot-bar-fill {
+        position: absolute;
+        inset-block: 0;
+        left: 0;
+        width: 45%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #800020 0%, #c41e42 50%, #800020 100%);
+        animation: bootProgress 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
       @media (prefers-reduced-motion: reduce) {
-        .boot-sweep { animation: none; opacity: 0; }
-        .boot-logo-dark .boot-logo-img { opacity: 1; }
+        .boot-icon-tile, .boot-card-sheen, .boot-sweep, .boot-bar-fill {
+          animation: none;
+        }
+        .boot-card-sheen, .boot-sweep {
+          opacity: 0;
+        }
       }
     </style>
   </head>
   <body class="bg-[#12060A] text-[#F8EEF1] antialiased selection:bg-[#800020] selection:text-white">
     <div id="root">
       <div class="boot-splash" aria-label="Memuat aplikasi">
-        <div class="boot-logo-wrap boot-logo-light">
-          <img src="/logo-ramya-color.png" alt="Logo SIPRAM" class="boot-logo-img" />
-          <span aria-hidden="true" class="boot-sweep boot-sweep-light"></span>
+        <div class="boot-icon-tile">
+          <div class="boot-logo-wrap">
+            <img src="/logo-ramya-color.png" alt="Logo SIPRAM" class="boot-logo-img" />
+            <span aria-hidden="true" class="boot-sweep"></span>
+          </div>
+          <span aria-hidden="true" class="boot-card-sheen"></span>
         </div>
-        <div class="boot-logo-wrap boot-logo-dark">
-          <img src="/logo-ramya-white.png" alt="Logo SIPRAM" class="boot-logo-img" />
-          <span aria-hidden="true" class="boot-sweep boot-sweep-dark"></span>
+        <div class="boot-brand-text">
+          <span class="boot-brand-title">SIPRAM</span>
+          <span class="boot-brand-sub">Memuat aplikasi anggota...</span>
+          <div class="boot-bar" aria-hidden="true"><span class="boot-bar-fill"></span></div>
         </div>
       </div>
     </div>

@@ -70,6 +70,7 @@ const SUBMENU_ICON_MAP: Record<string, React.ComponentType<{ className?: string 
   'anggaran-kegiatan': FileText,
   'kas-organisasi': Landmark,
   'aplikasi-anggota': Smartphone,
+  'aplikasi-organisasi': Building2,
   'kelola-user': Users,
   'pengaturan-aplikasi': Settings,
 };
@@ -115,7 +116,7 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
           aria-orientation="horizontal"
           aria-label={`Submenu ${menu.label}`}
           className={`news-card rounded-xl p-1.5 inline-flex flex-wrap items-center gap-1 ${
-            isKelolaAplikasi ? 'w-full lg:w-auto grid grid-cols-3 lg:inline-flex' : ''
+            isKelolaAplikasi ? 'w-full lg:w-auto grid grid-cols-2 sm:grid-cols-4 lg:inline-flex' : ''
           }`}
         >
           {menu.submenus.map((sub) => {

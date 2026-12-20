@@ -97,7 +97,7 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
       <div className="space-y-6">
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 rounded-[14px] mref-accent-soft border border-white/30 flex items-center justify-center shrink-0 p-1.5 overflow-hidden shadow-sm">
+          <div className="w-10 h-10 rounded-[14px] bg-white border border-slate-200/90 flex items-center justify-center shrink-0 p-1 overflow-hidden shadow-sm">
             {logoUrl ? (
               <img src={logoUrl} alt={appName} className="w-full h-full object-contain rounded-lg" />
             ) : (

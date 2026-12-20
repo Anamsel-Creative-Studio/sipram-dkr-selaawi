@@ -45,6 +45,7 @@ export type SubmenuId =
   | 'anggaran-kegiatan'
   | 'kas-organisasi'
   | 'aplikasi-anggota'
+  | 'aplikasi-organisasi'
   | 'kelola-user'
   | 'pengaturan-aplikasi'
   | 'berita-aplikasi'
@@ -460,6 +461,8 @@ export interface PengaturanAgenda {
   memberAppName?: string;
   memberAppTagline?: string;
   memberAppLogoUrl?: string;
+  orgAppName?: string;
+  orgAppTagline?: string;
   memberLoginTitle?: string;
   memberLoginSubtitle?: string;
   memberLoginBannerText?: string;
