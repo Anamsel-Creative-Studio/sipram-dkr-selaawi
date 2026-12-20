@@ -61,6 +61,7 @@ interface KelolaAplikasiViewProps {
   permissions: UserPermissions;
   themeMode?: 'dark' | 'light';
   pwaInstall?: PWAInstallState;
+  authToken?: string;
   authUser?: {
     username: string;
     email: string;
@@ -127,6 +128,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   permissions,
   themeMode = 'dark',
   pwaInstall,
+  authToken,
   authUser,
   onUpdateAuthAccount,
   onToggleTheme,
@@ -352,6 +354,90 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       setConfirmDeleteAccount(null);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menghapus akun.', 'error');
+    }
+  };
+
+  // === Reset Password Default & Resend Welcome Email ===
+  const [resendingUid, setResendingUid] = useState<string | null>(null);
+  const [provisionedCredsModal, setProvisionedCredsModal] = useState<{
+    nama: string;
+    email: string;
+    username: string;
+    password: string;
+    loginUrl: string;
+    emailSent: boolean;
+    emailError?: string;
+  } | null>(null);
+
+  const handleResendCredentials = async (acc: MemberAccountProfile) => {
+    if (!authToken) {
+      onNotify('Sesi admin diperlukan untuk mengirim ulang akun.', 'error');
+      return;
+    }
+    if (!permissions.canEdit) {
+      onNotify('Akun Anda tidak memiliki izin mengelola akun anggota.', 'error');
+      return;
+    }
+    setResendingUid(acc.uid);
+    try {
+      const res = await fetch('/api/auth/admin-provision-member', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          uid: acc.uid,
+          anggotaId: acc.anggotaId,
+          nta: acc.nta,
+          nama: acc.nama,
+          email: acc.email,
+          gender: acc.gender,
+          golongan: acc.golongan,
+          tingkatan: acc.tingkatan,
+          ambalan: acc.ambalan,
+          pangkalan: acc.pangkalan,
+          noTelepon: acc.noTelepon,
+          alamatLengkap: acc.alamatLengkap,
+          appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+          resetIfExists: true,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        credentials?: { username: string; password: string; loginUrl: string };
+        emailSent?: boolean;
+        emailError?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.credentials) {
+        onNotify(json.error || 'Gagal membuat ulang akun default.', 'error');
+        return;
+      }
+      setProvisionedCredsModal({
+        nama: acc.nama,
+        email: acc.email,
+        username: json.credentials.username,
+        password: json.credentials.password,
+        loginUrl: json.credentials.loginUrl,
+        emailSent: Boolean(json.emailSent),
+        emailError: json.emailError,
+      });
+      if (json.emailSent) {
+        onNotify(
+          `Password default baru & username terkirim ke ${acc.email}.`,
+          'success'
+        );
+      } else {
+        onNotify(
+          `Password default baru dibuat untuk ${acc.nama}, tetapi email belum terkirim otomatis.`,
+          'info'
+        );
+      }
+    } catch {
+      onNotify('Koneksi ke server akun anggota gagal.', 'error');
+    } finally {
+      setResendingUid(null);
     }
   };
 
@@ -664,9 +750,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           memberAppUrl={memberAppUrl}
           publicRegisterUrl={publicRegisterUrl}
           copiedKey={copiedKey}
+          resendingUid={resendingUid}
           onCopyLink={(url, key, msg) => void handleCopyLink(url, key, msg)}
           onOpenQrModal={() => setIsQrModalOpen(true)}
           onEditAccount={openEditAccount}
+          onResendCredentials={(acc) => void handleResendCredentials(acc)}
           onOpenBonus={openBonusModal}
           onDeleteAccount={setConfirmDeleteAccount}
         />
@@ -678,7 +766,10 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       {activeTab === 'pengaturan-aplikasi' && (
         <KelolaPengaturanSection
           pengaturan={data.pengaturanAgenda}
+          themeMode={themeMode}
           permissions={permissions}
+          authToken={authToken}
+          adminEmail={authUser?.email}
           onSavePengaturan={onUpdatePengaturan}
           onNotify={onNotify}
         />
@@ -1308,6 +1399,85 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* =========================================================
+          MODAL: KREDENSIAL BARU & STATUS KIRIM EMAIL ANGGOTA
+         ========================================================= */}
+      <Modal
+        isOpen={Boolean(provisionedCredsModal)}
+        onClose={() => setProvisionedCredsModal(null)}
+        title={
+          provisionedCredsModal?.emailSent
+            ? 'Akun Berhasil Dikirim ke Email'
+            : 'Akun Default Anggota Diperbarui'
+        }
+        subtitle={provisionedCredsModal?.nama}
+        maxWidthClass="max-w-md"
+      >
+        {provisionedCredsModal && (
+          <div className="space-y-4">
+            <div
+              className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+                provisionedCredsModal.emailSent
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+              }`}
+            >
+              {provisionedCredsModal.emailSent ? (
+                <>
+                  Username &amp; password default baru telah otomatis dikirim ke{' '}
+                  <strong className="text-white">{provisionedCredsModal.email}</strong>.
+                </>
+              ) : (
+                <>
+                  <strong>Pengiriman email belum aktif:</strong>{' '}
+                  {provisionedCredsModal.emailError || 'Layanan email server belum dikonfigurasi.'}{' '}
+                  Salin kredensial di bawah untuk dibagikan manual ke anggota.
+                </>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-[#4E2231] bg-[#16070C] p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#B894A1]">Username</span>
+                <span className="font-mono font-bold text-white">
+                  {provisionedCredsModal.username}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#B894A1]">Password Default</span>
+                <span className="font-mono font-bold text-rose-300">
+                  {provisionedCredsModal.password}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopyLink(
+                    `Akun SIPRAM ${provisionedCredsModal.nama}\nUsername: ${provisionedCredsModal.username}\nPassword Default: ${provisionedCredsModal.password}\nMasuk Aplikasi: ${provisionedCredsModal.loginUrl}`,
+                    'provisioned-creds',
+                    'Username & password default disalin ke clipboard.'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4E2231] bg-[#220A12] text-xs font-semibold text-white cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Salin Akun</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setProvisionedCredsModal(null)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-bold cursor-pointer"
+              >
+                Selesai
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

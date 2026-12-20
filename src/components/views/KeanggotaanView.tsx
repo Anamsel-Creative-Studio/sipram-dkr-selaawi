@@ -516,7 +516,9 @@ const AnggotaForm: React.FC<AnggotaFormProps> = ({
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
               <label className="text-xs font-medium text-[#E5CDD5]">Email</label>
               <span className="text-[11px] text-[#9C7683]">
-                Digunakan untuk pengiriman kartu anggota & informasi kegiatan
+                {editing
+                  ? 'Digunakan untuk informasi kegiatan & akun Aplikasi Anggota'
+                  : 'Otomatis menerima username & password default akun setelah disimpan'}
               </span>
             </div>
             <input

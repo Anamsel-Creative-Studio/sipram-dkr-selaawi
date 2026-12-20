@@ -464,7 +464,7 @@ export interface PengaturanAgenda {
   memberLoginSubtitle?: string;
   memberLoginBannerText?: string;
   memberLoginFooter?: string;
-  memberLoginTheme?: 'dark' | 'light';
+  memberLoginTheme?: 'dark' | 'light' | 'auto';
   memberAllowCredentialLogin?: boolean;
   memberAllowGoogleLogin?: boolean;
   memberShowRegisterButton?: boolean;

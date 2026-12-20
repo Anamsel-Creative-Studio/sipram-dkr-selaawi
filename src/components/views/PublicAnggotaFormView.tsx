@@ -173,7 +173,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
   const [syncError, setSyncError] = useState('');
   const [submittedAtLabel, setSubmittedAtLabel] = useState('');
   const [copiedNta, setCopiedNta] = useState(false);
-  const [copiedCredField, setCopiedCredField] = useState<'username' | 'password' | null>(null);
+  const [copiedCredField, setCopiedCredField] = useState<'username' | 'password' | 'both' | null>(null);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
   // Tutup popup sukses dengan tombol Escape dan kunci scroll latar belakang
@@ -433,12 +433,19 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
     }
   };
 
-  const handleCopyCredential = async (field: 'username' | 'password', value: string) => {
+  const handleCopyCredential = async (
+    field: 'username' | 'password' | 'both',
+    value: string
+  ) => {
     const ok = await copyJSONToClipboard(value);
     if (ok) {
       setCopiedCredField(field);
       onNotify(
-        field === 'username' ? 'Username login disalin.' : 'Kata sandi login disalin.',
+        field === 'username'
+          ? 'Username login disalin.'
+          : field === 'password'
+            ? 'Kata sandi login disalin.'
+            : 'Username dan password default disalin.',
         'success'
       );
       window.setTimeout(() => setCopiedCredField(null), 2000);
@@ -664,13 +671,74 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                       )}
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyCredential(
+                        'both',
+                        `Username: ${creds.username}\nPassword Default: ${creds.password}\nMasuk Aplikasi: ${creds.loginUrl}`
+                      )
+                    }
+                    className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                        : 'border-[#4A1E2E] bg-[#210A12] hover:bg-[#2B0E18] text-[#E5CDD5]'
+                    }`}
+                  >
+                    {copiedCredField === 'both' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                    )}
+                    <span>
+                      {copiedCredField === 'both'
+                        ? 'Akun & Tautan Disalin'
+                        : 'Salin Username & Password'}
+                    </span>
+                  </button>
                 </>
               )}
 
               {syncStatus === 'syncing' && (
                 <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-emerald-500">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Menyiapkan akun...</span>
+                  <span>Menyiapkan akun &amp; mengirim ke email...</span>
+                </div>
+              )}
+
+              {syncStatus === 'saved' && submittedResult?.emailSent === true && (
+                <div
+                  className={`rounded-xl px-3 py-2.5 text-[11px] leading-relaxed border flex items-start gap-2 ${
+                    isLight
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-emerald-950/40 border-emerald-500/35 text-emerald-200'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-500" />
+                  <span>
+                    Username dan password default sudah terkirim otomatis ke{' '}
+                    <strong className="break-all">{submittedMember.email}</strong>. Periksa kotak
+                    masuk atau folder Spam.
+                  </span>
+                </div>
+              )}
+
+              {syncStatus === 'saved' && submittedResult?.emailSent === false && (
+                <div
+                  className={`rounded-xl px-3 py-2.5 text-[11px] leading-relaxed border flex items-start gap-2 ${
+                    isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-500" />
+                  <span>
+                    <strong>Email otomatis tertunda:</strong>{' '}
+                    {submittedResult.emailError ||
+                      'Layanan email server belum aktif.'}{' '}
+                    Simpan username &amp; password default di atas sekarang agar tetap bisa login.
+                  </span>
                 </div>
               )}
 

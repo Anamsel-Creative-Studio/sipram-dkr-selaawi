@@ -357,8 +357,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     } catch {
       // ignore storage errors
     }
-    return 'light';
+    return themeMode === 'dark' ? 'dark' : 'light';
   });
+  const [loginThemeOverride, setLoginThemeOverride] = useState<'light' | 'dark' | null>(null);
   const isLight = memberTheme === 'light';
   const toggleMemberTheme = () => {
     setMemberTheme((prev) => {
@@ -387,8 +388,16 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const memberLoginFooter =
     (data.pengaturanAgenda.memberLoginFooter || '').trim() ||
     '© 2026 Anamsel Creative Studio. All rights reserved.';
+  const configuredLoginTheme = data.pengaturanAgenda.memberLoginTheme;
   const memberLoginTheme: 'dark' | 'light' =
-    data.pengaturanAgenda.memberLoginTheme === 'light' ? 'light' : 'dark';
+    loginThemeOverride ??
+    (configuredLoginTheme === 'light'
+      ? 'light'
+      : configuredLoginTheme === 'dark'
+        ? 'dark'
+        : isLight
+          ? 'light'
+          : 'dark');
   const memberAllowCredentialLogin = data.pengaturanAgenda.memberAllowCredentialLogin !== false;
   const memberAllowGoogleLogin = data.pengaturanAgenda.memberAllowGoogleLogin !== false;
   const memberShowRegisterButton = data.pengaturanAgenda.memberShowRegisterButton !== false;
@@ -1406,7 +1415,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         role="status"
         aria-label={`Memuat ${memberAppName}`}
         className={`relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden ${
-          isLightLoading ? 'member-ref-shell text-slate-900' : 'app-glass-canvas text-[#F8EEF1]'
+          isLightLoading ? 'member-login-canvas-light' : 'member-login-canvas-dark'
         }`}
       >
         <div
@@ -1503,10 +1512,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     const showCredForm = memberAllowCredentialLogin || true;
     return (
       <div
-        className={`relative min-h-screen w-full overflow-y-auto flex flex-col justify-center gap-6 p-4 sm:p-6 ${
-          isLightLogin
-            ? 'member-ref-shell text-slate-900'
-            : 'app-glass-canvas text-[#F8EEF1]'
+        className={`relative min-h-screen w-full overflow-y-auto flex flex-col justify-between gap-6 p-4 sm:p-6 transition-colors ${
+          isLightLogin ? 'member-login-canvas-light' : 'member-login-canvas-dark'
         }`}
       >
         <div
@@ -1518,9 +1525,34 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           <div className="glass-orb glass-orb-3" />
         </div>
 
-        <div className="relative z-10 w-full max-w-md mx-auto">
+        <div className="relative z-10 flex justify-end w-full max-w-5xl mx-auto">
+          <button
+            type="button"
+            onClick={() => {
+              const next: 'light' | 'dark' = isLightLogin ? 'dark' : 'light';
+              setLoginThemeOverride(next);
+              setMemberTheme(next);
+              try {
+                localStorage.setItem('sipram_member_theme', next);
+              } catch {
+                // ignore storage errors
+              }
+              onToggleTheme(next);
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+              isLightLogin
+                ? 'bg-white/85 border-slate-200/90 text-slate-700 hover:bg-white hover:text-slate-900'
+                : 'bg-white/10 border-white/15 text-slate-200 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            {isLightLogin ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            <span>{isLightLogin ? 'Mode Gelap' : 'Mode Terang'}</span>
+          </button>
+        </div>
+
+        <div className="relative z-10 w-full max-w-md mx-auto my-auto">
           <div
-            className={`rounded-3xl border p-6 sm:p-8 space-y-6 ${
+            className={`rounded-3xl border p-6 sm:p-8 space-y-6 transition-colors ${
               isLightLogin
                 ? 'glass-login-card-light'
                 : 'glass-login-card-dark'
@@ -1547,14 +1579,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     isLightLogin ? 'text-slate-900' : 'text-white'
                   }`}
                 >
-                  {memberAppName}
+                  Masuk ke {memberAppName}
                 </h1>
                 <p
                   className={`text-xs mt-1 ${
                     isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
                   }`}
                 >
-                  {memberAppTagline}
+                  Masukan username/email/ dan password akun anggota Anda.
                 </p>
                 <p
                   className={`text-[11px] font-semibold mt-0.5 ${
@@ -1621,23 +1653,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
               {showCredForm && (
                 <form onSubmit={handleMemberCredentialSignIn} className="space-y-4">
-                  <div className="space-y-1 text-center">
-                    <h2
-                      className={`text-base font-semibold ${
-                        isLightLogin ? 'text-slate-900' : 'text-white'
-                      }`}
-                    >
-                      {memberLoginTitle}
-                    </h2>
-                    <p
-                      className={`text-xs ${
-                        isLightLogin ? 'text-slate-500' : 'text-[#B894A1]'
-                      }`}
-                    >
-                      {memberLoginSubtitle}
-                    </p>
-                  </div>
-
                   <div className="space-y-1.5">
                     <label
                       htmlFor="member-login-identifier"
@@ -1767,11 +1782,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           </div>
         </div>
 
-        <footer
-          className={`relative z-10 text-center text-[11px] pb-2 ${
-            isLightLogin ? 'text-slate-500' : 'text-[#9C7683]'
-          }`}
-        >
+        <footer className="member-login-footer relative z-10 text-center text-[11px] pb-2">
           {memberLoginFooter}
         </footer>
         {memberAppDownloadModal}

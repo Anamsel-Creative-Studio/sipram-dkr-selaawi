@@ -905,9 +905,85 @@ export default function App() {
   const guardedAddAnggota = useCallback(
     (payload: Parameters<typeof addAnggota>[0]) => {
       if (!activePermissions.canCreate) return denyPermission('menambah data anggota');
-      addAnggota(payload);
+      const created = addAnggota(payload);
+      const cleanEmail = (created.email || '').trim().toLowerCase();
+      if (
+        authSession?.token &&
+        cleanEmail &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) &&
+        !cleanEmail.endsWith('.local')
+      ) {
+        void (async () => {
+          try {
+            const res = await fetch('/api/auth/admin-provision-member', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${authSession.token}`,
+              },
+              body: JSON.stringify({
+                anggotaId: created.id,
+                nta: created.nta,
+                nama: created.nama,
+                email: cleanEmail,
+                gender: created.gender,
+                golongan: created.golongan,
+                tingkatan: created.tingkatan,
+                ambalan: created.ambalan,
+                pangkalan: created.pangkalan,
+                noTelepon: created.noTelepon,
+                alamatLengkap: created.alamatLengkap,
+                appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+                resetIfExists: false,
+              }),
+            });
+            const json = (await res.json().catch(() => ({}))) as {
+              ok?: boolean;
+              alreadyExisted?: boolean;
+              emailSent?: boolean;
+              emailError?: string;
+              credentials?: { username?: string };
+              username?: string;
+              error?: string;
+            };
+            if (!res.ok || !json.ok) {
+              addToast(
+                json.error || `Gagal membuat akun otomatis untuk ${created.nama}.`,
+                'error'
+              );
+              return;
+            }
+            const uname = json.credentials?.username || json.username || '';
+            if (json.alreadyExisted) {
+              addToast(
+                `Email ${cleanEmail} sudah punya akun (${uname ? `@${uname}` : 'terdaftar'}). Kelola lewat menu Kelola User.`,
+                'info'
+              );
+              return;
+            }
+            if (json.emailSent) {
+              addToast(
+                `Username (${uname}) & password default telah dikirim otomatis ke ${cleanEmail}.`,
+                'success'
+              );
+            } else {
+              addToast(
+                `Akun ${uname || created.nama} dibuat, namun email belum terkirim: ${
+                  json.emailError || 'Layanan email server belum aktif.'
+                }`,
+                'info'
+              );
+            }
+          } catch {
+            addToast(
+              `Data ${created.nama} tersimpan, namun koneksi pembuatan akun email otomatis gagal.`,
+              'error'
+            );
+          }
+        })();
+      }
     },
-    [activePermissions.canCreate, addAnggota, denyPermission]
+    [activePermissions.canCreate, addAnggota, denyPermission, authSession?.token, addToast]
   );
   const guardedUpdateAnggota = useCallback(
     (id: number, updates: Parameters<typeof updateAnggota>[1]) => {
@@ -1783,6 +1859,7 @@ export default function App() {
                 permissions={activePermissions}
                 themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
                 pwaInstall={pwaInstall}
+                authToken={authSession?.token}
                 authUser={{
                   username: authSession.username,
                   email: authSession.email,

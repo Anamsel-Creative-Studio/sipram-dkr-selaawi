@@ -821,7 +821,7 @@ export function useSipramukaStore() {
 
   // Anggota CRUD (Tersinkronisasi dengan Pengurus)
   const addAnggota = useCallback(
-    (payload: Omit<Anggota, 'id'>) => {
+    (payload: Omit<Anggota, 'id'>): Anggota => {
       const item: Anggota = { ...payload, id: Date.now() };
       setData((prev) => ({
         ...prev,
@@ -831,6 +831,7 @@ export function useSipramukaStore() {
         handlePersistError('data anggota', err)
       );
       addToast('Anggota baru disimpan ke Cloud Firestore.', 'success');
+      return item;
     },
     [addToast, handlePersistError]
   );

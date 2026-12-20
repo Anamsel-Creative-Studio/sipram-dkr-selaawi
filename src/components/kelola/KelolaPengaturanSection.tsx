@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  CheckCircle2,
   Image as ImageIcon,
+  Loader2,
   Lock,
+  Mail,
   Megaphone,
   Moon,
+  RefreshCw,
   RotateCcw,
   Save,
+  Send,
   Settings,
   SlidersHorizontal,
   Sun,
@@ -19,7 +24,10 @@ import { RamyaLogo } from '../RamyaLogo';
 
 interface KelolaPengaturanSectionProps {
   pengaturan: PengaturanAgenda;
+  themeMode?: 'dark' | 'light';
   permissions: UserPermissions;
+  authToken?: string;
+  adminEmail?: string;
   onSavePengaturan: (updates: Partial<PengaturanAgenda>) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
@@ -56,9 +64,19 @@ const ToggleRow: React.FC<{
   </div>
 );
 
+const resolveLoginThemeSetting = (
+  val?: 'dark' | 'light' | 'auto'
+): 'auto' | 'dark' | 'light' => {
+  if (val === 'light' || val === 'dark' || val === 'auto') return val;
+  return 'auto';
+};
+
 export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = ({
   pengaturan,
+  themeMode = 'light',
   permissions,
+  authToken,
+  adminEmail,
   onSavePengaturan,
   onNotify,
 }) => {
@@ -67,8 +85,8 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
     pengaturan.memberAppTagline || 'Aplikasi Anggota Gerakan Pramuka'
   );
   const [logoUrl, setLogoUrl] = useState(pengaturan.memberAppLogoUrl || '');
-  const [loginTheme, setLoginTheme] = useState<'dark' | 'light'>(
-    pengaturan.memberLoginTheme === 'light' ? 'light' : 'dark'
+  const [loginTheme, setLoginTheme] = useState<'auto' | 'dark' | 'light'>(
+    resolveLoginThemeSetting(pengaturan.memberLoginTheme)
   );
   const [loginTitle, setLoginTitle] = useState(
     pengaturan.memberLoginTitle || 'Masuk Aplikasi Anggota'
@@ -104,11 +122,98 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
   const [downloadUrlIos, setDownloadUrlIos] = useState(pengaturan.downloadUrlIos || '');
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
+  const [emailStatusLoading, setEmailStatusLoading] = useState(false);
+  const [emailStatusInfo, setEmailStatusInfo] = useState<{
+    configured: boolean;
+    serverConfigured?: boolean;
+    hasResend?: boolean;
+    hasSmtp?: boolean;
+    hasGasRelay?: boolean;
+    provider?: 'resend' | 'smtp' | 'gas' | null;
+  } | null>(null);
+  const [testTargetEmail, setTestTargetEmail] = useState(
+    adminEmail && !adminEmail.endsWith('.local') ? adminEmail : pengaturan.emailAdmin || ''
+  );
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
+  const fetchEmailStatus = useCallback(async () => {
+    if (!authToken) return;
+    setEmailStatusLoading(true);
+    try {
+      const res = await fetch('/api/email/status', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        ok?: boolean;
+        configured?: boolean;
+        serverConfigured?: boolean;
+        hasResend?: boolean;
+        hasSmtp?: boolean;
+        hasGasRelay?: boolean;
+        provider?: 'resend' | 'smtp' | 'gas' | null;
+      };
+      setEmailStatusInfo({
+        configured: Boolean(json.configured),
+        serverConfigured: json.serverConfigured,
+        hasResend: json.hasResend,
+        hasSmtp: json.hasSmtp,
+        hasGasRelay: json.hasGasRelay,
+        provider: json.provider ?? null,
+      });
+    } catch {
+      // Ignore transient check failure
+    } finally {
+      setEmailStatusLoading(false);
+    }
+  }, [authToken]);
+
+  useEffect(() => {
+    void fetchEmailStatus();
+  }, [fetchEmailStatus]);
+
+  const handleSendTestEmail = async () => {
+    if (!authToken || sendingTestEmail) return;
+    const target = testTargetEmail.trim().toLowerCase();
+    if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(target)) {
+      onNotify('Masukkan alamat email tujuan uji coba yang valid.', 'error');
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      const res = await fetch('/api/email/send-test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ toEmail: target }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        provider?: string | null;
+        error?: string;
+      };
+      if (res.ok && json.ok) {
+        onNotify(
+          `Email uji coba terkirim ke ${target} (${json.provider?.toUpperCase() || 'Server'}).`,
+          'success'
+        );
+      } else {
+        onNotify(json.error || 'Pengiriman email uji coba belum berhasil.', 'error');
+      }
+    } catch {
+      onNotify('Gagal menghubungi layanan email server.', 'error');
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
   useEffect(() => {
     setAppName(pengaturan.memberAppName || 'SIPRAM');
     setAppTagline(pengaturan.memberAppTagline || 'Aplikasi Anggota Gerakan Pramuka');
     setLogoUrl(pengaturan.memberAppLogoUrl || '');
-    setLoginTheme(pengaturan.memberLoginTheme === 'light' ? 'light' : 'dark');
+    setLoginTheme(resolveLoginThemeSetting(pengaturan.memberLoginTheme));
     setLoginTitle(pengaturan.memberLoginTitle || 'Masuk Aplikasi Anggota');
     setLoginSubtitle(
       pengaturan.memberLoginSubtitle || 'Masukkan username/email dan kata sandi akun anggota Anda.'
@@ -161,7 +266,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
     setAppName(pengaturan.memberAppName || 'SIPRAM');
     setAppTagline(pengaturan.memberAppTagline || 'Aplikasi Anggota Gerakan Pramuka');
     setLogoUrl(pengaturan.memberAppLogoUrl || '');
-    setLoginTheme(pengaturan.memberLoginTheme === 'light' ? 'light' : 'dark');
+    setLoginTheme(resolveLoginThemeSetting(pengaturan.memberLoginTheme));
     setLoginTitle(pengaturan.memberLoginTitle || 'Masuk Aplikasi Anggota');
     setLoginSubtitle(
       pengaturan.memberLoginSubtitle || 'Masukkan username/email dan kata sandi akun anggota Anda.'
@@ -218,7 +323,8 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
     });
   };
 
-  const isLightPreview = loginTheme === 'light';
+  const isLightPreview =
+    loginTheme === 'light' || (loginTheme === 'auto' && themeMode === 'light');
   const inputCls =
     'w-full px-3.5 py-2.5 rounded-xl border news-hairline bg-transparent news-ink text-sm placeholder:opacity-50 focus:outline-none focus:border-[#800020] transition-colors';
 
@@ -362,6 +468,17 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               </div>
 
               <div className="inline-flex rounded-xl border news-hairline p-0.5 bg-slate-500/5">
+                <button
+                  type="button"
+                  onClick={() => setLoginTheme('auto')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    loginTheme === 'auto'
+                      ? 'bg-[#800020] text-white'
+                      : 'news-muted hover:news-ink'
+                  }`}
+                >
+                  <span>Otomatis</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setLoginTheme('dark')}
@@ -603,6 +720,95 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               </div>
             </div>
           </section>
+
+          {/* 4. Pengiriman Email Akun Otomatis */}
+          <section className="news-card rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b news-hairline">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 news-accent shrink-0" />
+                <h3 className="text-sm font-extrabold news-ink">
+                  Pengiriman Email Akun Otomatis
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={emailStatusLoading || !authToken}
+                onClick={() => void fetchEmailStatus()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border news-hairline hover:bg-slate-500/10 text-[11px] font-semibold news-ink disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${emailStatusLoading ? 'animate-spin' : ''}`} />
+                <span>Cek Status</span>
+              </button>
+            </div>
+
+            {emailStatusInfo?.configured ? (
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 flex items-start gap-2.5 text-xs">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold text-emerald-600 dark:text-emerald-300">
+                    Pengiriman Email Otomatis Aktif (
+                    {emailStatusInfo.provider === 'resend'
+                      ? 'Resend API'
+                      : emailStatusInfo.provider === 'smtp'
+                        ? 'SMTP / Gmail'
+                        : 'Relay Apps Script'}
+                    )
+                  </div>
+                  <p className="text-[11px] news-muted leading-relaxed">
+                    Setiap anggota yang berhasil mendaftar lewat formulir publik maupun ditambah
+                    oleh admin otomatis menerima username dan password default ke email mereka.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs">
+                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="space-y-1.5">
+                  <div className="font-bold text-amber-600 dark:text-amber-300">
+                    Layanan Email Server Belum Aktif
+                  </div>
+                  <p className="text-[11px] news-muted leading-relaxed">
+                    Username &amp; password default sudah otomatis dibuat sistem setiap anggota
+                    mendaftar, tetapi agar email benar-benar terkirim otomatis, tambahkan variabel
+                    lingkungan server (<strong>Secrets / Environment Variables</strong>) berikut:
+                  </p>
+                  <ul className="text-[11px] news-ink-secondary space-y-1 list-disc list-inside">
+                    <li>
+                      <strong>Gmail SMTP:</strong> isi <code>SMTP_USER</code> (alamat Gmail) dan{' '}
+                      <code>SMTP_PASS</code> (16 digit Google App Password), atau
+                    </li>
+                    <li>
+                      <strong>Resend:</strong> isi <code>RESEND_API_KEY</code> dan{' '}
+                      <code>EMAIL_FROM</code>.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <input
+                type="email"
+                value={testTargetEmail}
+                onChange={(e) => setTestTargetEmail(e.target.value)}
+                placeholder="Email tujuan uji coba (contoh: admin@gmail.com)"
+                className={inputCls}
+              />
+              <button
+                type="button"
+                disabled={sendingTestEmail || !authToken || !permissions.canEdit}
+                onClick={() => void handleSendTestEmail()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-50 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                {sendingTestEmail ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{sendingTestEmail ? 'Mengirim...' : 'Kirim Email Uji Coba'}</span>
+              </button>
+            </div>
+          </section>
         </div>
 
         {/* RIGHT COLUMN: Live Login Page Preview */}
@@ -617,17 +823,12 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
           <div
             className={`relative overflow-hidden rounded-3xl border p-5 sm:p-6 transition-colors shadow-lg ${
               isLightPreview
-                ? 'border-rose-200/70 text-slate-900'
-                : 'border-[#3D1A26] text-[#F8EEF1]'
+                ? 'member-login-canvas-light border-rose-200/80 text-slate-900'
+                : 'member-login-canvas-dark border-[#3D1A26] text-[#F8EEF1]'
             }`}
-            style={{
-              background: isLightPreview
-                ? 'radial-gradient(ellipse at 15% 15%, rgba(225,29,72,0.18) 0%, transparent 58%), radial-gradient(ellipse at 85% 85%, rgba(155,9,35,0.14) 0%, transparent 60%), linear-gradient(145deg, #faf5f7 0%, #eef1f7 55%, #f6edf1 100%)'
-                : 'radial-gradient(ellipse at 15% 15%, rgba(190,18,60,0.34) 0%, transparent 58%), radial-gradient(ellipse at 85% 85%, rgba(136,19,55,0.28) 0%, transparent 60%), linear-gradient(155deg, #19080e 0%, #0d0508 55%, #200a13 100%)',
-            }}
           >
             <div
-              className={`relative z-10 rounded-2xl border p-5 space-y-4 ${
+              className={`relative z-10 rounded-2xl border p-5 space-y-4 transition-colors ${
                 isLightPreview
                   ? 'glass-login-card-light'
                   : 'glass-login-card-dark'
@@ -651,14 +852,14 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                       isLightPreview ? 'text-slate-900' : 'text-white'
                     }`}
                   >
-                    {appName.trim() || 'SIPRAM'}
+                    Masuk ke {appName.trim() || 'SIPRAM'}
                   </div>
                   <div
                     className={`text-[10.5px] ${
                       isLightPreview ? 'text-slate-500' : 'text-[#B894A1]'
                     }`}
                   >
-                    {appTagline.trim() || 'Aplikasi Anggota Gerakan Pramuka'}
+                    Masukan username/email/ dan password akun anggota Anda.
                   </div>
                 </div>
               </div>
@@ -681,23 +882,6 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                   isLightPreview ? 'border-slate-100' : 'border-[#331520]'
                 }`}
               >
-                <div className="text-center">
-                  <div
-                    className={`text-xs font-bold ${
-                      isLightPreview ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    {loginTitle.trim() || 'Masuk Aplikasi Anggota'}
-                  </div>
-                  <div
-                    className={`text-[10px] mt-0.5 ${
-                      isLightPreview ? 'text-slate-500' : 'text-[#B894A1]'
-                    }`}
-                  >
-                    {loginSubtitle.trim() ||
-                      'Masukkan username/email dan kata sandi akun anggota Anda.'}
-                  </div>
-                </div>
                 <div
                   className={`h-8 rounded-xl border px-2.5 flex items-center text-[10px] ${
                     isLightPreview
@@ -750,11 +934,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               )}
             </div>
 
-            <div
-              className={`text-center text-[9.5px] mt-4 ${
-                isLightPreview ? 'text-slate-500' : 'text-[#9C7683]'
-              }`}
-            >
+            <div className="member-login-footer text-center text-[9.5px] mt-4">
               {loginFooter.trim() || '© 2026 Anamsel Creative Studio. All rights reserved.'}
             </div>
           </div>

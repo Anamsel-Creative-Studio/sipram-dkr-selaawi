@@ -2248,36 +2248,150 @@ html[data-theme="light"] .login-btn-green * {
   background: #10b981;
 }
 
-/* Unified Flat Glassmorphism Login Card (Light & Dark) */
-.glass-login-card-dark {
-  background: rgba(28, 12, 18, 0.68) !important;
-  backdrop-filter: blur(26px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
-  border-color: rgba(255, 224, 234, 0.14) !important;
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.50) !important;
+/* Unified Flat Glassmorphism Login Canvas & Card (Light & Dark, isolated from global data-theme leaks) */
+html:root .member-login-canvas-light {
+  background-color: #f4eef2 !important;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 14% 12%, rgba(225, 29, 72, 0.14) 0%, transparent 60%),
+    radial-gradient(ellipse 62% 52% at 88% 86%, rgba(155, 9, 35, 0.10) 0%, transparent 62%),
+    linear-gradient(145deg, #faf6f8 0%, #eef2f7 52%, #f7eff3 100%) !important;
+  color: #0f172a !important;
 }
 
-.glass-login-card-light {
-  background: rgba(255, 255, 255, 0.74) !important;
-  backdrop-filter: blur(26px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
-  border-color: rgba(155, 9, 35, 0.12) !important;
-  box-shadow: 0 12px 32px -12px rgba(72, 12, 32, 0.10) !important;
+html:root .member-login-canvas-dark {
+  background-color: #0c0508 !important;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 14% 12%, rgba(190, 18, 60, 0.28) 0%, transparent 58%),
+    radial-gradient(ellipse 62% 52% at 88% 86%, rgba(136, 19, 55, 0.22) 0%, transparent 60%),
+    linear-gradient(155deg, #16090e 0%, #0b0508 55%, #190a11 100%) !important;
+  color: #f8fafc !important;
 }
 
-.glass-login-input-dark {
-  background: rgba(16, 7, 12, 0.52) !important;
+html:root .member-login-canvas-light .member-login-footer {
+  color: #475569 !important;
+}
+
+html:root .member-login-canvas-dark .member-login-footer {
+  color: #94a3b8 !important;
+}
+
+html:root .member-login-canvas-light .ramya-logo-color,
+html:root .glass-login-card-light .ramya-logo-color {
+  display: block !important;
+}
+
+html:root .member-login-canvas-light .ramya-logo-white,
+html:root .glass-login-card-light .ramya-logo-white {
+  display: none !important;
+}
+
+html:root .member-login-canvas-dark .ramya-logo-color,
+html:root .glass-login-card-dark .ramya-logo-color {
+  display: none !important;
+}
+
+html:root .member-login-canvas-dark .ramya-logo-white,
+html:root .glass-login-card-dark .ramya-logo-white {
+  display: block !important;
+}
+
+html:root .glass-login-card-dark {
+  background: rgba(18, 8, 13, 0.84) !important;
+  backdrop-filter: blur(26px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(175%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.56) !important;
+  color: #f8fafc !important;
+}
+
+html:root .glass-login-card-light {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(26px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(175%) !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+
+html:root .glass-login-card-dark .text-white {
+  color: #ffffff !important;
+}
+
+html:root .glass-login-card-dark .text-\[\#E5CDD5\] {
+  color: #e2e8f0 !important;
+}
+
+html:root .glass-login-card-dark .text-\[\#B894A1\] {
+  color: #cbd5e1 !important;
+}
+
+html:root .glass-login-card-dark .text-\[\#9C7683\] {
+  color: #94a3b8 !important;
+}
+
+html:root .glass-login-card-dark .text-rose-300 {
+  color: #fda4af !important;
+}
+
+html:root .glass-login-card-dark .border-\[\#331520\] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html:root .glass-login-card-light .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html:root .glass-login-card-light .text-slate-700 {
+  color: #334155 !important;
+}
+
+html:root .glass-login-card-light .text-slate-500 {
+  color: #475569 !important;
+}
+
+html:root .glass-login-card-light .text-slate-400 {
+  color: #64748b !important;
+}
+
+html:root .glass-login-card-light .text-\[\#800020\] {
+  color: #800020 !important;
+}
+
+html:root .glass-login-card-light .border-slate-100,
+html:root .glass-login-card-light .border-slate-200 {
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+html:root .glass-login-card-light [class*="from-[#800020]"],
+html:root .glass-login-card-dark [class*="from-[#800020]"] {
+  background: #800020 !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html:root .glass-login-input-dark {
+  background: rgba(10, 5, 8, 0.62) !important;
   backdrop-filter: blur(14px) saturate(155%);
   -webkit-backdrop-filter: blur(14px) saturate(155%);
-  border-color: rgba(255, 220, 232, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
 }
 
-.glass-login-input-light {
-  background: rgba(255, 255, 255, 0.68) !important;
+html:root .glass-login-input-dark::placeholder {
+  color: #94a3b8 !important;
+}
+
+html:root .glass-login-input-light {
+  background: rgba(248, 250, 252, 0.92) !important;
   backdrop-filter: blur(14px) saturate(155%);
   -webkit-backdrop-filter: blur(14px) saturate(155%);
-  border-color: rgba(155, 9, 35, 0.14) !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  color: #0f172a !important;
   box-shadow: none;
+}
+
+html:root .glass-login-input-light::placeholder {
+  color: #64748b !important;
 }
 
 /* Global Inter UI enforcement for legacy inline/SVG/code numbers */

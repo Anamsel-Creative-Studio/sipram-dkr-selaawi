@@ -5,10 +5,12 @@ import {
   Copy,
   Gift,
   KeyRound,
+  Loader2,
   Mail,
   Pencil,
   QrCode,
   Search,
+  Send,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -27,9 +29,11 @@ interface KelolaUserSectionProps {
   memberAppUrl: string;
   publicRegisterUrl: string;
   copiedKey: string | null;
+  resendingUid?: string | null;
   onCopyLink: (url: string, key: string, label: string) => void;
   onOpenQrModal: () => void;
   onEditAccount: (acc: MemberAccountProfile) => void;
+  onResendCredentials?: (acc: MemberAccountProfile) => void;
   onOpenBonus: (entry: MemberLeaderboardEntry) => void;
   onDeleteAccount: (acc: MemberAccountProfile) => void;
 }
@@ -76,9 +80,11 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
   memberAppUrl,
   publicRegisterUrl,
   copiedKey,
+  resendingUid,
   onCopyLink,
   onOpenQrModal,
   onEditAccount,
+  onResendCredentials,
   onOpenBonus,
   onDeleteAccount,
 }) => {
@@ -395,6 +401,24 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
                                 <Gift className="w-4 h-4" />
                               </button>
                             )}
+                            {permissions.canEdit &&
+                              acc.authProvider !== 'google' &&
+                              acc.email &&
+                              onResendCredentials && (
+                                <button
+                                  type="button"
+                                  disabled={resendingUid === acc.uid}
+                                  onClick={() => onResendCredentials(acc)}
+                                  title="Buat Password Default Baru & Kirim ke Email"
+                                  className="p-2 rounded-lg border news-hairline hover:border-emerald-500/50 hover:bg-emerald-500/10 text-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
+                                >
+                                  {resendingUid === acc.uid ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Send className="w-4 h-4" />
+                                  )}
+                                </button>
+                              )}
                             {permissions.canEdit && (
                               <button
                                 type="button"
@@ -473,6 +497,24 @@ export const KelolaUserSection: React.FC<KelolaUserSectionProps> = ({
                             <span>Poin</span>
                           </button>
                         )}
+                        {permissions.canEdit &&
+                          acc.authProvider !== 'google' &&
+                          acc.email &&
+                          onResendCredentials && (
+                            <button
+                              type="button"
+                              disabled={resendingUid === acc.uid}
+                              onClick={() => onResendCredentials(acc)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border news-hairline text-[11px] font-semibold text-emerald-500 disabled:opacity-50 cursor-pointer"
+                            >
+                              {resendingUid === acc.uid ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Send className="w-3.5 h-3.5" />
+                              )}
+                              <span>Kirim Akun</span>
+                            </button>
+                          )}
                         {permissions.canEdit && (
                           <button
                             type="button"

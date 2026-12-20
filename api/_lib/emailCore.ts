@@ -7,7 +7,10 @@ import {
   isEmailDeliveryConfigured,
   isResendConfigured,
   isSmtpConfigured,
+  readPengaturanSettingsForEmail,
+  resolveAllowedGasWebAppUrl,
   sendTransactionalEmail,
+  sendViaGasEmailRelay,
   verifySessionToken,
 } from './authCore.js';
 
@@ -305,8 +308,9 @@ export async function handleEmailAction(
       return;
     }
 
-    const configured = isEmailDeliveryConfigured();
-    const provider = isResendConfigured() ? 'resend' : isSmtpConfigured() ? 'smtp' : null;
+    const hasDirectServerMail = isEmailDeliveryConfigured();
+    const hasResend = isResendConfigured();
+    const hasSmtp = isSmtpConfigured();
     const sessionAdminEmail = isUsableAdminEmail(session.email) ? session.email : null;
 
     if (action === 'status') {
@@ -314,12 +318,96 @@ export async function handleEmailAction(
         res.status(405).json({ error: 'Method tidak diizinkan.' });
         return;
       }
+      const settings = await readPengaturanSettingsForEmail();
+      const safeGasUrl = resolveAllowedGasWebAppUrl(settings.gasWebAppUrl);
+      const hasGasRelay = Boolean(safeGasUrl);
+      const provider = hasResend ? 'resend' : hasSmtp ? 'smtp' : hasGasRelay ? 'gas' : null;
       res.status(200).json({
         ok: true,
-        configured,
+        configured: hasDirectServerMail || hasGasRelay,
+        serverConfigured: hasDirectServerMail,
+        hasResend,
+        hasSmtp,
+        hasGasRelay,
         provider,
         defaultSenderEmail: sessionAdminEmail,
         defaultSenderName: session.sub || 'Admin SIPRAM',
+      });
+      return;
+    }
+
+    if (action === 'send-test') {
+      if (req.method !== 'POST') {
+        res.status(405).json({ error: 'Method tidak diizinkan.' });
+        return;
+      }
+      if (session.accountType !== 'admin_utama' && !session.permissions.canEdit) {
+        res.status(403).json({ error: 'Hanya admin dengan izin edit yang dapat menguji pengiriman email.' });
+        return;
+      }
+
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+        toEmail?: unknown;
+      };
+      const requestedEmail =
+        typeof body.toEmail === 'string' ? body.toEmail.trim().toLowerCase() : '';
+      const targetEmail = requestedEmail || sessionAdminEmail || '';
+
+      if (!isValidEmailAddress(targetEmail) || targetEmail.endsWith('.local')) {
+        res.status(400).json({ error: 'Masukkan alamat email tujuan uji coba yang valid.' });
+        return;
+      }
+
+      const settings = await readPengaturanSettingsForEmail();
+      const safeGasUrl = resolveAllowedGasWebAppUrl(settings.gasWebAppUrl);
+      const gudepName = settings.namaGugusDepan?.trim() || 'DKR Selaawi';
+      const subject = `Uji Coba Email Otomatis SIPRAM — ${gudepName}`;
+      const textBody = `Halo ${session.sub || 'Admin'},\n\nIni adalah email uji coba dari sistem SIPRAM (${gudepName}). Pengiriman otomatis username & password default anggota baru siap digunakan.`;
+      const htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; background: #14050A; color: #F8EEF1; border: 1px solid #3D1A26; border-radius: 16px; padding: 24px;"><div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">SIPRAM · ${escapeHtml(gudepName)}</div><h2 style="margin: 8px 0 10px; font-size: 19px; color: #FFFFFF;">Email Uji Coba Berhasil Terkirim</h2><p style="font-size: 13px; line-height: 1.6; color: #DFC7CF; margin: 0;">Halo <strong>${escapeHtml(session.sub || 'Admin')}</strong>,<br/>Konfigurasi pengiriman email SIPRAM aktif dan siap mengirim username serta password default secara otomatis setiap kali anggota baru mendaftar.</p></div>`;
+
+      if (hasDirectServerMail) {
+        await sendTransactionalEmail({
+          toEmail: targetEmail,
+          subject,
+          textBody,
+          htmlBody,
+          fromName: `SIPRAM ${gudepName}`,
+          fromEmail: sessionAdminEmail || undefined,
+          replyTo: sessionAdminEmail || undefined,
+        });
+        res.status(200).json({
+          ok: true,
+          configured: true,
+          provider: hasResend ? 'resend' : 'smtp',
+          toEmail: targetEmail,
+        });
+        return;
+      }
+
+      if (safeGasUrl) {
+        await sendViaGasEmailRelay(safeGasUrl, {
+          toEmail: targetEmail,
+          subject,
+          textBody,
+          htmlBody,
+          senderName: `SIPRAM ${gudepName}`,
+          replyTo: sessionAdminEmail || undefined,
+        });
+        res.status(200).json({
+          ok: true,
+          configured: true,
+          provider: 'gas',
+          toEmail: targetEmail,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        ok: false,
+        configured: false,
+        provider: null,
+        error:
+          'Layanan email server belum dikonfigurasi. Tambahkan SMTP_USER & SMTP_PASS (App Password Gmail) atau RESEND_API_KEY di Secrets/Environment Variables server.',
       });
       return;
     }
@@ -330,7 +418,7 @@ export async function handleEmailAction(
         return;
       }
 
-      if (!configured) {
+      if (!hasDirectServerMail) {
         res.status(200).json({
           ok: false,
           configured: false,
@@ -461,10 +549,11 @@ export async function handleEmailAction(
       const sentCount = results.filter((r) => r.status === 'sent').length;
       const failedCount = results.length - sentCount;
 
+      const activeProvider = hasResend ? 'resend' : hasSmtp ? 'smtp' : null;
       res.status(200).json({
         ok: sentCount > 0,
         configured: true,
-        provider,
+        provider: activeProvider,
         senderName,
         senderEmail: senderEmail ?? null,
         sentCount,
