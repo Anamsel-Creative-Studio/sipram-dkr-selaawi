@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Newspaper, Search, X } from 'lucide-react';
 
 export interface EditorialNavItem<T extends string = string> {
@@ -17,8 +17,8 @@ const IOS_SPRING = {
   mass: 0.78,
 };
 
-export function getInitials(name: string): string {
-  const cleaned = name.replace(/^(Kak|Dr\.|H\.|Hj\.)\s+/gi, '').trim();
+export function getInitials(name?: string | null): string {
+  const cleaned = String(name ?? '').replace(/^(Kak|Dr\.|H\.|Hj\.)\s+/gi, '').trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'AG';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();

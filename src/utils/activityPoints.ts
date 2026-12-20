@@ -221,34 +221,47 @@ export interface AmbalanLeaderboardEntry {
   hasAmbalanAccount: boolean;
 }
 
-function normalizeText(value?: string): string {
-  return (value || '').trim().toLowerCase();
+function normalizeText(value?: unknown): string {
+  return typeof value === 'string'
+    ? value.trim().toLowerCase()
+    : String(value ?? '').trim().toLowerCase();
 }
 
 export function computeMemberLeaderboardEntry(
   account: MemberAccountProfile,
   data: SipramukaData
 ): Omit<MemberLeaderboardEntry, 'rank'> {
-  const accNtaLower = normalizeText(account.nta);
-  const accEmailLower = normalizeText(account.email);
-  const accNamaLower = normalizeText(account.nama);
+  const anggotaList = Array.isArray(data?.anggota) ? data.anggota.filter(Boolean) : [];
+  const pesertaAgendaList = Array.isArray(data?.pesertaAgenda)
+    ? data.pesertaAgenda.filter(Boolean)
+    : [];
+  const partisipanKarierList = Array.isArray(data?.partisipanKarier)
+    ? data.partisipanKarier.filter(Boolean)
+    : [];
+  const diklatList = Array.isArray(data?.diklat) ? data.diklat.filter(Boolean) : [];
+  const agendaList = Array.isArray(data?.agenda) ? data.agenda.filter(Boolean) : [];
+
+  const accNtaLower = normalizeText(account?.nta);
+  const accEmailLower = normalizeText(account?.email);
+  const accNamaLower = normalizeText(account?.nama);
 
   const anggotaRecord =
-    (account.anggotaId !== undefined
-      ? data.anggota.find((a) => a.id === account.anggotaId)
+    (account?.anggotaId !== undefined
+      ? anggotaList.find((a) => a.id === account.anggotaId)
       : undefined) ||
     (accNtaLower && accNtaLower !== '-'
-      ? data.anggota.find((a) => normalizeText(a.nta) === accNtaLower)
+      ? anggotaList.find((a) => normalizeText(a.nta) === accNtaLower)
       : undefined) ||
     (accEmailLower
-      ? data.anggota.find((a) => normalizeText(a.email) === accEmailLower)
+      ? anggotaList.find((a) => normalizeText(a.email) === accEmailLower)
       : undefined) ||
     (accNamaLower
-      ? data.anggota.find((a) => normalizeText(a.nama) === accNamaLower)
+      ? anggotaList.find((a) => normalizeText(a.nama) === accNamaLower)
       : undefined) ||
     null;
 
-  const resolvedNtaLower = accNtaLower && accNtaLower !== '-' ? accNtaLower : normalizeText(anggotaRecord?.nta);
+  const resolvedNtaLower =
+    accNtaLower && accNtaLower !== '-' ? accNtaLower : normalizeText(anggotaRecord?.nta);
   const resolvedNamaLower = accNamaLower || normalizeText(anggotaRecord?.nama);
 
   const matchesMember = (nta?: string, nama?: string): boolean => {
@@ -260,20 +273,24 @@ export function computeMemberLeaderboardEntry(
     return Boolean(resolvedNamaLower && targetNama && targetNama === resolvedNamaLower);
   };
 
-  const matchedCheckIns = data.pesertaAgenda.filter(
+  const matchedCheckIns = pesertaAgendaList.filter(
     (p) => p.checkin && matchesMember(p.nta, p.nama)
   );
-  const matchedKarier = data.partisipanKarier.filter((k) => matchesMember(k.nta, k.nama));
-  const matchedDiklat = data.diklat.filter((d) => matchesMember(d.nta, d.namaPeserta));
+  const matchedKarier = partisipanKarierList.filter((k) => matchesMember(k.nta, k.nama));
+  const matchedDiklat = diklatList.filter((d) => matchesMember(d.nta, d.namaPeserta));
 
   // Classify each check-in against the matching agenda's tingkatKegiatan
   let ambalanCheckInCount = 0;
   let kwartirCheckInCount = 0;
   for (const ci of matchedCheckIns) {
     const ciAcara = normalizeText(ci.acara);
-    const matchedAgenda = data.agenda.find((ag) => {
+    const matchedAgenda = agendaList.find((ag) => {
       const agNama = normalizeText(ag.nama);
-      return agNama === ciAcara || agNama.includes(ciAcara) || ciAcara.includes(agNama);
+      return Boolean(
+        agNama &&
+          ciAcara &&
+          (agNama === ciAcara || agNama.includes(ciAcara) || ciAcara.includes(agNama))
+      );
     });
     if (resolveAgendaLevel(matchedAgenda) === 'Ambalan') {
       ambalanCheckInCount += 1;
@@ -382,15 +399,16 @@ export function buildMemberLeaderboard(
   accounts: MemberAccountProfile[],
   data: SipramukaData
 ): MemberLeaderboardEntry[] {
-  const computed = accounts
-    .filter((acc) => Boolean(acc && acc.uid))
+  const safeAccounts = Array.isArray(accounts) ? accounts : [];
+  const computed = safeAccounts
+    .filter((acc) => Boolean(acc && typeof acc === 'object' && acc.uid))
     .map((acc) => computeMemberLeaderboardEntry(acc, data));
   computed.sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (b.appPoints !== a.appPoints) return b.appPoints - a.appPoints;
     if (b.streak !== a.streak) return b.streak - a.streak;
     if (b.checkInCount !== a.checkInCount) return b.checkInCount - a.checkInCount;
-    return (a.account.nama || '').localeCompare(b.account.nama || '', 'id');
+    return String(a.account?.nama || '').localeCompare(String(b.account?.nama || ''), 'id');
   });
   return computed.map((entry, idx) => ({
     ...entry,
@@ -409,7 +427,11 @@ export function buildAmbalanLeaderboard(
   accounts: MemberAccountProfile[],
   data: SipramukaData
 ): AmbalanLeaderboardEntry[] {
-  const fallbackName = (data.pengaturanAgenda?.namaGugusDepan || 'Kwartir Ranting Selaawi').trim();
+  const fallbackName = String(
+    data?.pengaturanAgenda?.namaGugusDepan || 'Kwartir Ranting Selaawi'
+  ).trim();
+  const organisasiList = Array.isArray(data?.organisasi) ? data.organisasi.filter(Boolean) : [];
+  const beritaList = Array.isArray(data?.berita) ? data.berita.filter(Boolean) : [];
   const map = new Map<
     string,
     {
@@ -424,13 +446,15 @@ export function buildAmbalanLeaderboard(
   >();
 
   const ensureBucket = (rawName?: string, pangkalan?: string) => {
-    const clean = (rawName || fallbackName).trim() || fallbackName;
+    const cleanRaw = typeof rawName === 'string' ? rawName : String(rawName ?? '');
+    const clean = (cleanRaw || fallbackName).trim() || fallbackName;
     const key = normalizeText(clean);
+    const cleanPangkalan = typeof pangkalan === 'string' ? pangkalan.trim() : '';
     let bucket = map.get(key);
     if (!bucket) {
       bucket = {
         nama: clean,
-        pangkalan: pangkalan?.trim() || undefined,
+        pangkalan: cleanPangkalan || undefined,
         beritaCount: 0,
         bonusUnitPoints: 0,
         memberCount: 0,
@@ -438,24 +462,25 @@ export function buildAmbalanLeaderboard(
         ambalanAccountCount: 0,
       };
       map.set(key, bucket);
-    } else if (!bucket.pangkalan && pangkalan?.trim()) {
-      bucket.pangkalan = pangkalan.trim();
+    } else if (!bucket.pangkalan && cleanPangkalan) {
+      bucket.pangkalan = cleanPangkalan;
     }
     return bucket;
   };
 
   // Seed buckets from registered organisations (Ambalan)
-  for (const org of data.organisasi || []) {
-    if (org.nama?.trim()) {
+  for (const org of organisasiList) {
+    if (typeof org.nama === 'string' && org.nama.trim()) {
       ensureBucket(org.nama, org.pangkalan);
     }
   }
 
   // Count published Ambalan news articles directly from data.berita
   const newsAuthorCounts = new Map<string, number>();
-  for (const item of data.berita || []) {
+  for (const item of beritaList) {
     if (resolveBeritaSumber(item) === 'Ambalan') {
-      const targetName = item.ambalan?.trim() || item.penulis?.trim() || fallbackName;
+      const targetName =
+        String(item.ambalan || '').trim() || String(item.penulis || '').trim() || fallbackName;
       const bucket = ensureBucket(targetName, item.pangkalan);
       bucket.beritaCount += 1;
       if (item.authorUid) {
@@ -467,8 +492,8 @@ export function buildAmbalanLeaderboard(
   // Aggregate member points & Ambalan unit bonuses from accounts
   const computedEntries = buildMemberLeaderboard(accounts, data);
   for (const entry of computedEntries) {
-    const bucket = ensureBucket(entry.account.ambalan, entry.account.pangkalan);
-    if (entry.account.accountRole === 'ambalan') {
+    const bucket = ensureBucket(entry.account?.ambalan, entry.account?.pangkalan);
+    if (entry.account?.accountRole === 'ambalan') {
       bucket.ambalanAccountCount += 1;
       bucket.bonusUnitPoints += Number(entry.account.activityBreakdown?.ambalanUnitBonusPoints ?? 0);
       // Avoid double-counting news already in data.berita; take max with recorded count
@@ -484,7 +509,7 @@ export function buildAmbalanLeaderboard(
     } else {
       bucket.memberCount += 1;
       bucket.memberPoints += entry.totalPoints;
-      bucket.bonusUnitPoints += Number(entry.account.activityBreakdown?.ambalanUnitBonusPoints ?? 0);
+      bucket.bonusUnitPoints += Number(entry.account?.activityBreakdown?.ambalanUnitBonusPoints ?? 0);
     }
   }
 
@@ -505,13 +530,20 @@ export function buildAmbalanLeaderboard(
         hasAmbalanAccount: b.ambalanAccountCount > 0,
       };
     })
-    .filter((row) => row.totalPoints > 0 || row.memberCount > 0 || row.beritaCount > 0 || row.hasAmbalanAccount || data.organisasi.length > 0);
+    .filter(
+      (row) =>
+        row.totalPoints > 0 ||
+        row.memberCount > 0 ||
+        row.beritaCount > 0 ||
+        row.hasAmbalanAccount ||
+        organisasiList.length > 0
+    );
 
   rows.sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (b.beritaCount !== a.beritaCount) return b.beritaCount - a.beritaCount;
     if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
-    return a.nama.localeCompare(b.nama, 'id');
+    return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
   });
 
   return rows.map((row, idx) => ({

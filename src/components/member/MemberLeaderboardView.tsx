@@ -148,10 +148,28 @@ const LeaderboardAvatar: React.FC<{
   );
 };
 
-function formatLogDate(iso: string): string {
+function formatLogDate(iso?: unknown): string {
   if (!iso) return '-';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
+  let str = '';
+  if (typeof iso === 'string') {
+    str = iso.trim();
+  } else if (iso instanceof Date) {
+    str = Number.isNaN(iso.getTime()) ? '' : iso.toISOString();
+  } else if (typeof iso === 'object' && iso !== null) {
+    const ts = iso as { toDate?: () => Date; seconds?: number };
+    if (typeof ts.toDate === 'function') {
+      try {
+        str = ts.toDate().toISOString();
+      } catch {
+        str = '';
+      }
+    } else if (typeof ts.seconds === 'number') {
+      str = new Date(ts.seconds * 1000).toISOString();
+    }
+  }
+  if (!str) return '-';
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str;
   try {
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
@@ -159,7 +177,7 @@ function formatLogDate(iso: string): string {
       year: 'numeric',
     }).format(parsed);
   } catch {
-    return iso;
+    return str;
   }
 }
 
@@ -190,10 +208,23 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
     [activeEntry, karierCount, diklatCount]
   );
 
+  const safeFilteredLeaderboard = useMemo(
+    () => (Array.isArray(filteredLeaderboard) ? filteredLeaderboard.filter(Boolean) : []),
+    [filteredLeaderboard]
+  );
+  const safeAmbalanLeaderboard = useMemo(
+    () => (Array.isArray(ambalanLeaderboard) ? ambalanLeaderboard.filter(Boolean) : []),
+    [ambalanLeaderboard]
+  );
+  const safeRecentActivities = useMemo(
+    () => (Array.isArray(activeEntry?.recentActivities) ? activeEntry.recentActivities.filter(Boolean) : []),
+    [activeEntry?.recentActivities]
+  );
+
   // Exclude pure unit Akun Ambalan accounts from individual member rankings
   const individualPool = useMemo(
-    () => filteredLeaderboard.filter((e) => e.account.accountRole !== 'ambalan'),
-    [filteredLeaderboard]
+    () => safeFilteredLeaderboard.filter((e) => e.account?.accountRole !== 'ambalan'),
+    [safeFilteredLeaderboard]
   );
 
   const tkAmbalanRanking = useMemo(() => {
@@ -219,20 +250,20 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   }, [individualPool]);
 
   const filteredAmbalanRanking = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return ambalanLeaderboard;
-    return ambalanLeaderboard.filter(
+    const q = String(search || '').trim().toLowerCase();
+    if (!q) return safeAmbalanLeaderboard;
+    return safeAmbalanLeaderboard.filter(
       (item) =>
-        item.nama.toLowerCase().includes(q) ||
-        (item.pangkalan || '').toLowerCase().includes(q)
+        String(item.nama || '').toLowerCase().includes(q) ||
+        String(item.pangkalan || '').toLowerCase().includes(q)
     );
-  }, [ambalanLeaderboard, search]);
+  }, [safeAmbalanLeaderboard, search]);
 
   const activeIndividualRows = groupTab === 'tk-ambalan' ? tkAmbalanRanking : tkKwartirRanking;
 
   const isAmbalanTab = groupTab === 'poin-ambalan';
-  const showAmbalanPodium = isAmbalanTab && !search.trim() && filteredAmbalanRanking.length >= 3;
-  const showMemberPodium = !isAmbalanTab && !search.trim() && activeIndividualRows.length >= 3;
+  const showAmbalanPodium = isAmbalanTab && !String(search || '').trim() && filteredAmbalanRanking.length >= 3;
+  const showMemberPodium = !isAmbalanTab && !String(search || '').trim() && activeIndividualRows.length >= 3;
 
   const ambalanBaseRows = showAmbalanPodium
     ? filteredAmbalanRanking.slice(3)
@@ -250,9 +281,9 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
     : memberBaseRows.length > visibleMemberRows.length;
 
   const myAmbalanRank = useMemo(() => {
-    const myAmb = (activeEntry.account.ambalan || fallbackAmbalan).trim().toLowerCase();
-    return ambalanLeaderboard.find((a) => a.nama.trim().toLowerCase() === myAmb) ?? null;
-  }, [ambalanLeaderboard, activeEntry.account.ambalan, fallbackAmbalan]);
+    const myAmb = String(activeEntry?.account?.ambalan || fallbackAmbalan || '').trim().toLowerCase();
+    return safeAmbalanLeaderboard.find((a) => String(a.nama || '').trim().toLowerCase() === myAmb) ?? null;
+  }, [safeAmbalanLeaderboard, activeEntry?.account?.ambalan, fallbackAmbalan]);
 
   const myTkAmbalanRank = useMemo(() => {
     const idx = tkAmbalanRanking.findIndex((e) => e.uid === activeEntry.uid);
@@ -473,8 +504,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               <div className="space-y-2.5">
                 {visibleAmbalanRows.map((item) => {
                   const isMyAmbalan =
-                    item.nama.trim().toLowerCase() ===
-                    (activeEntry.account.ambalan || fallbackAmbalan).trim().toLowerCase();
+                    String(item.nama || '').trim().toLowerCase() ===
+                    String(activeEntry?.account?.ambalan || fallbackAmbalan || '').trim().toLowerCase();
                   return (
                     <div
                       key={item.nama}
@@ -813,11 +844,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                 <h3 className="text-sm font-extrabold mref-ink">Riwayat Aktivitas</h3>
               </div>
               <span className="text-[11px] mref-muted tabular-nums">
-                {activeEntry.recentActivities.length} catatan
+                {safeRecentActivities.length} catatan
               </span>
             </div>
 
-            {activeEntry.recentActivities.length === 0 ? (
+            {safeRecentActivities.length === 0 ? (
               <div className="p-5 text-center space-y-1">
                 <Activity className="w-5 h-5 mx-auto mref-muted" />
                 <p className="text-xs mref-muted">
@@ -827,11 +858,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
             ) : (
               <div>
                 {(showAllLogs
-                  ? activeEntry.recentActivities
-                  : activeEntry.recentActivities.slice(0, 5)
+                  ? safeRecentActivities
+                  : safeRecentActivities.slice(0, 5)
                 ).map((log, i, arr) => (
                   <div
-                    key={log.id}
+                    key={log.id || i}
                     className={`px-5 py-3 flex items-center justify-between gap-3 ${
                       i < arr.length - 1 ? 'mref-divider' : ''
                     }`}
@@ -843,11 +874,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                       </div>
                     </div>
                     <span className="text-xs font-extrabold mref-accent tabular-nums shrink-0">
-                      {log.points >= 0 ? `+${log.points}` : log.points} poin
+                      {Number(log.points ?? 0) >= 0 ? `+${Number(log.points ?? 0)}` : Number(log.points ?? 0)} poin
                     </span>
                   </div>
                 ))}
-                {activeEntry.recentActivities.length > 5 && (
+                {safeRecentActivities.length > 5 && (
                   <div className="px-5 py-2.5 border-t mref-hairline text-center">
                     <button
                       type="button"
@@ -856,7 +887,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     >
                       {showAllLogs
                         ? 'Tampilkan Ringkas'
-                        : `Lihat Semua (${activeEntry.recentActivities.length})`}
+                        : `Lihat Semua (${safeRecentActivities.length})`}
                     </button>
                   </div>
                 )}

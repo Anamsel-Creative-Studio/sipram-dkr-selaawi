@@ -1,0 +1,62 @@
+{
+  "id": "/",
+  "name": "SIPRAM DKR Selaawi",
+  "short_name": "SIPRAM",
+  "description": "Sistem Informasi Manajemen Organisasi Gerakan Pramuka DKR Selaawi untuk pengelolaan pengurus, satuan ambalan, anggota, karier SKU/TKK, inventaris sanggar, dan agenda kegiatan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#b91c1c",
+  "lang": "id",
+  "categories": ["productivity", "education", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Aplikasi Anggota",
+      "short_name": "Anggota",
+      "description": "Masuk ke Aplikasi Anggota SIPRAM",
+      "url": "/?app=anggota",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Formulir Anggota",
+      "short_name": "Daftar",
+      "description": "Daftar sebagai anggota baru DKR Selaawi",
+      "url": "/?formulir=dkr-selaawi",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

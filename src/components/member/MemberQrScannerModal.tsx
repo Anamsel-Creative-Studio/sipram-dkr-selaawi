@@ -235,7 +235,7 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        <div className="relative rounded-2xl overflow-hidden bg-black/70 border border-[#3D1A26] aspect-[4/3] flex items-center justify-center">
+        <div className="relative rounded-2xl overflow-hidden bg-black/80 border border-white/12 aspect-[4/3] flex items-center justify-center">
           <video
             ref={videoRef}
             playsInline
@@ -252,10 +252,10 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
 
           {cameraStatus !== 'active' && (
             <div className="p-6 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#800020]/25 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-300">
+              <div className="w-12 h-12 rounded-2xl bg-[#9b0923]/20 border border-rose-500/35 flex items-center justify-center mx-auto text-[#ff455f]">
                 <QrCode className="w-6 h-6" />
               </div>
-              <p className="text-xs text-[#DFC7CF] max-w-xs mx-auto leading-relaxed">
+              <p className="text-xs text-[#AEAEB2] max-w-xs mx-auto leading-relaxed">
                 {cameraError ||
                   'Aktifkan kamera untuk memindai QR Code kegiatan atau KTA anggota secara langsung.'}
               </p>
@@ -263,7 +263,7 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
                 type="button"
                 onClick={() => void startCamera()}
                 disabled={cameraStatus === 'starting'}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {cameraStatus === 'starting' ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -277,8 +277,8 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <label className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] hover:text-white cursor-pointer">
-            <ImageUp className="w-3.5 h-3.5 text-rose-300" />
+          <label className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] hover:text-white cursor-pointer">
+            <ImageUp className="w-3.5 h-3.5 text-[#ff455f]" />
             <span>Pindai Foto QR</span>
             <input type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
           </label>
@@ -286,7 +286,7 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
             <button
               type="button"
               onClick={stopCamera}
-              className="px-3.5 py-2.5 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-rose-300 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#ff455f] cursor-pointer"
             >
               Hentikan
             </button>
@@ -302,9 +302,9 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
             }
             handleDecoded(manualCode);
           }}
-          className="pt-3 border-t border-[#331520] space-y-2"
+          className="pt-3 border-t border-white/10 space-y-2"
         >
-          <label className="block text-[11px] font-semibold text-[#B894A1]">
+          <label className="block text-[11px] font-semibold text-[#AEAEB2]">
             Atau masukkan kode tiket / No. NTA manual:
           </label>
           <div className="flex gap-2">
@@ -313,11 +313,11 @@ export const MemberQrScannerModal: React.FC<MemberQrScannerModalProps> = ({
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder="Contoh: TKT-XXXX atau 0905..."
-              className="flex-1 px-3.5 py-2 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs"
+              className="flex-1 px-3.5 py-2 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Proses</span>

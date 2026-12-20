@@ -1,26 +1,37 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
+  Download,
   Image as ImageIcon,
   Loader2,
   Lock,
   Mail,
   Megaphone,
   Moon,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Save,
   Send,
   Settings,
+  Share2,
   SlidersHorizontal,
+  Smartphone,
   Sun,
   Upload,
   UserPlus,
 } from 'lucide-react';
+import { PWAInstallState } from '../../hooks/usePWAInstall';
 import { PengaturanAgenda, UserPermissions } from '../../types/sipramuka';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
+import { isDevOrPreviewOrigin, normalizeBaseOrigin } from '../../utils/publicRouteUtils';
 import { RamyaLogo } from '../RamyaLogo';
+import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
+
+const PRODUCTION_MEMBER_APP_ORIGIN = 'https://sipram-dkrselaawi.vercel.app';
 
 interface KelolaPengaturanSectionProps {
   pengaturan: PengaturanAgenda;
@@ -28,6 +39,9 @@ interface KelolaPengaturanSectionProps {
   permissions: UserPermissions;
   authToken?: string;
   adminEmail?: string;
+  pwaInstall?: PWAInstallState;
+  memberAppUrl?: string;
+  onOpenQrModal?: () => void;
   onSavePengaturan: (updates: Partial<PengaturanAgenda>) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
@@ -77,6 +91,9 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
   permissions,
   authToken,
   adminEmail,
+  pwaInstall,
+  memberAppUrl,
+  onOpenQrModal,
   onSavePengaturan,
   onNotify,
 }) => {
@@ -121,6 +138,8 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
   const [downloadUrlMacos, setDownloadUrlMacos] = useState(pengaturan.downloadUrlMacos || '');
   const [downloadUrlIos, setDownloadUrlIos] = useState(pengaturan.downloadUrlIos || '');
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false);
 
   const [emailStatusLoading, setEmailStatusLoading] = useState(false);
   const [emailStatusInfo, setEmailStatusInfo] = useState<{
@@ -323,6 +342,78 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
     });
   };
 
+  const resolvedShareAppUrl = useMemo(() => {
+    const customOrigin = normalizeBaseOrigin(publicFormBaseUrl);
+    if (customOrigin) {
+      return `${customOrigin}/?app=anggota`;
+    }
+    if (typeof window !== 'undefined' && window.location.origin) {
+      const currentOrigin = normalizeBaseOrigin(window.location.origin);
+      if (currentOrigin && !isDevOrPreviewOrigin(currentOrigin)) {
+        return `${currentOrigin}/?app=anggota`;
+      }
+    }
+    if (memberAppUrl) {
+      try {
+        const parsed = new URL(memberAppUrl);
+        if (!isDevOrPreviewOrigin(parsed.origin)) {
+          return parsed.toString();
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+    return `${PRODUCTION_MEMBER_APP_ORIGIN}/?app=anggota`;
+  }, [memberAppUrl, publicFormBaseUrl]);
+
+  const handleCopyShareUrl = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(resolvedShareAppUrl);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = resolvedShareAppUrl;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedShareUrl(true);
+      onNotify('Tautan aplikasi berhasil disalin ke clipboard.', 'success');
+      window.setTimeout(() => setCopiedShareUrl(false), 2000);
+    } catch {
+      onNotify('Gagal menyalin tautan aplikasi.', 'error');
+    }
+  };
+
+  const handleShareApp = async () => {
+    const title = `${appName.trim() || 'SIPRAM'} — DKR Selaawi`;
+    const text = `Akses dan pasang aplikasi ${appName.trim() || 'SIPRAM'} (${
+      appTagline.trim() || 'Aplikasi Anggota Gerakan Pramuka'
+    }).`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title,
+          text,
+          url: resolvedShareAppUrl,
+        });
+        onNotify('Aplikasi berhasil dibagikan.', 'success');
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        // Fallback to clipboard copy if share sheet is blocked (e.g. iframe/desktop)
+      }
+    }
+
+    await handleCopyShareUrl();
+  };
+
   const isLightPreview =
     loginTheme === 'light' || (loginTheme === 'auto' && themeMode === 'light');
   const inputCls =
@@ -364,6 +455,81 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
           </button>
         </div>
       </div>
+
+      {/* Unduh & Bagikan Aplikasi */}
+      <section className="news-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#b91c1c]/12 border border-[#b91c1c]/25 flex items-center justify-center text-[#b91c1c] shrink-0">
+            <Smartphone className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-extrabold news-ink">Unduh &amp; Bagikan Aplikasi</h3>
+              {pwaInstall?.isInstalled && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-[10px] font-bold ${
+                    themeMode === 'light' ? 'text-emerald-700' : 'text-emerald-300'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Terpasang</span>
+                </span>
+              )}
+            </div>
+            <p className="text-xs news-muted leading-relaxed">
+              Pasang aplikasi {appName.trim() || 'SIPRAM'} ke layar utama perangkat atau bagikan
+              tautan instalasinya ke pembina dan anggota.
+            </p>
+            <div className="text-[11px] news-ink-secondary font-mono truncate">
+              {resolvedShareAppUrl}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsDownloadModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Unduh Aplikasi</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleShareApp()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border news-hairline hover:border-[#800020]/50 hover:bg-slate-500/10 text-xs font-bold news-ink transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5 news-accent" />
+            <span>Bagikan Aplikasi</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyShareUrl()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border news-hairline hover:bg-slate-500/10 text-xs font-semibold news-ink transition-colors cursor-pointer"
+          >
+            {copiedShareUrl ? (
+              <Check className="w-3.5 h-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="w-3.5 h-3.5 news-muted" />
+            )}
+            <span>{copiedShareUrl ? 'Tersalin' : 'Salin Link'}</span>
+          </button>
+
+          {onOpenQrModal && (
+            <button
+              type="button"
+              onClick={onOpenQrModal}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border news-hairline hover:bg-slate-500/10 text-xs font-semibold news-ink transition-colors cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5 news-accent" />
+              <span>QR Code</span>
+            </button>
+          )}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: Configuration Cards */}
@@ -945,6 +1111,20 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
           </p>
         </div>
       </div>
+
+      <SipramyaAppDownloadModal
+        isOpen={isDownloadModalOpen}
+        onClose={() => setIsDownloadModalOpen(false)}
+        pwaInstall={pwaInstall}
+        appUrl={resolvedShareAppUrl}
+        installerUrls={{
+          android: downloadUrlAndroidApk,
+          windows: downloadUrlWindows,
+          macos: downloadUrlMacos,
+          ios: downloadUrlIos,
+        }}
+        onNotify={onNotify}
+      />
     </form>
   );
 };

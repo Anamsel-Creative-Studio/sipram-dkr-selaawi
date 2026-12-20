@@ -770,6 +770,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           permissions={permissions}
           authToken={authToken}
           adminEmail={authUser?.email}
+          pwaInstall={pwaInstall}
+          memberAppUrl={memberAppUrl}
+          onOpenQrModal={() => setIsQrModalOpen(true)}
           onSavePengaturan={onUpdatePengaturan}
           onNotify={onNotify}
         />

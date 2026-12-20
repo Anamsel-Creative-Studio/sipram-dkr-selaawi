@@ -12,8 +12,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
+        manifest: false,
         includeAssets: [
+          'manifest.json',
           'icon.svg',
+          'icon-192.png',
+          'icon-512.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -21,65 +26,19 @@ export default defineConfig(() => {
           'logo-ramya-color.png',
           'logo-ramya-white.png',
         ],
-        manifest: {
-          id: '/',
-          name: 'SIPRAM — Manajemen Organisasi Pramuka',
-          short_name: 'SIPRAM',
-          description:
-            'Sistem Informasi Manajemen Organisasi Gerakan Pramuka untuk pengelolaan pengurus, satuan ambalan, anggota, karier SKU/TKK, inventaris sanggar, dan agenda kegiatan.',
-          theme_color: '#800020',
-          background_color: '#12060A',
-          display: 'standalone',
-          orientation: 'any',
-          scope: '/',
-          start_url: '/',
-          lang: 'id',
-          categories: ['productivity', 'education', 'utilities'],
-          icons: [
-            {
-              src: 'pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: 'pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: 'pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-          shortcuts: [
-            {
-              name: 'Aplikasi Anggota',
-              short_name: 'Anggota',
-              description: 'Masuk ke Aplikasi Anggota SIPRAM',
-              url: '/?app=anggota',
-              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
-            },
-            {
-              name: 'Formulir Anggota',
-              short_name: 'Daftar',
-              description: 'Daftar sebagai anggota baru DKR Selaawi',
-              url: '/?formulir=dkr-selaawi',
-              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
-            },
-          ],
-        },
         workbox: {
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           globPatterns: [
             '**/*.{js,css,html,svg,woff2}',
+            'icon-*.png',
             'pwa-*.png',
             'apple-touch-icon.png',
+            'manifest.json',
           ],
-          globIgnores: ['**/assets/aistudio/**', '**/*.wasm', '**/*.onnx'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ['**/assets/aistudio/**', '**/*.wasm', '**/*.onnx', '**/ort*.js', '**/ort*.mjs'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
@@ -111,8 +70,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -134,6 +92,36 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-firebase',
+                test: /node_modules[\\/](firebase|@firebase)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-motion',
+                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]lucide-react[\\/]/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

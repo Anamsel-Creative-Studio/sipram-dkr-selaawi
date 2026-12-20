@@ -1,5 +1,3 @@
-import { removeBackground } from '@imgly/background-removal';
-
 export interface PortraitRemovalResult {
   dataUrl: string;
   backgroundRemoved: boolean;
@@ -302,7 +300,10 @@ export async function processUploadedPortraitPhoto(
 
   try {
     onProgressLabel?.('Memproses penghapusan background otomatis...');
-    const inputBlob = await canvasToBlob(origCanvas, 'image/png');
+    const [inputBlob, { removeBackground }] = await Promise.all([
+      canvasToBlob(origCanvas, 'image/png'),
+      import('@imgly/background-removal'),
+    ]);
 
     const rgbaBlob = await removeBackground(inputBlob, {
       model: 'isnet_quint8',

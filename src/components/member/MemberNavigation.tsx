@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Bell,
   CalendarDays,
@@ -59,8 +59,8 @@ interface MemberDesktopSidebarProps {
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
-function getShortInitials(name: string): string {
-  const cleaned = name.replace(/^(Kak|Dr\.|H\.|Hj\.)\s+/gi, '').trim();
+function getShortInitials(name?: string | null): string {
+  const cleaned = String(name ?? '').replace(/^(Kak|Dr\.|H\.|Hj\.)\s+/gi, '').trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'AG';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -261,7 +261,9 @@ export const MemberBottomDock: React.FC<MemberBottomDockProps> = ({
   return (
     <div
       className={`${forceShowDock ? 'flex' : 'lg:hidden flex'} flex-col items-center gap-2 ${
-        embeddedInAdmin ? 'absolute bottom-2' : 'fixed bottom-2 sm:bottom-3'
+        embeddedInAdmin
+          ? 'absolute bottom-2'
+          : 'fixed bottom-2 sm:bottom-3 pb-[env(safe-area-inset-bottom,0px)]'
       } inset-x-3 md:inset-x-6 z-40 pointer-events-none no-print`}
     >
       <nav

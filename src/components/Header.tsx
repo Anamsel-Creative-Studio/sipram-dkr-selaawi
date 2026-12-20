@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Bell, HelpCircle, PanelLeft, RefreshCw } from 'lucide-react';
 import { MENU_STRUCTURE } from '../data/seedData';
 import { AccountType, ManagedMenuId, MenuId, SipramukaData, SubmenuId } from '../types/sipramuka';
@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   const unreadCount = unreadAgendaCount + (hasUnreadAnnouncement ? 1 : 0);
 
   return (
-    <header className="sticky top-0 h-14 news-bar-surface border-b news-hairline px-4 sm:px-6 flex items-center justify-between gap-4 z-20 shrink-0">
+    <header className="sticky top-0 pwa-header-safe news-bar-surface border-b news-hairline px-4 sm:px-6 flex items-center justify-between gap-4 z-20 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
         <motion.button
           type="button"

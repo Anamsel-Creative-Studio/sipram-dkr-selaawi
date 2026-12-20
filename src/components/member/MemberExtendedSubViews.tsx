@@ -306,11 +306,11 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
       >
         <form onSubmit={handleSubmitKarier} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Kategori</label>
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Kategori</label>
             <select
               value={kategori}
               onChange={(e) => setKategori(e.target.value as KategoriKarier)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs"
             >
               <option value="SKU / SKK">SKU / SKK</option>
               <option value="Pramuka Garuda">Pramuka Garuda</option>
@@ -318,7 +318,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
               Nama Program / Poin SKU *
             </label>
             <input
@@ -327,11 +327,11 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={program}
               onChange={(e) => setProgram(e.target.value)}
               placeholder="Contoh: Uji SKU Penegak Bantara Poin 1-10"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
               TKK yang Diajukan (Opsional)
             </label>
             <input
@@ -339,30 +339,30 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               value={tkkWajib}
               onChange={(e) => setTkkWajib(e.target.value)}
               placeholder="Contoh: P3K, Berkemah, Pengatur Ruangan"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Catatan</label>
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Catatan</label>
             <textarea
               rows={2}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Siap diuji pada latihan rutin hari Sabtu..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs resize-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs resize-none"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Kirim Pengajuan</span>
@@ -396,17 +396,23 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
   const [metode, setMetode] = useState<MetodePembayaranKeuangan>('Transfer Bank');
   const [catatanBayar, setCatatanBayar] = useState('');
 
+  const safeIuranList = useMemo(
+    () => (Array.isArray(iuranList) ? iuranList.filter(Boolean) : []),
+    [iuranList]
+  );
+
   const summary = useMemo(() => {
     let lunas = 0;
     let belumLunas = 0;
     let menunggu = 0;
-    for (const item of iuranList) {
-      if (item.status === 'Lunas') lunas += item.nominal;
-      else if (item.status === 'Belum Lunas') belumLunas += item.nominal;
+    for (const item of safeIuranList) {
+      const nom = Number(item.nominal ?? 0);
+      if (item.status === 'Lunas') lunas += nom;
+      else if (item.status === 'Belum Lunas') belumLunas += nom;
       else menunggu += 1;
     }
     return { lunas, belumLunas, menunggu };
-  }, [iuranList]);
+  }, [safeIuranList]);
 
   const handleConfirmPay = (e: React.FormEvent) => {
     e.preventDefault();
@@ -560,13 +566,13 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
       >
         <form onSubmit={handleConfirmPay} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
               Metode Pembayaran
             </label>
             <select
               value={metode}
               onChange={(e) => setMetode(e.target.value as MetodePembayaranKeuangan)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs"
             >
               <option value="Transfer Bank">Transfer Bank</option>
               <option value="QRIS">QRIS</option>
@@ -575,7 +581,7 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">
               Catatan / Referensi Bukti
             </label>
             <input
@@ -583,20 +589,20 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
               value={catatanBayar}
               onChange={(e) => setCatatanBayar(e.target.value)}
               placeholder="Contoh: Transfer BRI a.n. Nama Anda"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setConfirmingItem(null)}
-              className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer"
             >
               Kirim Konfirmasi
             </button>
@@ -646,39 +652,48 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
   });
   const [keperluan, setKeperluan] = useState('');
 
+  const safeInventaris = useMemo(
+    () => (Array.isArray(inventaris) ? inventaris.filter(Boolean) : []),
+    [inventaris]
+  );
+  const safePeminjamanList = useMemo(
+    () => (Array.isArray(peminjamanList) ? peminjamanList.filter(Boolean) : []),
+    [peminjamanList]
+  );
+
   const activeBorrowMap = useMemo(() => {
     const map = new Map<number, number>();
-    for (const p of peminjamanList) {
+    for (const p of safePeminjamanList) {
       if (p.status === 'Dipinjam' || p.status === 'Terlambat') {
-        map.set(p.inventarisId, (map.get(p.inventarisId) || 0) + p.jumlahDipinjam);
+        map.set(p.inventarisId, (map.get(p.inventarisId) || 0) + Number(p.jumlahDipinjam ?? 0));
       }
     }
     return map;
-  }, [peminjamanList]);
+  }, [safePeminjamanList]);
 
   const myBorrowings = useMemo(() => {
-    const normNta = (memberNta || '').trim().toUpperCase();
-    const normName = memberName.trim().toLowerCase();
-    return peminjamanList.filter((p) => {
-      if (normNta && normNta !== '-' && (p.ntaPeminjam || '').trim().toUpperCase() === normNta) {
+    const normNta = String(memberNta || '').trim().toUpperCase();
+    const normName = String(memberName || '').trim().toLowerCase();
+    return safePeminjamanList.filter((p) => {
+      if (normNta && normNta !== '-' && String(p.ntaPeminjam || '').trim().toUpperCase() === normNta) {
         return true;
       }
-      return p.namaPeminjam.trim().toLowerCase() === normName;
+      return String(p.namaPeminjam || '').trim().toLowerCase() === normName;
     });
-  }, [peminjamanList, memberNta, memberName]);
+  }, [safePeminjamanList, memberNta, memberName]);
 
   const filteredCatalog = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return inventaris.filter((item) => {
+    const q = String(search || '').trim().toLowerCase();
+    return safeInventaris.filter((item) => {
       if (!q) return true;
       return (
-        item.nama.toLowerCase().includes(q) ||
-        item.kategori.toLowerCase().includes(q) ||
-        item.kode.toLowerCase().includes(q) ||
-        item.lokasi.toLowerCase().includes(q)
+        String(item.nama || '').toLowerCase().includes(q) ||
+        String(item.kategori || '').toLowerCase().includes(q) ||
+        String(item.kode || '').toLowerCase().includes(q) ||
+        String(item.lokasi || '').toLowerCase().includes(q)
       );
     });
-  }, [inventaris, search]);
+  }, [safeInventaris, search]);
 
   const handleBorrowSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -863,58 +878,58 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
       >
         <form onSubmit={handleBorrowSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Jumlah Dipinjam</label>
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Jumlah Dipinjam</label>
             <input
               type="number"
               min={1}
               max={borrowTarget?.available || 1}
               value={qty}
               onChange={(e) => setQty(Number(e.target.value) || 1)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white text-xs tabular-nums"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs tabular-nums"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Tgl Pinjam</label>
+              <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Tgl Pinjam</label>
               <input
                 type="date"
                 value={tglPinjam}
                 onChange={(e) => setTglPinjam(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[#4E2231] bg-[#16070C] text-white text-xs tabular-nums"
+                className="w-full px-3 py-2 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Tgl Kembali</label>
+              <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Tgl Kembali</label>
               <input
                 type="date"
                 value={tglKembali}
                 onChange={(e) => setTglKembali(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[#4E2231] bg-[#16070C] text-white text-xs tabular-nums"
+                className="w-full px-3 py-2 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs tabular-nums"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#C8A6B1] mb-1">Keperluan *</label>
+            <label className="block text-xs font-semibold text-[#AEAEB2] mb-1">Keperluan *</label>
             <input
               type="text"
               required
               value={keperluan}
               onChange={(e) => setKeperluan(e.target.value)}
               placeholder="Contoh: Kegiatan Kemah Bakti Ambalan"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-white placeholder:text-[#9C7683] text-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-xs"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setBorrowTarget(null)}
-              className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] text-white text-xs font-bold cursor-pointer"
             >
               <FileBadge2 className="w-3.5 h-3.5" />
               <span>Konfirmasi Pinjam</span>

@@ -140,39 +140,82 @@ function getInitialEmptyState(): SipramukaData {
   };
 }
 
+function normalizeFirestorePrimitives<T>(value: T): T {
+  if (value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeFirestorePrimitives(item)) as unknown as T;
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.toDate === 'function') {
+      try {
+        const dt = (obj.toDate as () => Date)();
+        return (Number.isNaN(dt.getTime()) ? '' : dt.toISOString()) as unknown as T;
+      } catch {
+        return '' as unknown as T;
+      }
+    }
+    if (
+      typeof obj.seconds === 'number' &&
+      typeof obj.nanoseconds === 'number' &&
+      Object.keys(obj).length <= 3
+    ) {
+      const dt = new Date(obj.seconds * 1000);
+      return (Number.isNaN(dt.getTime()) ? '' : dt.toISOString()) as unknown as T;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = normalizeFirestorePrimitives(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function sanitizeObjectArray<T>(input: unknown): T[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((item): item is T => Boolean(item && typeof item === 'object'))
+    .map((item) => normalizeFirestorePrimitives(item));
+}
+
 function readOfflineCache(): SipramukaData | null {
   try {
     const raw = localStorage.getItem(LOCAL_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SipramukaData>;
+    const parsed = JSON.parse(raw) as Partial<SipramukaData> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
     return {
-      pengurus: Array.isArray(parsed.pengurus) ? parsed.pengurus : [],
-      pembina: Array.isArray(parsed.pembina) ? parsed.pembina : [],
-      organisasi: Array.isArray(parsed.organisasi) ? parsed.organisasi : [],
-      pasbaraAngkatan: Array.isArray(parsed.pasbaraAngkatan) ? parsed.pasbaraAngkatan : [],
-      anggota: Array.isArray(parsed.anggota) ? parsed.anggota : [],
-      partisipanKarier: Array.isArray(parsed.partisipanKarier) ? parsed.partisipanKarier : [],
-      diklat: Array.isArray(parsed.diklat) ? parsed.diklat : [],
-      inventaris: Array.isArray(parsed.inventaris) ? parsed.inventaris : [],
-      kategoriInventaris: Array.isArray(parsed.kategoriInventaris) ? parsed.kategoriInventaris : [],
-      peminjamanInventaris: Array.isArray(parsed.peminjamanInventaris)
-        ? parsed.peminjamanInventaris
-        : [],
-      agenda: Array.isArray(parsed.agenda) ? parsed.agenda : [],
-      pesertaAgenda: Array.isArray(parsed.pesertaAgenda) ? parsed.pesertaAgenda : [],
-      berita: Array.isArray(parsed.berita) ? parsed.berita : [],
-      suratMenyurat: Array.isArray(parsed.suratMenyurat) ? parsed.suratMenyurat : [],
-      dokumenKegiatan: Array.isArray(parsed.dokumenKegiatan) ? parsed.dokumenKegiatan : [],
-      notulensiRapat: Array.isArray(parsed.notulensiRapat) ? parsed.notulensiRapat : [],
-      iuranAnggota: Array.isArray(parsed.iuranAnggota) ? parsed.iuranAnggota : [],
-      anggaranKegiatan: Array.isArray(parsed.anggaranKegiatan) ? parsed.anggaranKegiatan : [],
-      transaksiKeuangan: Array.isArray(parsed.transaksiKeuangan) ? parsed.transaksiKeuangan : [],
+      pengurus: sanitizeObjectArray<Pengurus>(parsed.pengurus),
+      pembina: sanitizeObjectArray<Pembina>(parsed.pembina),
+      organisasi: sanitizeObjectArray<Organisasi>(parsed.organisasi),
+      pasbaraAngkatan: sanitizeObjectArray<PasbaraAngkatan>(parsed.pasbaraAngkatan),
+      anggota: sanitizeObjectArray<Anggota>(parsed.anggota),
+      partisipanKarier: sanitizeObjectArray<PartisipanKarier>(parsed.partisipanKarier),
+      diklat: sanitizeObjectArray<RiwayatDiklat>(parsed.diklat),
+      inventaris: sanitizeObjectArray<Inventaris>(parsed.inventaris),
+      kategoriInventaris: sanitizeObjectArray<KategoriInventaris>(parsed.kategoriInventaris),
+      peminjamanInventaris: sanitizeObjectArray<PeminjamanInventaris>(parsed.peminjamanInventaris),
+      agenda: sanitizeObjectArray<Agenda>(parsed.agenda),
+      pesertaAgenda: sanitizeObjectArray<PesertaAgenda>(parsed.pesertaAgenda),
+      berita: sanitizeObjectArray<BeritaItem>(parsed.berita),
+      suratMenyurat: sanitizeObjectArray<SuratMenyurat>(parsed.suratMenyurat),
+      dokumenKegiatan: sanitizeObjectArray<DokumenKegiatan>(parsed.dokumenKegiatan),
+      notulensiRapat: sanitizeObjectArray<NotulensiRapat>(parsed.notulensiRapat),
+      iuranAnggota: sanitizeObjectArray<IuranAnggota>(parsed.iuranAnggota),
+      anggaranKegiatan: sanitizeObjectArray<AnggaranKegiatan>(parsed.anggaranKegiatan),
+      transaksiKeuangan: sanitizeObjectArray<TransaksiKeuangan>(parsed.transaksiKeuangan),
       pengaturanAgenda: {
         ...INITIAL_SEED_DATA.pengaturanAgenda,
-        ...(parsed.pengaturanAgenda ?? {}),
+        ...(parsed.pengaturanAgenda && typeof parsed.pengaturanAgenda === 'object'
+          ? parsed.pengaturanAgenda
+          : {}),
         themeMode: readLocalThemeMode(),
       },
-      lastSyncedAt: parsed.lastSyncedAt || new Date().toISOString(),
+      lastSyncedAt:
+        typeof parsed.lastSyncedAt === 'string' && parsed.lastSyncedAt
+          ? parsed.lastSyncedAt
+          : new Date().toISOString(),
     };
   } catch {
     return null;
@@ -180,10 +223,21 @@ function readOfflineCache(): SipramukaData | null {
 }
 
 export function useSipramukaStore() {
-  const [data, setData] = useState<SipramukaData>(getInitialEmptyState);
+  const initialBootstrapRef = useRef<{ data: SipramukaData; hasWarmCache: boolean } | null>(null);
+  if (!initialBootstrapRef.current) {
+    const cached = readOfflineCache();
+    initialBootstrapRef.current = {
+      data: cached ?? getInitialEmptyState(),
+      hasWarmCache: Boolean(cached),
+    };
+  }
+
+  const [data, setData] = useState<SipramukaData>(() => initialBootstrapRef.current!.data);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(
+    () => !initialBootstrapRef.current!.hasWarmCache
+  );
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
 
   const dataRef = useRef<SipramukaData>(data);
@@ -206,105 +260,166 @@ export function useSipramukaStore() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Cache read-only local snapshot once Firestore has loaded (never written back to Firestore automatically)
+  // Debounce read-only local snapshot persistence so bursty onSnapshot hydration never stalls main thread
   useEffect(() => {
     if (isInitialLoading) return;
     try {
-      const cachePayload: SipramukaData = {
-        ...data,
-        suratMenyurat: data.suratMenyurat.map((s) =>
-          (s.lampiranChunkCount && s.lampiranChunkCount > 0) ||
-          (s.lampiranDataUrl && s.lampiranDataUrl.length > 650_000)
-            ? { ...s, lampiranDataUrl: undefined }
-            : s
-        ),
-        dokumenKegiatan: data.dokumenKegiatan.map((d) =>
-          (d.lampiranChunkCount && d.lampiranChunkCount > 0) ||
-          (d.lampiranDataUrl && d.lampiranDataUrl.length > 650_000)
-            ? { ...d, lampiranDataUrl: undefined }
-            : d
-        ),
-      };
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(cachePayload));
       if (data.pengaturanAgenda.themeMode) {
         localStorage.setItem(THEME_CACHE_KEY, data.pengaturanAgenda.themeMode);
       }
     } catch {
-      // Ignore quota errors in restricted browsing modes
+      // Ignore quota errors
     }
+
+    const timerId = window.setTimeout(() => {
+      try {
+        const cachePayload: SipramukaData = {
+          ...data,
+          suratMenyurat: data.suratMenyurat.map((s) =>
+            (s.lampiranChunkCount && s.lampiranChunkCount > 0) ||
+            (s.lampiranDataUrl && s.lampiranDataUrl.length > 650_000)
+              ? { ...s, lampiranDataUrl: undefined }
+              : s
+          ),
+          dokumenKegiatan: data.dokumenKegiatan.map((d) =>
+            (d.lampiranChunkCount && d.lampiranChunkCount > 0) ||
+            (d.lampiranDataUrl && d.lampiranDataUrl.length > 650_000)
+              ? { ...d, lampiranDataUrl: undefined }
+              : d
+          ),
+        };
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(cachePayload));
+      } catch {
+        // Ignore quota errors in restricted browsing modes
+      }
+    }, 900);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
   }, [data, isInitialLoading]);
 
-  // Connect to Cloud Firestore: check empty -> seed ONLY if 100% empty -> attach real-time listeners
+  // Connect to Cloud Firestore immediately without blocking UI on 20-collection sequential checks
   useEffect(() => {
     let cancelled = false;
     const unsubscribers: Array<() => void> = [];
     const loadedSlices = new Set<string>();
     const totalExpectedSlices = DATA_COLLECTION_KEYS.length + 1;
+    let initialResolved = !isInitialLoading;
+    let seedCheckStarted = false;
 
-    const markSliceLoaded = (sliceKey: string) => {
-      loadedSlices.add(sliceKey);
-      if (loadedSlices.size >= totalExpectedSlices && !cancelled) {
+    const finishInitialLoading = () => {
+      if (initialResolved) return;
+      initialResolved = true;
+      window.clearTimeout(initialTimeoutId);
+      if (!cancelled) {
         setIsInitialLoading(false);
       }
     };
 
-    const startFirestoreSync = async () => {
-      try {
-        const isPublicRoute = isPublicRegistrationRoute();
+    const initialTimeoutId = window.setTimeout(() => {
+      if (cancelled || initialResolved) return;
+      setData((prev) => {
+        const hasAnyData = DATA_COLLECTION_KEYS.some(
+          (k) => Array.isArray(prev[k]) && prev[k].length > 0
+        );
+        return hasAnyData ? prev : (readOfflineCache() || INITIAL_SEED_DATA);
+      });
+      finishInitialLoading();
+    }, 1500);
 
-        // Jika pendaftaran anggota adalah alur publik tanpa login, jangan memanggil getDoc ke koleksi privat sebelum user terautentikasi
-        if (isPublicRoute) {
-          console.info('FirestoreSync: Public registration flow detected. Skipping private collections query.');
-          const offline = readOfflineCache() || INITIAL_SEED_DATA;
-          setData(offline);
-          setIsInitialLoading(false);
-          return;
-        }
+    const markSliceLoaded = (sliceKey: string) => {
+      loadedSlices.add(sliceKey);
+      if (
+        sliceKey === 'pengaturan' ||
+        sliceKey === 'anggota' ||
+        loadedSlices.size >= totalExpectedSlices
+      ) {
+        finishInitialLoading();
+      }
+    };
 
-        if (typeof window !== 'undefined' && localStorage.getItem('sipramuka_firestore_disabled') === 'true') {
-          const offline = readOfflineCache() || INITIAL_SEED_DATA;
-          setData(offline);
-          setIsInitialLoading(false);
-          return;
-        }
-        // Seed template data ONLY if Firestore is completely empty (never overwrite existing Firestore docs)
-        const seeded = await seedFirestoreIfEmpty(INITIAL_SEED_DATA);
-        if (seeded && !cancelled) {
-          addToast('Koleksi Firestore kosong terdeteksi. Data template awal dimuat ke cloud.', 'info');
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          const code = err?.code || 'unknown';
-          const msg = err instanceof Error ? err.message : String(err);
-          console.warn('FirestoreSync: startFirestoreSync error', { code, message: msg });
+    const startFirestoreSync = () => {
+      const isPublicRoute = isPublicRegistrationRoute();
 
-          const isPermissionError =
-            code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('Code: 7');
-          const isOfflineError =
-            code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline');
-          const isNotFoundError = code === 'not-found' || msg.includes('not-found');
+      // Jika pendaftaran anggota adalah alur publik tanpa login, jangan memanggil koleksi privat sebelum user terautentikasi
+      if (isPublicRoute) {
+        setData((prev) => {
+          const hasAnyData = DATA_COLLECTION_KEYS.some(
+            (k) => Array.isArray(prev[k]) && prev[k].length > 0
+          );
+          return hasAnyData ? prev : (readOfflineCache() || INITIAL_SEED_DATA);
+        });
+        finishInitialLoading();
+        return;
+      }
 
-          if (isPermissionError) {
-            console.warn('FirestoreSync: Permission denied on initial sync check. Falling back to offline data.');
-            try {
-              localStorage.setItem('sipramuka_firestore_disabled', 'true');
-            } catch {}
-          } else if (isOfflineError) {
-            console.warn('FirestoreSync: Client is offline or backend unreachable. Falling back to offline data.');
-          } else if (isNotFoundError) {
-            console.warn('FirestoreSync: Firestore resource not found.');
-          } else {
-            console.warn('FirestoreSync: General sync error:', { code, message: msg });
-          }
-
-          const offline = readOfflineCache() || INITIAL_SEED_DATA;
-          setData(offline);
-          setIsInitialLoading(false);
-        }
+      if (typeof window !== 'undefined' && localStorage.getItem('sipramuka_firestore_disabled') === 'true') {
+        setData((prev) => {
+          const hasAnyData = DATA_COLLECTION_KEYS.some(
+            (k) => Array.isArray(prev[k]) && prev[k].length > 0
+          );
+          return hasAnyData ? prev : (readOfflineCache() || INITIAL_SEED_DATA);
+        });
+        finishInitialLoading();
         return;
       }
 
       if (cancelled) return;
+
+      // Subscribe to pengaturan/default FIRST so settings & brand identity arrive immediately
+      const unsubSettings = onSnapshot(
+        doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'),
+        (docSnap) => {
+          if (cancelled) return;
+          if (docSnap.exists()) {
+            try {
+              localStorage.setItem('sipramuka_firestore_seeded_v1', '1');
+            } catch {}
+            const { themeMode: _ignoredRemoteTheme, ...remoteWithoutTheme } =
+              docSnap.data() as Partial<PengaturanAgenda>;
+            setData((prev) => ({
+              ...prev,
+              pengaturanAgenda: {
+                ...INITIAL_SEED_DATA.pengaturanAgenda,
+                ...remoteWithoutTheme,
+                themeMode: prev.pengaturanAgenda.themeMode ?? readLocalThemeMode(),
+              },
+              lastSyncedAt: new Date().toISOString(),
+            }));
+          } else if (!seedCheckStarted) {
+            seedCheckStarted = true;
+            let alreadyChecked = false;
+            try {
+              alreadyChecked = localStorage.getItem('sipramuka_firestore_seeded_v1') === '1';
+            } catch {}
+            if (!alreadyChecked) {
+              void seedFirestoreIfEmpty(INITIAL_SEED_DATA)
+                .then((seeded) => {
+                  try {
+                    localStorage.setItem('sipramuka_firestore_seeded_v1', '1');
+                  } catch {}
+                  if (seeded && !cancelled) {
+                    addToast('Koleksi Firestore kosong terdeteksi. Data template awal dimuat ke cloud.', 'info');
+                  }
+                })
+                .catch(() => {
+                  // Ignore background seed failure
+                });
+            }
+          }
+          setFirestoreError(null);
+          markSliceLoaded('pengaturan');
+        },
+        (err: any) => {
+          if (cancelled) return;
+          const code = err?.code || 'unknown';
+          const msg = err?.message || String(err);
+          console.warn('FirestoreSync: onSnapshot error on pengaturan/default', { code, message: msg });
+          markSliceLoaded('pengaturan');
+        }
+      );
+      unsubscribers.push(unsubSettings);
 
       // Subscribe to each Firestore collection for real-time cross-device sync
       for (const colKey of DATA_COLLECTION_KEYS) {
@@ -313,7 +428,10 @@ export function useSipramukaStore() {
           collection(db, colName),
           (snapshot) => {
             if (cancelled) return;
-            const items = snapshot.docs.map((d) => d.data());
+            const items = snapshot.docs
+              .map((d) => d.data())
+              .filter((item): item is Record<string, any> => Boolean(item && typeof item === 'object'))
+              .map((item) => normalizeFirestorePrimitives(item));
             items.sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
             const hydratedItems =
               colKey === 'suratMenyurat'
@@ -365,7 +483,7 @@ export function useSipramukaStore() {
               const offline = readOfflineCache() || INITIAL_SEED_DATA;
               setData(offline);
               unsubscribers.forEach((u) => u());
-              setIsInitialLoading(false);
+              finishInitialLoading();
               return;
             }
             setFirestoreError(err.message);
@@ -374,43 +492,13 @@ export function useSipramukaStore() {
         );
         unsubscribers.push(unsub);
       }
-
-      // Subscribe to pengaturan/default
-      const unsubSettings = onSnapshot(
-        doc(db, FIRESTORE_COLLECTIONS.pengaturan, 'default'),
-        (docSnap) => {
-          if (cancelled) return;
-          if (docSnap.exists()) {
-            const { themeMode: _ignoredRemoteTheme, ...remoteWithoutTheme } =
-              docSnap.data() as Partial<PengaturanAgenda>;
-            setData((prev) => ({
-              ...prev,
-              pengaturanAgenda: {
-                ...INITIAL_SEED_DATA.pengaturanAgenda,
-                ...remoteWithoutTheme,
-                themeMode: prev.pengaturanAgenda.themeMode ?? readLocalThemeMode(),
-              },
-              lastSyncedAt: new Date().toISOString(),
-            }));
-          }
-          setFirestoreError(null);
-          markSliceLoaded('pengaturan');
-        },
-        (err: any) => {
-          if (cancelled) return;
-          const code = err?.code || 'unknown';
-          const msg = err?.message || String(err);
-          console.warn('FirestoreSync: onSnapshot error on pengaturan/default', { code, message: msg });
-          markSliceLoaded('pengaturan');
-        }
-      );
-      unsubscribers.push(unsubSettings);
     };
 
-    void startFirestoreSync();
+    startFirestoreSync();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(initialTimeoutId);
       unsubscribers.forEach((unsub) => unsub());
       if (settingsDebounceRef.current !== null) {
         window.clearTimeout(settingsDebounceRef.current);

@@ -3,34 +3,78 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { CommandSearchModal } from './components/CommandSearchModal';
 import { Header } from './components/Header';
-import { KtaInfoPopupModal } from './components/KtaInfoPopupModal';
-import { PusatBantuanModal } from './components/PusatBantuanModal';
 import { ShinyAppLogo } from './components/RamyaLogo';
 import { Sidebar } from './components/Sidebar';
 import { shouldShowSubmenuRail, SubmenuTabs } from './components/SubmenuTabs';
 import { ToastContainer } from './components/ToastContainer';
-import { AdministrasiView } from './components/views/AdministrasiView';
-import { AgendaView, UpdateAuthAccountPayload } from './components/views/AgendaView';
-import { DashboardView } from './components/views/DashboardView';
-import { InventarisView } from './components/views/InventarisView';
-import { KeanggotaanView } from './components/views/KeanggotaanView';
-import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
-import { KepengurusanView } from './components/views/KepengurusanView';
-import { KeuanganView } from './components/views/KeuanganView';
-import { LoginView, AuthSession } from './components/views/LoginView';
-import { MemberAppView } from './components/views/MemberAppView';
-import { NotifikasiAplikasiView } from './components/views/NotifikasiAplikasiView';
-import { OrganisasiView } from './components/views/OrganisasiView';
-import { PengembanganView } from './components/views/PengembanganView';
-import { PublicAnggotaFormView } from './components/views/PublicAnggotaFormView';
+import type { UpdateAuthAccountPayload } from './components/views/AgendaView';
+import type { AuthSession } from './components/views/LoginView';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { ALLOWED_UIDS, auth, db, FIRESTORE_COLLECTIONS } from './lib/firebase';
 import { useSipramukaStore } from './store/useSipramukaStore';
+
+const CommandSearchModal = lazy(() =>
+  import('./components/CommandSearchModal').then((m) => ({ default: m.CommandSearchModal }))
+);
+const KtaInfoPopupModal = lazy(() =>
+  import('./components/KtaInfoPopupModal').then((m) => ({ default: m.KtaInfoPopupModal }))
+);
+const PusatBantuanModal = lazy(() =>
+  import('./components/PusatBantuanModal').then((m) => ({ default: m.PusatBantuanModal }))
+);
+const PWAInstallBanner = lazy(() =>
+  import('./components/PWAInstallBanner').then((m) => ({ default: m.PWAInstallBanner }))
+);
+const AdministrasiView = lazy(() =>
+  import('./components/views/AdministrasiView').then((m) => ({ default: m.AdministrasiView }))
+);
+const AgendaView = lazy(() =>
+  import('./components/views/AgendaView').then((m) => ({ default: m.AgendaView }))
+);
+const DashboardView = lazy(() =>
+  import('./components/views/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const InventarisView = lazy(() =>
+  import('./components/views/InventarisView').then((m) => ({ default: m.InventarisView }))
+);
+const KeanggotaanView = lazy(() =>
+  import('./components/views/KeanggotaanView').then((m) => ({ default: m.KeanggotaanView }))
+);
+const KelolaAplikasiView = lazy(() =>
+  import('./components/views/KelolaAplikasiView').then((m) => ({ default: m.KelolaAplikasiView }))
+);
+const KepengurusanView = lazy(() =>
+  import('./components/views/KepengurusanView').then((m) => ({ default: m.KepengurusanView }))
+);
+const KeuanganView = lazy(() =>
+  import('./components/views/KeuanganView').then((m) => ({ default: m.KeuanganView }))
+);
+const LoginView = lazy(() =>
+  import('./components/views/LoginView').then((m) => ({ default: m.LoginView }))
+);
+const MemberAppView = lazy(() =>
+  import('./components/views/MemberAppView').then((m) => ({ default: m.MemberAppView }))
+);
+const NotifikasiAplikasiView = lazy(() =>
+  import('./components/views/NotifikasiAplikasiView').then((m) => ({
+    default: m.NotifikasiAplikasiView,
+  }))
+);
+const OrganisasiView = lazy(() =>
+  import('./components/views/OrganisasiView').then((m) => ({ default: m.OrganisasiView }))
+);
+const PengembanganView = lazy(() =>
+  import('./components/views/PengembanganView').then((m) => ({ default: m.PengembanganView }))
+);
+const PublicAnggotaFormView = lazy(() =>
+  import('./components/views/PublicAnggotaFormView').then((m) => ({
+    default: m.PublicAnggotaFormView,
+  }))
+);
 import {
   AccountType,
   CheckInResult,
@@ -258,11 +302,19 @@ export default function App() {
     if (ktaCode && ktaCode.trim()) {
       handledDeepLinkRef.current = true;
       setPendingKtaLinkCode(ktaCode.trim());
-      window.history.replaceState({}, '', window.location.pathname);
+      try {
+        window.history.replaceState({}, '', window.location.pathname);
+      } catch {
+        // Ignore restricted history environments
+      }
     } else if (checkInCode && checkInCode.trim()) {
       handledDeepLinkRef.current = true;
       setPendingCheckInLinkCode(checkInCode.trim());
-      window.history.replaceState({}, '', window.location.pathname);
+      try {
+        window.history.replaceState({}, '', window.location.pathname);
+      } catch {
+        // Ignore restricted history environments
+      }
     }
   }, []);
 
@@ -300,8 +352,16 @@ export default function App() {
     let active = true;
     let unsubProfile: (() => void) | null = null;
 
+    // Never stall MemberAppView login screen if Firebase Auth IndexedDB/iframe responds slowly
+    const authSafetyTimer = window.setTimeout(() => {
+      if (active) {
+        setFirebaseAuthChecking(false);
+      }
+    }, 2000);
+
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (!active) return;
+      window.clearTimeout(authSafetyTimer);
       if (unsubProfile) {
         unsubProfile();
         unsubProfile = null;
@@ -325,7 +385,16 @@ export default function App() {
         ALLOWED_UIDS.includes(user.uid);
 
       if (isAllowedAdmin) {
-        const token = await user.getIdToken();
+        let token = '';
+        try {
+          token = await user.getIdToken();
+        } catch (tokenErr) {
+          console.warn('AuthGuard: Failed to acquire ID token', tokenErr);
+          if (!active) return;
+          setAuthSession(null);
+          setMemberProfileLoading(false);
+          return;
+        }
         if (!active) return;
         setAuthSession((prev) => {
           if (prev?.id === user.uid && prev?.token === token) return prev;
@@ -421,6 +490,7 @@ export default function App() {
 
     return () => {
       active = false;
+      window.clearTimeout(authSafetyTimer);
       if (unsubProfile) {
         unsubProfile();
       }
@@ -1354,9 +1424,54 @@ export default function App() {
     [isAdminUtama, syncWithGasEndpoint, addToast]
   );
 
+  const renderSplashFallback = (memberCanvas = false) => {
+    let memberTheme: 'light' | 'dark' =
+      data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark';
+    if (memberCanvas) {
+      try {
+        const saved = localStorage.getItem('sipram_member_theme');
+        if (saved === 'light' || saved === 'dark') {
+          memberTheme = saved;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    const canvasClass = memberCanvas
+      ? memberTheme === 'light'
+        ? 'member-login-canvas-light'
+        : 'member-login-canvas-dark'
+      : 'app-glass-canvas text-[#F8EEF1]';
+
+    return (
+      <div
+        role="status"
+        aria-label="Memuat aplikasi"
+        className={`relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden ${canvasClass}`}
+      >
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden backdrop-blur-2xl no-print"
+          aria-hidden="true"
+        >
+          <div className="glass-orb glass-orb-1" />
+          <div className="glass-orb glass-orb-2" />
+          <div className="glass-orb glass-orb-3" />
+        </div>
+        <div className="relative z-10 flex items-center justify-center">
+          <ShinyAppLogo
+            logoUrl={memberCanvas ? data.pengaturanAgenda.memberAppLogoUrl : undefined}
+            alt={memberCanvas ? data.pengaturanAgenda.memberAppName || 'SIPRAMYA' : 'SIPRAM'}
+            sizeClass="h-24 sm:h-28 w-auto"
+          />
+          <span className="sr-only">Memuat...</span>
+        </div>
+      </div>
+    );
+  };
+
   if (isPublicFormRoute || isPreviewingPublicForm) {
     return (
-      <>
+      <Suspense fallback={renderSplashFallback(false)}>
         <PublicAnggotaFormView
           data={data}
           themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
@@ -1394,41 +1509,97 @@ export default function App() {
           }}
           onNotify={addToast}
         />
+        <Suspense fallback={null}>
+          <PWAInstallBanner
+            pwaInstall={pwaInstall}
+            themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+            onNotify={addToast}
+          />
+        </Suspense>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </Suspense>
+    );
+  }
+
+  // Render Admin LoginView immediately without blocking on 20 Firestore collections
+  if (!authSession && !isPreviewingMemberApp && !isMemberAppMode) {
+    return (
+      <Suspense fallback={renderSplashFallback(false)}>
+        <LoginView
+          namaGugusDepan={data.pengaturanAgenda.namaGugusDepan}
+          themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+          onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
+          onOpenPublicForm={() => {
+            try {
+              window.history.pushState({}, '', `${window.location.pathname}?formulir=dkr-selaawi`);
+            } catch {
+              // Ignore history restrictions
+            }
+            setIsPublicFormRoute(true);
+            setIsMemberAppMode(false);
+          }}
+          onOpenMemberApp={() => {
+            try {
+              localStorage.setItem('sipramuka_portal_mode', 'member');
+            } catch {
+              // Ignore storage errors
+            }
+            setIsMemberAppMode(true);
+          }}
+          onMemberAuthenticated={(session) => {
+            handleMemberAuthenticated(session);
+            addToast(`Selamat datang di Aplikasi Anggota, ${session.memberProfile.nama}!`, 'success');
+          }}
+          onAuthenticated={(session) => {
+            try {
+              localStorage.setItem('sipramuka_portal_mode', 'admin');
+            } catch {
+              // Ignore storage errors
+            }
+            const defaultRoute = getDefaultRouteForUser(session.accountType, session.allowedMenus);
+            setForceMemberPortal(false);
+            setIsMemberAppMode(false);
+            setAuthSession(session);
+            setActiveMenu(defaultRoute.menuId);
+            setActiveSubmenu(defaultRoute.submenuId);
+            setExpandedMenus((prev) => ({
+              ...prev,
+              [defaultRoute.menuId]: true,
+            }));
+            addToast(`Selamat datang, ${session.username}!`, 'success');
+          }}
+        />
+        {Boolean(ktaPopupState) && (
+          <Suspense fallback={null}>
+            <KtaInfoPopupModal
+              isOpen={Boolean(ktaPopupState)}
+              scannedCode={ktaPopupState?.code ?? null}
+              profile={resolvedKtaProfile}
+              scannedAtLabel={ktaPopupState?.scannedAt}
+              onClose={() => setKtaPopupState(null)}
+              onNotify={addToast}
+            />
+          </Suspense>
+        )}
+        <Suspense fallback={null}>
+          <PWAInstallBanner
+            pwaInstall={pwaInstall}
+            themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+            onNotify={addToast}
+          />
+        </Suspense>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </Suspense>
     );
   }
 
   if (isInitialLoading) {
-    return (
-      <div
-        role="status"
-        aria-label="Memuat aplikasi"
-        className="relative min-h-screen w-full app-glass-canvas text-[#F8EEF1] flex items-center justify-center p-6 overflow-hidden"
-      >
-        <div
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden backdrop-blur-2xl no-print"
-          aria-hidden="true"
-        >
-          <div className="glass-orb glass-orb-1" />
-          <div className="glass-orb glass-orb-2" />
-          <div className="glass-orb glass-orb-3" />
-        </div>
-        <div className="relative z-10 flex items-center justify-center">
-          <ShinyAppLogo
-            logoUrl={isMemberAppMode ? data.pengaturanAgenda.memberAppLogoUrl : undefined}
-            alt={isMemberAppMode ? data.pengaturanAgenda.memberAppName || 'SIPRAMYA' : 'SIPRAM'}
-            sizeClass="h-24 sm:h-28 w-auto"
-          />
-          <span className="sr-only">Memuat...</span>
-        </div>
-      </div>
-    );
+    return renderSplashFallback(isMemberAppMode);
   }
 
   if (isPreviewingMemberApp || ((!authSession || forceMemberPortal) && isMemberAppMode)) {
     return (
-      <>
+      <Suspense fallback={renderSplashFallback(true)}>
         <MemberAppView
           data={data}
           firebaseUser={firebaseUser}
@@ -1522,77 +1693,33 @@ export default function App() {
           }}
           onNotify={addToast}
         />
-        <KtaInfoPopupModal
-          isOpen={Boolean(ktaPopupState)}
-          scannedCode={ktaPopupState?.code ?? null}
-          profile={resolvedKtaProfile}
-          scannedAtLabel={ktaPopupState?.scannedAt}
-          onClose={() => setKtaPopupState(null)}
-          onNotify={addToast}
-        />
+        {Boolean(ktaPopupState) && (
+          <Suspense fallback={null}>
+            <KtaInfoPopupModal
+              isOpen={Boolean(ktaPopupState)}
+              scannedCode={ktaPopupState?.code ?? null}
+              profile={resolvedKtaProfile}
+              scannedAtLabel={ktaPopupState?.scannedAt}
+              onClose={() => setKtaPopupState(null)}
+              onNotify={addToast}
+            />
+          </Suspense>
+        )}
+        <Suspense fallback={null}>
+          <PWAInstallBanner
+            pwaInstall={pwaInstall}
+            themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+            liftAboveDock
+            onNotify={addToast}
+          />
+        </Suspense>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </Suspense>
     );
   }
 
   if (!authSession) {
-    return (
-      <>
-        <LoginView
-          namaGugusDepan={data.pengaturanAgenda.namaGugusDepan}
-          themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
-          onToggleTheme={(mode) => updatePengaturan({ themeMode: mode })}
-          onOpenPublicForm={() => {
-            try {
-              window.history.pushState({}, '', `${window.location.pathname}?formulir=dkr-selaawi`);
-            } catch {
-              // Ignore history restrictions
-            }
-            setIsPublicFormRoute(true);
-            setIsMemberAppMode(false);
-          }}
-          onOpenMemberApp={() => {
-            try {
-              localStorage.setItem('sipramuka_portal_mode', 'member');
-            } catch {
-              // Ignore storage errors
-            }
-            setIsMemberAppMode(true);
-          }}
-          onMemberAuthenticated={(session) => {
-            handleMemberAuthenticated(session);
-            addToast(`Selamat datang di Aplikasi Anggota, ${session.memberProfile.nama}!`, 'success');
-          }}
-          onAuthenticated={(session) => {
-            try {
-              localStorage.setItem('sipramuka_portal_mode', 'admin');
-            } catch {
-              // Ignore storage errors
-            }
-            const defaultRoute = getDefaultRouteForUser(session.accountType, session.allowedMenus);
-            setForceMemberPortal(false);
-            setIsMemberAppMode(false);
-            setAuthSession(session);
-            setActiveMenu(defaultRoute.menuId);
-            setActiveSubmenu(defaultRoute.submenuId);
-            setExpandedMenus((prev) => ({
-              ...prev,
-              [defaultRoute.menuId]: true,
-            }));
-            addToast(`Selamat datang, ${session.username}!`, 'success');
-          }}
-        />
-        <KtaInfoPopupModal
-          isOpen={Boolean(ktaPopupState)}
-          scannedCode={ktaPopupState?.code ?? null}
-          profile={resolvedKtaProfile}
-          scannedAtLabel={ktaPopupState?.scannedAt}
-          onClose={() => setKtaPopupState(null)}
-          onNotify={addToast}
-        />
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
+    return null;
   }
 
   const canRenderCurrentRoute = canAccessMenu(
@@ -1650,6 +1777,13 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-[1280px] mx-auto">
+            <Suspense
+              fallback={
+                <div className="min-h-[260px] flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full border-2 border-[#800020]/30 border-t-[#800020] animate-spin" />
+                </div>
+              }
+            >
             {isNotificationsPageOpen && (
               <NotifikasiAplikasiView
                 data={data}
@@ -1890,37 +2024,58 @@ export default function App() {
               </div>
               );
             })()}
+            </Suspense>
           </div>
         </main>
       </div>
 
-      <CommandSearchModal
-        isOpen={isSearchOpen}
-        data={data}
-        accountType={authSession.accountType}
-        allowedMenus={authSession.allowedMenus}
-        onClose={() => setIsSearchOpen(false)}
-        onNavigate={handleNavigate}
-        onOpenHelp={() => setIsHelpOpen(true)}
-      />
+      {isSearchOpen && (
+        <Suspense fallback={null}>
+          <CommandSearchModal
+            isOpen={isSearchOpen}
+            data={data}
+            accountType={authSession.accountType}
+            allowedMenus={authSession.allowedMenus}
+            onClose={() => setIsSearchOpen(false)}
+            onNavigate={handleNavigate}
+            onOpenHelp={() => setIsHelpOpen(true)}
+          />
+        </Suspense>
+      )}
 
-      <PusatBantuanModal
-        isOpen={isHelpOpen}
-        accountType={authSession.accountType}
-        allowedMenus={authSession.allowedMenus}
-        onClose={() => setIsHelpOpen(false)}
-        onNavigate={handleNavigate}
-      />
+      {isHelpOpen && (
+        <Suspense fallback={null}>
+          <PusatBantuanModal
+            isOpen={isHelpOpen}
+            accountType={authSession.accountType}
+            allowedMenus={authSession.allowedMenus}
+            onClose={() => setIsHelpOpen(false)}
+            onNavigate={handleNavigate}
+          />
+        </Suspense>
+      )}
 
-      <KtaInfoPopupModal
-        isOpen={Boolean(ktaPopupState)}
-        scannedCode={ktaPopupState?.code ?? null}
-        profile={resolvedKtaProfile}
-        scannedAtLabel={ktaPopupState?.scannedAt}
-        onClose={() => setKtaPopupState(null)}
-        onNotify={addToast}
-        onCheckIn={(nta) => checkInByTicketCode(nta)}
-      />
+      {Boolean(ktaPopupState) && (
+        <Suspense fallback={null}>
+          <KtaInfoPopupModal
+            isOpen={Boolean(ktaPopupState)}
+            scannedCode={ktaPopupState?.code ?? null}
+            profile={resolvedKtaProfile}
+            scannedAtLabel={ktaPopupState?.scannedAt}
+            onClose={() => setKtaPopupState(null)}
+            onNotify={addToast}
+            onCheckIn={(nta) => checkInByTicketCode(nta)}
+          />
+        </Suspense>
+      )}
+
+      <Suspense fallback={null}>
+        <PWAInstallBanner
+          pwaInstall={pwaInstall}
+          themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+          onNotify={addToast}
+        />
+      </Suspense>
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

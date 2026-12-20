@@ -79,10 +79,28 @@ const CATEGORY_TABS: Array<{
   { id: 'Bakti Sosial', label: 'Bakti Sosial', icon: Users },
 ];
 
-function formatShortDate(isoDate: string): string {
+function formatShortDate(isoDate?: unknown): string {
   if (!isoDate) return '-';
-  const parsed = new Date(isoDate);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
+  let str = '';
+  if (typeof isoDate === 'string') {
+    str = isoDate.trim();
+  } else if (isoDate instanceof Date) {
+    str = Number.isNaN(isoDate.getTime()) ? '' : isoDate.toISOString();
+  } else if (typeof isoDate === 'object' && isoDate !== null) {
+    const ts = isoDate as { toDate?: () => Date; seconds?: number };
+    if (typeof ts.toDate === 'function') {
+      try {
+        str = ts.toDate().toISOString();
+      } catch {
+        str = '';
+      }
+    } else if (typeof ts.seconds === 'number') {
+      str = new Date(ts.seconds * 1000).toISOString();
+    }
+  }
+  if (!str) return '-';
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str;
   try {
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
@@ -90,7 +108,7 @@ function formatShortDate(isoDate: string): string {
       year: 'numeric',
     }).format(parsed);
   } catch {
-    return isoDate;
+    return str;
   }
 }
 
@@ -131,10 +149,13 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   const [compUploading, setCompUploading] = useState(false);
   const [compSubmitting, setCompSubmitting] = useState(false);
 
+  const safeNewsItems = Array.isArray(newsItems) ? newsItems.filter(Boolean) : [];
+  const safeFilteredNews = Array.isArray(filteredNews) ? filteredNews.filter(Boolean) : [];
+  const safeUpcomingAgendas = Array.isArray(upcomingAgendas) ? upcomingAgendas.filter(Boolean) : [];
   const visibleNews =
     sumberFilter === 'Semua'
-      ? filteredNews
-      : filteredNews.filter((item) => resolveBeritaSumber(item) === sumberFilter);
+      ? safeFilteredNews
+      : safeFilteredNews.filter((item) => resolveBeritaSumber(item) === sumberFilter);
 
   // Featured carousel slides (up to 3 top stories from visible list)
   const featuredSlides = visibleNews.slice(0, Math.min(3, visibleNews.length));
@@ -400,7 +421,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 className="group relative rounded-[24px] overflow-hidden aspect-[16/11.5] sm:aspect-[16/9] lg:aspect-[16/8.6] cursor-pointer"
                 style={{
                   boxShadow:
-                    '0 14px 30px -12px rgba(24, 8, 14, 0.28), 0 4px 10px -4px rgba(24, 8, 14, 0.12)',
+                    '0 14px 30px -12px rgba(0, 0, 0, 0.34), 0 4px 10px -4px rgba(0, 0, 0, 0.14)',
                 }}
               >
                 <EditorialCoverImage
@@ -416,7 +437,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                   className="absolute inset-0"
                   style={{
                     background:
-                      'linear-gradient(180deg, rgba(16,6,10,0.04) 24%, rgba(16,6,10,0.44) 60%, rgba(12,4,8,0.88) 100%)',
+                      'linear-gradient(180deg, rgba(0,0,0,0.04) 24%, rgba(0,0,0,0.44) 60%, rgba(0,0,0,0.88) 100%)',
                   }}
                 />
 
@@ -481,7 +502,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                         className={`rounded-full transition-all cursor-pointer ${
                           isActive
                             ? 'w-2.5 h-2.5 bg-[#9b0923] shadow-sm'
-                            : 'w-2 h-2 bg-[#cbbdc2] hover:bg-[#a9949b]'
+                            : 'w-2 h-2 bg-slate-400/50 hover:bg-slate-400/80'
                         }`}
                       />
                     );
@@ -576,11 +597,11 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 </button>
               </div>
 
-              {upcomingAgendas.length === 0 ? (
+              {safeUpcomingAgendas.length === 0 ? (
                 <p className="text-xs mref-muted">Belum ada agenda aktif saat ini.</p>
               ) : (
                 <div className="space-y-2.5">
-                  {upcomingAgendas.slice(0, 4).map((ev) => (
+                  {safeUpcomingAgendas.slice(0, 4).map((ev) => (
                     <button
                       key={ev.id}
                       type="button"
@@ -593,7 +614,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-extrabold mref-ink truncate">{ev.nama}</div>
                         <div className="text-[11px] mref-muted truncate tabular-nums">
-                          {ev.tanggal} · {ev.terdaftar}/{ev.kuota}
+                          {formatShortDate(ev.tanggal)} · {ev.terdaftar ?? 0}/{ev.kuota ?? 0}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 mref-accent shrink-0" />
@@ -643,7 +664,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Total berita tayang</span>
-                  <span className="font-bold mref-ink tabular-nums">{newsItems.length} artikel</span>
+                  <span className="font-bold mref-ink tabular-nums">{safeNewsItems.length} artikel</span>
                 </div>
               </div>
             </section>
@@ -661,7 +682,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       >
         <form onSubmit={handleComposerSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+            <label className="block text-xs font-medium text-[#E5E5EA] mb-1">
               Judul Berita <span className="text-rose-400">*</span>
             </label>
             <input
@@ -670,17 +691,17 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               value={compJudul}
               onChange={(e) => setCompJudul(e.target.value)}
               placeholder="Contoh: Latihan Gabungan Pramuka Penegak Selaawi"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-sm focus:outline-none focus:border-white/30"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Kategori</label>
+              <label className="block text-xs font-medium text-[#E5E5EA] mb-1">Kategori</label>
               <select
                 value={compKategori}
                 onChange={(e) => setCompKategori(e.target.value as BeritaKategori)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-sm focus:outline-none focus:border-[#800020]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-sm focus:outline-none focus:border-white/30"
               >
                 <option value="Kegiatan">Kegiatan</option>
                 <option value="Prestasi">Prestasi</option>
@@ -689,7 +710,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Foto Sampul</label>
+              <label className="block text-xs font-medium text-[#E5E5EA] mb-1">Foto Sampul</label>
               <div className="flex items-center gap-2">
                 <select
                   value={
@@ -700,7 +721,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                   onChange={(e) => {
                     if (e.target.value !== '__custom__') setCompGambar(e.target.value);
                   }}
-                  className="flex-1 px-3 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-xs focus:outline-none focus:border-[#800020]"
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white text-xs focus:outline-none focus:border-white/30"
                 >
                   {AMBALAN_COVER_PRESETS.map((opt) => (
                     <option key={opt.url} value={opt.url}>
@@ -711,7 +732,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                     <option value="__custom__">Foto Unggahan</option>
                   )}
                 </select>
-                <label className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-[#2A1019] border border-[#4E2231] text-xs font-semibold text-white cursor-pointer shrink-0">
+                <label className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-white cursor-pointer shrink-0">
                   <Upload className="w-3.5 h-3.5" />
                   <span>{compUploading ? '...' : 'Foto'}</span>
                   <input
@@ -726,7 +747,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+            <label className="block text-xs font-medium text-[#E5E5EA] mb-1">
               Ringkasan Singkat <span className="text-rose-400">*</span>
             </label>
             <textarea
@@ -735,12 +756,12 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               value={compRingkasan}
               onChange={(e) => setCompRingkasan(e.target.value)}
               placeholder="Ringkasan 1-2 kalimat untuk pratinjau kartu berita..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-sm focus:outline-none focus:border-white/30"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+            <label className="block text-xs font-medium text-[#E5E5EA] mb-1">
               Isi Berita Lengkap <span className="text-rose-400">*</span>
             </label>
             <textarea
@@ -749,22 +770,22 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
               value={compIsi}
               onChange={(e) => setCompIsi(e.target.value)}
               placeholder="Ceritakan kegiatan di pangkalanmu..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] placeholder:text-[#9C7683] text-sm focus:outline-none focus:border-[#800020]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-white/15 bg-[#2C2C2E] text-white placeholder:text-[#8E8E93] text-sm focus:outline-none focus:border-white/30"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#331520]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
             <button
               type="button"
               onClick={() => setComposerOpen(false)}
-              className="px-4 py-2 rounded-xl bg-[#16070C] border border-[#4E2231] text-xs font-semibold text-[#DFC7CF]"
+              className="px-4 py-2 rounded-xl bg-[#2C2C2E] border border-white/15 text-xs font-semibold text-[#E5E5EA] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={compSubmitting}
-              className="px-5 py-2 rounded-xl bg-[#800020] hover:bg-[#9b1234] transition-colors text-white text-xs font-semibold disabled:opacity-60"
+              className="px-5 py-2 rounded-xl bg-[#9b0923] hover:bg-[#b4102e] transition-colors text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
             >
               {compSubmitting
                 ? 'Mempublikasikan...'
