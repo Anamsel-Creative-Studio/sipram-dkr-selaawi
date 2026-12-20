@@ -3,46 +3,18 @@ import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
-interface AppletFirebaseConfig extends FirebaseOptions {
-  firestoreDatabaseId?: string;
-}
-
 const readEnv = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';
 
-const envConfig = {
+export const firebaseConfig: FirebaseOptions = {
   apiKey: readEnv(import.meta.env.VITE_FIREBASE_API_KEY),
   authDomain: readEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
   projectId: readEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID),
   storageBucket: readEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
   messagingSenderId: readEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
   appId: readEnv(import.meta.env.VITE_FIREBASE_APP_ID),
-  measurementId: readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID),
-};
-const envDatabaseId = readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID);
-
-// Fallback ke firebase-applet-config.json hanya dipakai jika VITE_FIREBASE_API_KEY kosong
-const appletConfigModules = import.meta.glob<AppletFirebaseConfig>(
-  '/firebase-applet-config.json',
-  { eager: true, import: 'default' }
-);
-const localAppletConfig = envConfig.apiKey
-  ? undefined
-  : Object.values(appletConfigModules)[0];
-
-export const firebaseConfig: FirebaseOptions = {
-  apiKey: envConfig.apiKey || readEnv(localAppletConfig?.apiKey),
-  authDomain: envConfig.authDomain || readEnv(localAppletConfig?.authDomain),
-  projectId: envConfig.projectId || readEnv(localAppletConfig?.projectId),
-  storageBucket: envConfig.storageBucket || readEnv(localAppletConfig?.storageBucket),
-  messagingSenderId:
-    envConfig.messagingSenderId || readEnv(localAppletConfig?.messagingSenderId),
-  appId: envConfig.appId || readEnv(localAppletConfig?.appId),
-  ...(envConfig.measurementId || readEnv(localAppletConfig?.measurementId)
-    ? {
-        measurementId:
-          envConfig.measurementId || readEnv(localAppletConfig?.measurementId),
-      }
+  ...(readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID)
+    ? { measurementId: readEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) }
     : {}),
 };
 
@@ -50,9 +22,7 @@ export const isFirebaseConfigured = Boolean(
   readEnv(firebaseConfig.apiKey) && readEnv(firebaseConfig.projectId)
 );
 
-const resolvedDatabaseId = envConfig.apiKey
-  ? envDatabaseId
-  : readEnv(localAppletConfig?.firestoreDatabaseId);
+const resolvedDatabaseId = readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID);
 
 export const ALLOWED_UIDS = [
   readEnv(import.meta.env.VITE_UID_ORANG_1),
