@@ -339,88 +339,69 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
       return;
     }
 
-    // Bangun data sementara agar pop-up sukses animasi centang hijau langsung tampil tanpa macet memuat
     const requestId = ++submitRequestIdRef.current;
-    const yearShort = String(new Date().getFullYear()).slice(-2);
-    const fallbackCode = `CALON-DKR-${yearShort}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    const basePayload: Omit<Anggota, 'id'> = {
-      nta: nta.trim() || fallbackCode,
-      nama: cleanNama,
-      gender,
-      golongan,
-      tingkatan,
-      ambalan: cleanAmbalan,
-      pangkalan: pangkalan.trim(),
-      ambacana: ambacana.trim(),
-      status: 'Aktif',
-      kotaKelahiran: kotaKelahiran.trim() || undefined,
-      tanggalLahir: tanggalLahir.trim() || undefined,
-      provinsi: provinsi.trim() || undefined,
-      kabupaten: kabupaten.trim() || undefined,
-      kecamatan: kecamatan.trim() || undefined,
-      kelurahan: kelurahan.trim() || undefined,
-      alamatLengkap: alamatLengkap.trim() || undefined,
-      noTelepon: cleanPhone,
-      email: cleanEmail,
-      rujukanNta: rujukanNta.trim() || undefined,
-      foto: foto || undefined,
-    };
+    setIsSubmitting(true);
 
-    setIsSubmitting(false);
-    setSyncStatus('syncing');
-    setSyncError('');
-    setSubmittedAtLabel(
-      new Intl.DateTimeFormat('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(new Date())
-    );
-    setSubmittedResult({
-      ok: true,
-      anggota: { id: Date.now(), ...basePayload },
-    });
-    setShowSuccessPopup(true);
     try {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    } catch {
-      // Ignore scroll restrictions
-    }
+      const preparedFoto =
+        foto && foto.length > 450_000 ? await compressImageDataUrlForFirestore(foto) : foto;
 
-    // Sinkronisasi ke server/database berjalan di latar belakang tanpa memblokir pop-up
-    void (async () => {
-      try {
-        const preparedFoto =
-          foto && foto.length > 450_000 ? await compressImageDataUrlForFirestore(foto) : foto;
+      const res = await onSubmitPublicAnggota({
+        nta: nta.trim(),
+        nama: cleanNama,
+        gender,
+        golongan,
+        tingkatan,
+        ambalan: cleanAmbalan,
+        pangkalan: pangkalan.trim(),
+        ambacana: ambacana.trim(),
+        status: 'Aktif',
+        kotaKelahiran: kotaKelahiran.trim() || undefined,
+        tanggalLahir: tanggalLahir.trim() || undefined,
+        provinsi: provinsi.trim() || undefined,
+        kabupaten: kabupaten.trim() || undefined,
+        kecamatan: kecamatan.trim() || undefined,
+        kelurahan: kelurahan.trim() || undefined,
+        alamatLengkap: alamatLengkap.trim() || undefined,
+        noTelepon: cleanPhone,
+        email: cleanEmail,
+        rujukanNta: rujukanNta.trim() || undefined,
+        foto: preparedFoto || undefined,
+      });
 
-        const res = await onSubmitPublicAnggota({
-          ...basePayload,
-          nta: nta.trim(),
-          foto: preparedFoto || undefined,
-        });
+      if (submitRequestIdRef.current !== requestId) return;
 
-        if (submitRequestIdRef.current !== requestId) return;
-
-        if (!res.ok || !res.anggota) {
-          setSyncStatus('error');
-          setSyncError(res.error || 'Terjadi kendala saat menyinkronkan data ke server.');
-          return;
-        }
-
-        setSubmittedResult(res);
-        setSyncStatus('saved');
-        setSyncError('');
-      } catch (err) {
-        if (submitRequestIdRef.current !== requestId) return;
-        setSyncStatus('error');
-        setSyncError(
-          err instanceof Error ? err.message : 'Gagal terhubung ke server pendaftaran.'
-        );
+      if (!res.ok || !res.anggota) {
+        setSubmitError(res.error || 'Terjadi kendala saat menyimpan pendaftaran ke server.');
+        setIsSubmitting(false);
+        return;
       }
-    })();
+
+      setSubmittedAtLabel(
+        new Intl.DateTimeFormat('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(new Date())
+      );
+      setSubmittedResult(res);
+      setShowSuccessPopup(true);
+      setIsSubmitting(false);
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        // Ignore scroll restrictions
+      }
+    } catch (err) {
+      if (submitRequestIdRef.current !== requestId) return;
+      setIsSubmitting(false);
+      setSubmitError(
+        err instanceof Error ? err.message : 'Gagal terhubung ke server pendaftaran.'
+      );
+    }
   };
 
   const handleCopyAssignedNta = async () => {
