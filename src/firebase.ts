@@ -32,9 +32,14 @@ export const isFirebaseConfigured = Boolean(
   readEnv(firebaseConfig.apiKey) && readEnv(firebaseConfig.projectId)
 );
 
-const resolvedDatabaseId =
-  readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) ||
-  readEnv(appletConfig.firestoreDatabaseId);
+const hasEnvFirebaseKey = Boolean(readEnv(import.meta.env.VITE_FIREBASE_API_KEY));
+const envDatabaseId = readEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID);
+const resolvedDatabaseId = hasEnvFirebaseKey
+  ? envDatabaseId ||
+    (readEnv(firebaseConfig.projectId) === readEnv(appletConfig.projectId)
+      ? readEnv(appletConfig.firestoreDatabaseId)
+      : '')
+  : envDatabaseId || readEnv(appletConfig.firestoreDatabaseId);
 
 export const ALLOWED_UIDS = [
   readEnv(import.meta.env.VITE_UID_ORANG_1),

@@ -101,34 +101,57 @@ export async function compressImageDataUrlForFirestore(dataUrl: string): Promise
             finish(pngAttempt);
             return;
           }
-          const webpAttempt = canvas.toDataURL('image/webp', 0.9);
+          const webpAttempt = canvas.toDataURL('image/webp', 0.85);
           if (webpAttempt.startsWith('data:image/webp') && webpAttempt.length <= 650_000) {
             finish(webpAttempt);
             return;
           }
-          // Scale down slightly while keeping alpha intact
-          const smallCanvas = document.createElement('canvas');
-          const ratio = Math.min(1, 600 / Math.max(width, height));
-          smallCanvas.width = Math.max(120, Math.round(width * ratio));
-          smallCanvas.height = Math.max(120, Math.round(height * ratio));
-          const sCtx = smallCanvas.getContext('2d');
-          if (sCtx) {
+          // Scale down progressively while keeping alpha intact
+          for (const [dim, quality] of [
+            [600, 0.82],
+            [420, 0.72],
+            [320, 0.65],
+          ] as const) {
+            const smallCanvas = document.createElement('canvas');
+            const scale = Math.min(1, dim / Math.max(width, height));
+            smallCanvas.width = Math.max(120, Math.round(width * scale));
+            smallCanvas.height = Math.max(120, Math.round(height * scale));
+            const sCtx = smallCanvas.getContext('2d');
+            if (!sCtx) continue;
             sCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
-            const smallWebp = smallCanvas.toDataURL('image/webp', 0.85);
-            finish(
-              smallWebp.startsWith('data:image/webp')
-                ? smallWebp
-                : smallCanvas.toDataURL('image/png')
-            );
-            return;
+            const smallWebp = smallCanvas.toDataURL('image/webp', quality);
+            if (smallWebp.startsWith('data:image/webp') && smallWebp.length <= 650_000) {
+              finish(smallWebp);
+              return;
+            }
+            const smallJpeg = smallCanvas.toDataURL('image/jpeg', quality);
+            if (smallJpeg.length <= 650_000) {
+              finish(smallJpeg);
+              return;
+            }
           }
-          finish(pngAttempt);
+          finish(canvas.toDataURL('image/jpeg', 0.62));
           return;
         }
 
         const compressed = canvas.toDataURL('image/jpeg', 0.82);
         if (compressed.length > 650_000) {
-          finish(canvas.toDataURL('image/jpeg', 0.72));
+          const medium = canvas.toDataURL('image/jpeg', 0.68);
+          if (medium.length <= 650_000) {
+            finish(medium);
+            return;
+          }
+          const smallCanvas = document.createElement('canvas');
+          const scale = Math.min(1, 560 / Math.max(width, height));
+          smallCanvas.width = Math.max(120, Math.round(width * scale));
+          smallCanvas.height = Math.max(120, Math.round(height * scale));
+          const sCtx = smallCanvas.getContext('2d');
+          if (sCtx) {
+            sCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
+            finish(smallCanvas.toDataURL('image/jpeg', 0.65));
+            return;
+          }
+          finish(canvas.toDataURL('image/jpeg', 0.55));
         } else {
           finish(compressed);
         }

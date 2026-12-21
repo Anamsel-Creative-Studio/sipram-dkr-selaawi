@@ -18,7 +18,7 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
@@ -116,10 +116,17 @@ async function startServer() {
     await memberAccessHandler(req, res);
   });
 
-  // Error handler for invalid JSON bodies
-  app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
+  // Error handler for invalid or oversized JSON bodies
+  app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      res.status(413).json({
+        ok: false,
+        error: 'Ukuran data atau foto terlalu besar. Silakan gunakan foto dengan ukuran lebih kecil.',
+      });
+      return;
+    }
     if (err instanceof SyntaxError && 'body' in err) {
-      res.status(400).json({ error: 'Format payload tidak valid.' });
+      res.status(400).json({ ok: false, error: 'Format payload tidak valid.' });
       return;
     }
     next(err);

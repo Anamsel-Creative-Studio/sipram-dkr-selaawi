@@ -616,10 +616,14 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
       try {
-        const preparedFoto =
+        let preparedFoto =
           payload.foto && payload.foto.length > 450_000
             ? await compressImageDataUrlForFirestore(payload.foto)
             : payload.foto;
+
+        if (preparedFoto && preparedFoto.length > 850_000) {
+          preparedFoto = undefined;
+        }
 
         const cleanEmail = (payload.email || '').trim().toLowerCase();
         const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -636,7 +640,8 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
           }),
         });
 
-        const json = (await res.json().catch(() => ({}))) as {
+        const rawText = await res.text().catch(() => '');
+        let json: {
           ok?: boolean;
           accountStatus?: 'Aktif' | 'Nonaktif';
           anggota?: Anggota;
@@ -647,12 +652,28 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
           emailProvider?: 'resend' | 'smtp' | 'gas';
           emailError?: string;
           error?: string;
-        };
+        } = {};
+        if (rawText) {
+          try {
+            json = JSON.parse(rawText) as typeof json;
+          } catch {
+            // Non-JSON response (e.g. HTTP 413/404/500 HTML page)
+          }
+        }
 
         if (!res.ok || !json.ok || !json.anggota) {
+          const fallbackDetail = rawText && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 180)
+            : `Server merespons HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`;
           return {
             ok: false,
-            error: json.error || 'Terjadi kendala saat menyimpan pendaftaran anggota.',
+            error:
+              json.error ||
+              (res.status === 413
+                ? 'Ukuran foto terlalu besar. Silakan gunakan foto dengan ukuran lebih kecil.'
+                : res.status === 404
+                  ? 'Endpoint pendaftaran (/api/member-access) belum tersedia di server (HTTP 404). Pastikan aplikasi sudah di-deploy ulang.'
+                  : `${fallbackDetail}`),
           };
         }
 

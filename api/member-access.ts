@@ -17,17 +17,32 @@ interface VercelResponseLike {
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
     res.setHeader?.('Allow', 'POST');
-    res.status(405).json({ error: 'Method tidak diizinkan. Gunakan POST.' });
+    res.status(405).json({ ok: false, error: 'Method tidak diizinkan. Gunakan POST.' });
     return;
   }
 
-  await handleMemberAccessRequest(
-    {
-      method: req.method,
-      ip: req.ip || req.socket?.remoteAddress,
-      headers: req.headers ?? {},
-      body: req.body,
-    },
-    res
-  );
+  let parsedBody: unknown = req.body;
+  if (typeof parsedBody === 'string') {
+    try {
+      parsedBody = JSON.parse(parsedBody);
+    } catch {
+      res.status(400).json({ ok: false, error: 'Format payload JSON tidak valid.' });
+      return;
+    }
+  }
+
+  try {
+    await handleMemberAccessRequest(
+      {
+        method: req.method,
+        ip: req.ip || req.socket?.remoteAddress,
+        headers: req.headers ?? {},
+        body: parsedBody,
+      },
+      res
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Terjadi kesalahan internal pada server.';
+    res.status(500).json({ ok: false, error: msg });
+  }
 }
