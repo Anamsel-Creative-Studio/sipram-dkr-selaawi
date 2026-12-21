@@ -129,6 +129,7 @@ import {
 import { Modal } from '../Modal';
 import { RamyaLogo, ShinyAppLogo } from '../RamyaLogo';
 import { MemberBeritaView } from '../member/MemberBeritaView';
+import { MemberBrandHeading } from '../member/MemberBrandHeading';
 import type { PengajuanAnggotaItem } from '../member/MemberAspirasiSubView';
 import { MemberIosModal } from '../member/MemberIosModal';
 import { MemberBottomDock, MemberDesktopSidebar } from '../member/MemberNavigation';
@@ -487,9 +488,13 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     (data.pengaturanAgenda.memberLoginSubtitle || '').trim() ||
     'Masukkan username/email dan kata sandi akun anggota Anda.';
   const memberLoginBannerText = (data.pengaturanAgenda.memberLoginBannerText || '').trim();
+  const rawMemberLoginFooter = (data.pengaturanAgenda.memberLoginFooter || '').trim();
   const memberLoginFooter =
-    (data.pengaturanAgenda.memberLoginFooter || '').trim() ||
-    '© 2026 Anamsel Creative Studio. All rights reserved.';
+    !rawMemberLoginFooter ||
+    rawMemberLoginFooter === '© 2026 Anamsel Creative Studio. All rights reserved.' ||
+    rawMemberLoginFooter === '©2027 Anamsel Creative Studio, All right reserved'
+      ? '©2026 SIPRAM DKR Selaawi, All Right Reserved'
+      : rawMemberLoginFooter;
   const configuredLoginTheme = data.pengaturanAgenda.memberLoginTheme;
   const memberLoginTheme: 'dark' | 'light' =
     loginThemeOverride ??
@@ -2375,11 +2380,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </div>
 
         <footer
-          className={`relative z-10 text-center text-[11px] pb-2 ${
+          className={`relative z-10 text-center text-[11px] pb-2 space-y-0.5 ${
             isLight ? 'text-slate-500' : 'text-[#8E8E93]'
           }`}
         >
-          {memberLoginFooter}
+          <div>{memberLoginFooter}</div>
+          <div className="text-[10.5px] opacity-85">Developed by Anamsel Creative Studio</div>
         </footer>
         {memberAppDownloadModal}
       </div>
@@ -2401,7 +2407,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           }`}
         >
           <p className={`text-sm font-semibold ${isLightLogin ? 'text-slate-700' : 'text-white'}`}>
-            Silakan masuk melalui halaman masuk terpadu SIPRAM.
+            Silakan masuk melalui halaman masuk terpadu{' '}
+            <span className="font-sipram-brand">SIPRAM</span>.
           </p>
           <button
             type="button"
@@ -2983,7 +2990,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         aria-label="Tampilkan Kode QR KTA"
       >
         <QrCode className="w-4 h-4 mref-accent" />
-        <span className="hidden sm:inline mref-ink">Kode QR</span>
+        <span className={previewViewport === 'mobile' ? 'hidden' : 'hidden @md:inline mref-ink'}>
+          Kode QR
+        </span>
       </button>
 
       <button
@@ -3060,39 +3069,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           <ArrowLeft className="w-3.5 h-3.5 mref-accent" />
           <span>Menu Profil</span>
         </button>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto news-no-scrollbar">
-          {(
-            [
-              { id: 'data-anggota', label: 'Data Diri' },
-              { id: 'kta', label: 'KTA' },
-              { id: 'direktori', label: 'Direktori' },
-              { id: 'pencapaian', label: 'Misi' },
-              { id: 'karier', label: 'SKU/TKK' },
-              { id: 'aspirasi', label: 'Izin/Aspirasi' },
-              { id: 'iuran', label: 'Iuran' },
-              { id: 'inventaris', label: 'Inventaris' },
-              { id: 'pengaturan', label: 'Pengaturan' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setIsEditingProfile(false);
-                if (item.id === 'pengaturan') {
-                  setSettingsScreen('root');
-                }
-                setProfileSubView(item.id);
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
-                profileSubView === item.id ? 'mref-pill-active' : 'mref-pill'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* SUB-HALAMAN 1: DATA DIRI / DATA ANGGOTA */}
@@ -3131,17 +3107,17 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               const groupTitleCls =
                 'px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted';
               const rowCls =
-                'px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4';
-              const labelCls = 'text-[13px] font-medium mref-muted sm:w-44 shrink-0';
-              const editLabelCls = 'text-[13px] font-medium mref-ink sm:w-44 shrink-0';
+                'px-4 py-3 flex flex-col @md:flex-row @md:items-center justify-between gap-1 @md:gap-4';
+              const labelCls = 'text-[13px] font-medium mref-muted @md:w-44 shrink-0';
+              const editLabelCls = 'text-[13px] font-medium mref-ink @md:w-44 shrink-0';
               const inlineControlCls =
-                'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 sm:text-right text-[13px] font-medium focus:outline-none';
+                'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 @md:text-right text-[13px] font-medium focus:outline-none';
 
               const fotoProfilGroup = (
                 <div>
                   <div className={groupTitleCls}>Foto Profil</div>
                   <div className={groupedCardCls}>
-                    <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="px-4 py-3.5 flex flex-col @md:flex-row @md:items-center justify-between gap-3">
                       <div className="flex items-center gap-3.5 min-w-0">
                         {profilePhotoSrc ? (
                           <img
@@ -3885,10 +3861,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         const footnoteCls = 'px-3 mt-1.5 text-[11px] mref-muted leading-relaxed';
         const rowCls = 'px-4 py-3 flex items-center justify-between gap-3';
         const formRowCls =
-          'px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4';
-        const formLabelCls = 'text-[13px] font-medium mref-ink sm:w-44 shrink-0';
+          'px-4 py-2.5 flex flex-col @md:flex-row @md:items-center justify-between gap-1 @md:gap-4';
+        const formLabelCls = 'text-[13px] font-medium mref-ink @md:w-44 shrink-0';
         const inlineInputCls =
-          'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 sm:text-right text-[13px] font-medium focus:outline-none';
+          'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 @md:text-right text-[13px] font-medium focus:outline-none';
 
         if (settingsScreen === 'account-hub') {
           return (
@@ -3935,8 +3911,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
-                        <UserIcon className="w-[17px] h-[17px]" />
+                      <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
+                        <UserIcon className="w-[19px] h-[19px]" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13.5px] font-semibold mref-ink leading-snug">
@@ -3956,8 +3932,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
-                        <ShieldCheck className="w-[17px] h-[17px]" />
+                      <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
+                        <ShieldCheck className="w-[19px] h-[19px]" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13.5px] font-semibold mref-ink leading-snug">
@@ -4019,7 +3995,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 <div>
                   <div className={groupTitleCls}>Foto Profil</div>
                   <div className={groupedCardCls}>
-                    <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="px-4 py-3.5 flex flex-col @md:flex-row @md:items-center justify-between gap-3">
                       <div className="flex items-center gap-3.5 min-w-0">
                         {profilePhotoSrc ? (
                           <img
@@ -4396,11 +4372,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   <div className={groupedCardCls}>
                     <div className={`${rowCls} flex-wrap`}>
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                        <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
                           {biometricCap?.shortLabel === 'Face ID' ? (
-                            <ScanFace className="w-[17px] h-[17px]" />
+                            <ScanFace className="w-[19px] h-[19px]" />
                           ) : (
-                            <Fingerprint className="w-[17px] h-[17px]" />
+                            <Fingerprint className="w-[19px] h-[19px]" />
                           )}
                         </div>
                         <div className="min-w-0">
@@ -4997,11 +4973,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 <div className={groupedCardCls}>
                   <div className={`${rowCls} flex-wrap`}>
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                      <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
                         {isLight ? (
-                          <Sun className="w-[17px] h-[17px]" />
+                          <Sun className="w-[19px] h-[19px]" />
                         ) : (
-                          <Moon className="w-[17px] h-[17px]" />
+                          <Moon className="w-[19px] h-[19px]" />
                         )}
                       </div>
                       <div className="min-w-0">
@@ -5050,11 +5026,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 <div className={groupedCardCls}>
                   <div className={`${rowCls} flex-wrap`}>
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                      <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
                         {notifPrefs.pushEnabled && browserNotifPerm === 'granted' ? (
-                          <BellRing className="w-[17px] h-[17px]" />
+                          <BellRing className="w-[19px] h-[19px]" />
                         ) : (
-                          <BellOff className="w-[17px] h-[17px]" />
+                          <BellOff className="w-[19px] h-[19px]" />
                         )}
                       </div>
                       <div className="min-w-0">
@@ -5238,11 +5214,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         className="mref-canvas relative z-10 flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden overscroll-y-contain [container-type:inline-size]"
       >
         <div
-          className={`w-full max-w-[1220px] mx-auto px-4 sm:px-6 ${
+          className={`w-full max-w-[1220px] mx-auto px-4 @md:px-6 ${
             previewViewport === 'desktop'
               ? 'lg:px-8 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-10'
               : 'pb-[calc(7rem+env(safe-area-inset-bottom,0px))]'
-          } pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-[max(1.5rem,env(safe-area-inset-top,0px))] space-y-5`}
+          } pt-[max(1rem,env(safe-area-inset-top,0px))] @md:pt-[max(1.5rem,env(safe-area-inset-top,0px))] space-y-5`}
         >
           {/* Preview Maintenance Notice */}
           {isPreviewMode && !memberAppAktif && (
@@ -5292,6 +5268,49 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 onShareArticle={(art) => void handleShareArticle(art)}
                 headerRight={headerActionButtons}
                 previewViewport={previewViewport}
+                footerProps={{
+                  appName: memberAppName,
+                  appLogoUrl: memberAppLogoUrl,
+                  contactEmail: data.pengaturanAgenda.emailAdmin,
+                  onSelectCategory: (cat) => {
+                    setNewsCategory(cat);
+                    handleCloseArticlePage();
+                    setActiveTab('beranda');
+                  },
+                  onOpenHome: () => {
+                    handleCloseArticlePage();
+                    setActiveTab('beranda');
+                  },
+                  onOpenAgendaTab: () => {
+                    handleCloseArticlePage();
+                    handleSelectMemberTab('agenda');
+                  },
+                  onOpenLeaderboardTab: () => {
+                    handleCloseArticlePage();
+                    handleSelectMemberTab('leaderboard');
+                  },
+                  onOpenAchievements: () => {
+                    handleCloseArticlePage();
+                    setProfileSubView('pencapaian');
+                    setActiveTab('profil');
+                  },
+                  onOpenDirectory: () => {
+                    handleCloseArticlePage();
+                    setProfileSubView('direktori');
+                    setActiveTab('profil');
+                  },
+                  onOpenAspirasi: () => {
+                    handleCloseArticlePage();
+                    setProfileSubView('aspirasi');
+                    setActiveTab('profil');
+                  },
+                  onOpenDownloadApp: (platform) => {
+                    setDownloadInitialPlatform(platform);
+                    setIsDownloadModalOpen(true);
+                  },
+                  onOpenAbout: () => setIsAboutModalOpen(true),
+                  onNotify,
+                }}
               />
             </Suspense>
           ) : (
@@ -5337,6 +5356,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 setDownloadInitialPlatform(platform);
                 setIsDownloadModalOpen(true);
               }}
+              onOpenAbout={() => setIsAboutModalOpen(true)}
+              appName={memberAppName}
+              appLogoUrl={memberAppLogoUrl}
               contactEmail={data.pengaturanAgenda.emailAdmin}
               onNotify={onNotify}
               headerRight={headerActionButtons}
@@ -5347,12 +5369,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           {/* 2. AGENDA */}
           {activeTab === 'agenda' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
-                    Agenda
-                  </h1>
-                  <p className="text-xs mref-muted mt-0.5 hidden sm:block tabular-nums">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <MemberBrandHeading appName={memberAppName} appLogoUrl={memberAppLogoUrl} />
+                  <p className="text-xs mref-muted mt-0.5 hidden @md:block tabular-nums">
                     {filteredAgendas.length} dari {visibleAgendas.length} kegiatan Pramuka · Ikuti kegiatan untuk poin Tk. Kwartir &amp; Tk. Ambalan
                   </p>
                 </div>
@@ -5360,7 +5380,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               </div>
 
               {/* Unified Search + Level Select + Status Select + Calendar Toggle Row */}
-              <div className="flex flex-col md:flex-row md:items-center gap-2">
+              <div className="flex flex-col @3xl:flex-row @3xl:items-center gap-2">
                 <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 mref-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -5371,14 +5391,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     className="mref-input w-full pl-10 pr-4 py-2.5 rounded-full text-xs font-medium"
                   />
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <div className="grid grid-cols-2 @md:flex @md:flex-nowrap items-center gap-2 shrink-0">
                   <select
                     aria-label="Filter tingkat agenda"
                     value={agendaLevelFilter}
                     onChange={(e) =>
                       setAgendaLevelFilter(e.target.value as 'Semua' | 'Kwartir' | 'Ambalan')
                     }
-                    className="mref-input flex-1 sm:flex-none rounded-full px-3.5 py-2.5 text-xs font-bold sm:w-40 cursor-pointer"
+                    className="mref-input w-full @md:w-36 rounded-full px-3.5 py-2.5 text-xs font-bold cursor-pointer min-w-0"
                   >
                     <option value="Semua">Semua Tingkat</option>
                     <option value="Kwartir">Tk. Kwartir</option>
@@ -5390,7 +5410,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     onChange={(e) =>
                       setAgendaStatusFilter(e.target.value as 'Semua' | Agenda['status'])
                     }
-                    className="mref-input flex-1 sm:flex-none rounded-full px-3.5 py-2.5 text-xs font-bold sm:w-44 cursor-pointer"
+                    className="mref-input w-full @md:w-40 rounded-full px-3.5 py-2.5 text-xs font-bold cursor-pointer min-w-0"
                   >
                     {agendaStatusTabs.map((st) => (
                       <option key={st} value={st}>
@@ -5402,7 +5422,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     type="button"
                     onClick={() => setShowAgendaCalendar((v) => !v)}
                     title={showAgendaCalendar ? 'Tutup Kalender' : 'Kalender & Pengingat'}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                    className={`col-span-2 @md:col-span-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
                       showAgendaCalendar ? 'mref-pill-active' : 'mref-pill'
                     }`}
                   >
@@ -5463,7 +5483,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
                   {filteredAgendas.map((ev) => {
                     const pct =
                       ev.kuota > 0 ? Math.min(100, Math.round((ev.terdaftar / ev.kuota) * 100)) : 0;
@@ -5819,22 +5839,20 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           {/* 3. NOTIFIKASI */}
           {activeTab === 'notifikasi' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight mref-ink leading-tight">
-                    Notifikasi
-                  </h1>
-                  <p className="text-xs mref-muted mt-0.5 tabular-nums">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <MemberBrandHeading appName={memberAppName} appLogoUrl={memberAppLogoUrl} />
+                  <p className="text-xs mref-muted mt-0.5 tabular-nums truncate">
                     {openAgendaItems.length + pengumumanFeed.length} pemberitahuan
                     {totalUnreadNotifCount > 0 ? ` · ${totalUnreadNotifCount} belum dibaca` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
                   {totalUnreadNotifCount > 0 && (
                     <button
                       type="button"
                       onClick={handleMarkAllNotifRead}
-                      className="mref-crimson-btn px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer"
+                      className="mref-crimson-btn px-3 @md:px-3.5 py-2 rounded-full text-[11px] @md:text-xs font-bold whitespace-nowrap cursor-pointer"
                     >
                       Tandai Dibaca
                     </button>
@@ -5843,7 +5861,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-5 items-start">
                 {/* Pengumuman & Agenda */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between px-1">
@@ -6183,6 +6201,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   setActiveTab('profil');
                 }}
                 headerRight={headerActionButtons}
+                appName={memberAppName}
+                appLogoUrl={memberAppLogoUrl}
                 previewViewport={previewViewport}
               />
             </Suspense>
@@ -6199,6 +6219,8 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 }
               >
                 <MemberProfileView
+                appName={memberAppName}
+                appLogoUrl={memberAppLogoUrl}
                 name={displayAnggota.nama}
                 roleBadgeLabel={memberRoleLabel}
                 subtitle={data.pengaturanAgenda.namaGugusDepan}
@@ -6333,7 +6355,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-white">{memberAppName} Digital</h3>
+            <h3 className="text-lg font-extrabold text-white">
+              <span className="font-sipram-brand">{memberAppName}</span> Digital
+            </h3>
             <p className="text-xs text-[#AEAEB2] leading-relaxed">
               Sistem Informasi Manajemen Organisasi Gerakan Pramuka untuk{' '}
               {data.pengaturanAgenda.namaGugusDepan}.

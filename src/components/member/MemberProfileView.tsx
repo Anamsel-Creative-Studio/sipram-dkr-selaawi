@@ -8,7 +8,6 @@ import {
   Info,
   LogOut,
   MessageSquarePlus,
-  Pencil,
   Settings,
   Shield,
   Sparkles,
@@ -18,6 +17,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { getInitials } from '../shared/EditorialChrome';
+import { MemberBrandHeading } from './MemberBrandHeading';
 
 interface MemberProfileViewProps {
   name: string;
@@ -30,6 +30,8 @@ interface MemberProfileViewProps {
   isGuestPreview: boolean;
   previewPickerSlot?: React.ReactNode;
   headerRight?: React.ReactNode;
+  appName?: string;
+  appLogoUrl?: string;
   subView:
     | 'menu'
     | 'data-anggota'
@@ -70,6 +72,7 @@ interface ProfileMenuItem {
   title: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconBg: string;
   trailingText?: string;
   badgeCount?: number;
   onClick: () => void;
@@ -87,8 +90,7 @@ const GROUP_CARD_CLASS =
 const ProfileAvatarHero: React.FC<{
   photoURL?: string;
   name: string;
-  onEdit: () => void;
-}> = ({ photoURL, name, onEdit }) => {
+}> = ({ photoURL, name }) => {
   const [failed, setFailed] = useState(false);
 
   return (
@@ -110,16 +112,6 @@ const ProfileAvatarHero: React.FC<{
           </div>
         )}
       </div>
-
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label="Ubah foto atau profil"
-        title="Ubah foto atau profil"
-        className="w-8 h-8 rounded-full bg-[#9b0923] hover:bg-[#800020] text-white flex items-center justify-center absolute bottom-0.5 right-0.5 ring-2 ring-white/95 shadow-[0_3px_10px_-2px_rgba(155,9,35,0.45)] transition-colors cursor-pointer"
-      >
-        <Pencil className="w-3.5 h-3.5" />
-      </button>
     </div>
   );
 };
@@ -135,6 +127,8 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   isGuestPreview,
   previewPickerSlot,
   headerRight,
+  appName,
+  appLogoUrl,
   subView,
   subViewContent,
   previewViewport = 'desktop',
@@ -144,7 +138,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   unlockedBadgesCount = 0,
   profileCompletionPct = 100,
   offlineSavedLabel,
-  onEditAvatar,
   onOpenDataDiri,
   onOpenKta,
   onOpenDirektori,
@@ -169,6 +162,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Data Diri',
           desc: 'Lihat dan ubah data profil Anda',
           icon: UserIcon,
+          iconBg: 'bg-gradient-to-b from-[#0A84FF] to-[#0066CC] shadow-[0_2px_8px_-2px_rgba(0,122,255,0.42)]',
           trailingText: profileCompletionPct < 100 ? `${profileCompletionPct}%` : undefined,
           onClick: onOpenDataDiri,
         },
@@ -179,6 +173,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             ? 'KTA Digital & QR · Tersimpan offline'
             : 'Lihat & unduh KTA Digital serta QR',
           icon: IdCard,
+          iconBg: 'bg-gradient-to-b from-[#5E5CE6] to-[#4341C7] shadow-[0_2px_8px_-2px_rgba(88,86,214,0.42)]',
           onClick: onOpenKta,
         },
         {
@@ -186,6 +181,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Direktori Anggota',
           desc: 'Jelajahi & lihat profil sesama anggota',
           icon: Users,
+          iconBg: 'bg-gradient-to-b from-[#32ADE6] to-[#0A84C1] shadow-[0_2px_8px_-2px_rgba(50,173,230,0.42)]',
           trailingText: totalMembersCount > 0 ? String(totalMembersCount) : undefined,
           onClick: onOpenDirektori,
         },
@@ -200,6 +196,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Pencapaian & Misi',
           desc: 'Progres misi harian, lencana & rincian poin',
           icon: Sparkles,
+          iconBg: 'bg-gradient-to-b from-[#FF9F0A] to-[#E07C00] shadow-[0_2px_8px_-2px_rgba(255,149,0,0.42)]',
           trailingText: unlockedBadgesCount > 0 ? String(unlockedBadgesCount) : undefined,
           onClick: onOpenPencapaian,
         },
@@ -208,6 +205,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'SKU, TKK & Diklat',
           desc: 'Pantau kemajuan SKU, TKK & ajukan ujian',
           icon: GraduationCap,
+          iconBg: 'bg-gradient-to-b from-[#BF5AF2] to-[#9A33D4] shadow-[0_2px_8px_-2px_rgba(175,82,222,0.42)]',
           trailingText: karierCount > 0 ? String(karierCount) : undefined,
           onClick: onOpenKarier,
         },
@@ -216,6 +214,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Izin, Surat & Aspirasi',
           desc: 'Ajukan izin kegiatan, surat, atau masukan',
           icon: MessageSquarePlus,
+          iconBg: 'bg-gradient-to-b from-[#30D158] to-[#1FA845] shadow-[0_2px_8px_-2px_rgba(52,199,89,0.42)]',
           onClick: onOpenAspirasi,
         },
         {
@@ -226,6 +225,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               ? 'Ada tagihan belum lunas · Ketuk untuk konfirmasi'
               : 'Cek riwayat & status pembayaran iuran',
           icon: Wallet,
+          iconBg: 'bg-gradient-to-b from-[#FF453A] to-[#D70015] shadow-[0_2px_8px_-2px_rgba(255,59,48,0.42)]',
           badgeCount: unpaidIuranCount,
           onClick: onOpenIuran,
         },
@@ -234,6 +234,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Inventaris Sanggar',
           desc: 'Katalog perlengkapan & peminjaman alat',
           icon: Box,
+          iconBg: 'bg-gradient-to-b from-[#AC8E68] to-[#8C6D46] shadow-[0_2px_8px_-2px_rgba(140,109,70,0.42)]',
           onClick: onOpenInventaris,
         },
       ],
@@ -247,6 +248,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Pengaturan Akun',
           desc: 'Preferensi tampilan & keamanan akun',
           icon: Settings,
+          iconBg: 'bg-gradient-to-b from-[#8E8E93] to-[#636366] shadow-[0_2px_8px_-2px_rgba(99,99,102,0.42)]',
           onClick: onOpenPengaturan,
         },
         {
@@ -254,6 +256,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           title: 'Tentang Aplikasi',
           desc: 'Informasi aplikasi SIPRAM Digital',
           icon: Info,
+          iconBg: 'bg-gradient-to-b from-[#64D2FF] to-[#0A84C1] shadow-[0_2px_8px_-2px_rgba(50,173,230,0.42)]',
           onClick: onOpenTentang,
         },
       ],
@@ -263,7 +266,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const profileIdentityCard = (
     <div className="flex flex-col items-center text-center space-y-4">
       <div className="flex flex-col items-center gap-3 pt-1">
-        <ProfileAvatarHero photoURL={photoURL} name={name} onEdit={onEditAvatar} />
+        <ProfileAvatarHero photoURL={photoURL} name={name} />
 
         <div className="space-y-1 max-w-full px-1">
           <h2 className="text-[22px] sm:text-[24px] font-bold tracking-tight mref-ink leading-tight break-words">
@@ -279,41 +282,41 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       </div>
 
       {/* Borderless AppleOS 3-Column KPI Strip */}
-      <div className={`w-full ${GROUP_CARD_CLASS} px-2 py-3.5 grid grid-cols-3 divide-x divide-[var(--mref-border-outer)] tabular-nums`}>
+      <div className={`w-full ${GROUP_CARD_CLASS} px-1.5 py-3 grid grid-cols-3 divide-x divide-[var(--mref-border-outer)] tabular-nums`}>
         <button
           type="button"
           onClick={onOpenLeaderboard}
-          className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
+          className="flex flex-col items-center justify-center gap-0.5 px-1 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
         >
           <Users className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
-          <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
+          <span className="text-[17px] @md:text-[20px] font-bold mref-ink leading-tight truncate max-w-full">
             {totalPoints.toLocaleString('id-ID')}
           </span>
-          <span className="text-[11px] font-medium mref-muted">Poin</span>
+          <span className="text-[10px] @md:text-[11px] font-medium mref-muted truncate">Poin</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenLeaderboard}
-          className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
+          className="flex flex-col items-center justify-center gap-0.5 px-1 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
         >
           <Trophy className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
-          <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
+          <span className="text-[17px] @md:text-[20px] font-bold mref-ink leading-tight truncate max-w-full">
             {rank}
           </span>
-          <span className="text-[11px] font-medium mref-muted">Peringkat</span>
+          <span className="text-[10px] @md:text-[11px] font-medium mref-muted truncate">Peringkat</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenRiwayatKegiatan}
-          className="flex flex-col items-center justify-center gap-0.5 px-1.5 cursor-pointer hover:opacity-80 transition-opacity"
+          className="flex flex-col items-center justify-center gap-0.5 px-1 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
         >
           <CalendarDays className="w-4 h-4 mref-accent mb-0.5" strokeWidth={2.2} />
-          <span className="text-[19px] sm:text-[21px] font-bold mref-ink leading-tight">
+          <span className="text-[17px] @md:text-[20px] font-bold mref-ink leading-tight truncate max-w-full">
             {kegiatanCount}
           </span>
-          <span className="text-[11px] font-medium mref-muted">Kegiatan</span>
+          <span className="text-[10px] @md:text-[11px] font-medium mref-muted truncate">Kegiatan</span>
         </button>
       </div>
 
@@ -346,8 +349,12 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       {/* Optional Guest Preview Member Picker */}
       {previewPickerSlot && <div className="w-full">{previewPickerSlot}</div>}
 
-      {/* Desktop Scout Motto Footer */}
-      <div className="w-full pt-1 space-y-1.5 hidden lg:block">
+      {/* Desktop / Tablet Scout Motto Footer */}
+      <div
+        className={`w-full pt-1 space-y-1.5 ${
+          previewViewport === 'mobile' ? 'hidden' : 'hidden @2xl:block'
+        }`}
+      >
         <div className="h-px bg-[var(--mref-border-outer)] mx-6" />
         <p className="text-[11px] font-medium mref-muted tracking-tight">
           Satyaku Kudarmakan, Darmaku Kubaktikan
@@ -369,15 +376,15 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               return (
                 <React.Fragment key={item.id}>
                   {idx > 0 && (
-                    <div className="ml-[58px] h-px bg-[var(--mref-border-outer)]" />
+                    <div className="ml-[54px] h-px bg-[var(--mref-border-outer)]" />
                   )}
                   <button
                     type="button"
                     onClick={item.onClick}
                     className="w-full text-left px-3.5 py-2.5 sm:py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
-                      <Icon className="w-[17px] h-[17px]" />
+                    <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
+                      <Icon className="w-[19px] h-[19px]" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px] font-semibold mref-ink leading-snug truncate">
@@ -419,11 +426,11 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             onClick={onSignOutOrBack}
             className="w-full text-left px-3.5 py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.06] active:bg-[#9b0923]/[0.10] cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-[9px] bg-[#9b0923]/12 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 flex items-center justify-center shrink-0 mref-ink">
               {isGuestPreview ? (
-                <Shield className="w-[17px] h-[17px] mref-accent" />
+                <Shield className="w-[19px] h-[19px]" />
               ) : (
-                <LogOut className="w-[17px] h-[17px] mref-accent" />
+                <LogOut className="w-[19px] h-[19px]" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -442,8 +449,12 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Mobile / Tablet Scout Motto Footer */}
-      <div className="pt-1 pb-2 space-y-1.5 text-center lg:hidden">
+      {/* Mobile / Narrow Viewport Scout Motto Footer */}
+      <div
+        className={`pt-1 pb-2 space-y-1.5 text-center ${
+          previewViewport === 'mobile' ? 'block' : '@2xl:hidden'
+        }`}
+      >
         <div className="h-px bg-[var(--mref-border-outer)] mx-10" />
         <p className="text-[11px] font-medium mref-muted tracking-tight">
           Satyaku Kudarmakan, Darmaku Kubaktikan
@@ -454,19 +465,15 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {headerRight && (
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-[26px] sm:text-3xl font-bold tracking-tight mref-ink leading-tight">
-            Profil
-          </h1>
-          <div className="flex items-center gap-2 shrink-0">{headerRight}</div>
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-2.5">
+        <MemberBrandHeading appName={appName} appLogoUrl={appLogoUrl} />
+        {headerRight && <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">{headerRight}</div>}
+      </div>
 
       {/* Responsive Layout: 1-col Mobile, 2-col Tablet & Desktop */}
       <div
         className={`grid grid-cols-1 ${
-          previewViewport === 'mobile' ? '' : 'md:grid-cols-12 md:gap-6'
+          previewViewport === 'mobile' ? '' : '@2xl:grid-cols-12 @2xl:gap-5 @4xl:gap-6'
         } gap-5 items-start`}
       >
         <div
@@ -475,15 +482,15 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               ? subView !== 'menu'
                 ? 'hidden'
                 : ''
-              : `md:col-span-5 lg:col-span-4 ${
-                  subView !== 'menu' ? 'hidden md:block' : ''
-                } md:sticky md:top-6`
+              : `@2xl:col-span-5 @4xl:col-span-4 ${
+                  subView !== 'menu' ? 'hidden @2xl:block' : ''
+                } @2xl:sticky @2xl:top-6`
           }`}
         >
           {profileIdentityCard}
         </div>
 
-        <div className={`${previewViewport === 'mobile' ? '' : 'md:col-span-7 lg:col-span-8'} min-w-0`}>
+        <div className={`${previewViewport === 'mobile' ? '' : '@2xl:col-span-7 @4xl:col-span-8'} min-w-0`}>
           {subView === 'menu' ? menuStack : subViewContent}
         </div>
       </div>

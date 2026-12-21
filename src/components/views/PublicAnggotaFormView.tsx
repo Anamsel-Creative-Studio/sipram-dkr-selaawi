@@ -814,7 +814,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
             alt="Logo Ramya Ratgata Selaawi"
             className="h-10 w-auto object-contain shrink-0"
           />
-          <span className="text-base font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+          <span className="font-sipram-brand text-base font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
             SIPRAM
           </span>
         </div>

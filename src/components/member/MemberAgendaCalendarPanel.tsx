@@ -202,9 +202,9 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <div className="grid grid-cols-1 @4xl:grid-cols-12 gap-4 items-start">
       {/* Monthly Calendar */}
-      <section className="lg:col-span-7 mref-card rounded-[20px] p-4 sm:p-5 space-y-3.5">
+      <section className="@4xl:col-span-7 mref-card rounded-[20px] p-4 @md:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarDays className="w-4 h-4 mref-accent" />
@@ -313,7 +313,7 @@ export const MemberAgendaCalendarPanel: React.FC<MemberAgendaCalendarPanelProps>
       </section>
 
       {/* Reminders List */}
-      <section className="lg:col-span-5 mref-card rounded-[20px] p-4 sm:p-5 space-y-3">
+      <section className="@4xl:col-span-5 mref-card rounded-[20px] p-4 @md:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BellRing className="w-4 h-4 mref-accent" />

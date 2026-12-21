@@ -444,7 +444,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
             return (
               <div
                 key={m.id}
-                className="rounded-[20px] mref-surface-muted border mref-hairline p-3.5 flex flex-col sm:flex-row sm:items-center gap-3"
+                className="rounded-[20px] mref-surface-muted border mref-hairline p-3.5 flex flex-col @md:flex-row @md:items-center gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div
@@ -482,7 +482,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
                 </div>
 
                 {done ? (
-                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 shrink-0 self-start sm:self-center">
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 shrink-0 self-start @md:self-center">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Tercapai
                   </span>
@@ -490,7 +490,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
                   <button
                     type="button"
                     onClick={m.onAction}
-                    className="mref-pill inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
+                    className="mref-pill inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0 self-start @md:self-center"
                   >
                     <span>{m.actionLabel}</span>
                     <ChevronRight className="w-3 h-3 mref-accent" />
@@ -531,7 +531,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-2.5">
           {filteredBadges.map((b) => {
             const selected = selectedBadgeId === b.id;
             const pct = Math.min(100, Math.round((b.current / Math.max(1, b.target)) * 100));
@@ -579,7 +579,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
 
         {/* Selected Badge Detail Box */}
         {selectedBadge && (
-          <div className="rounded-[20px] border border-[#9b0923]/25 bg-[#9b0923]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-[20px] border border-[#9b0923]/25 bg-[#9b0923]/5 p-4 flex flex-col @md:flex-row @md:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-extrabold mref-ink">{selectedBadge.title}</span>
@@ -602,7 +602,7 @@ export const MemberAchievementsSubView: React.FC<MemberAchievementsSubViewProps>
             <button
               type="button"
               onClick={selectedBadge.onAction}
-              className="mref-crimson-btn px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-center"
+              className="mref-crimson-btn px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 self-start @md:self-center"
             >
               {selectedBadge.actionLabel}
             </button>

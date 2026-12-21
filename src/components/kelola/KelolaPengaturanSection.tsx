@@ -42,7 +42,7 @@ import { KelolaAkunOrganisasiCard } from './KelolaAkunOrganisasiCard';
 const PRODUCTION_MEMBER_APP_ORIGIN = 'https://sipram-dkrselaawi.vercel.app';
 const DEFAULT_LOGIN_TITLE = 'Masuk Aplikasi Anggota';
 const DEFAULT_LOGIN_SUBTITLE = 'Masukkan username/email dan kata sandi akun anggota Anda.';
-const DEFAULT_LOGIN_FOOTER = '© 2026 Anamsel Creative Studio. All rights reserved.';
+const DEFAULT_LOGIN_FOOTER = '©2026 SIPRAM DKR Selaawi, All Right Reserved';
 
 type SettingsCategoryId =
   | 'umum'
@@ -570,7 +570,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
         group: 'Aplikasi & Akses',
         label: 'Umum & Identitas',
         subtitle: 'Logo, nama Aplikasi Anggota, dan Portal Organisasi.',
-        iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+        iconBg: 'bg-gradient-to-b from-[#8E8E93] to-[#636366] shadow-[0_2px_8px_-2px_rgba(99,99,102,0.42)]',
         icon: SlidersHorizontal,
         keywords: [
           'umum',
@@ -590,7 +590,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               group: 'Aplikasi & Akses' as const,
               label: 'Akun Organisasi',
               subtitle: 'Kelola akun login satuan dan ambalan.',
-              iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+              iconBg: 'bg-gradient-to-b from-[#5E5CE6] to-[#4341C7] shadow-[0_2px_8px_-2px_rgba(88,86,214,0.42)]',
               icon: Building2,
               keywords: ['akun', 'organisasi', 'ambalan', 'satuan', 'login', 'password', 'admin'],
             },
@@ -601,7 +601,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
         group: 'Tampilan & Operasional',
         label: 'Tampilan & Login',
         subtitle: 'Tema halaman masuk, teks, tombol, dan pratinjau langsung.',
-        iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+        iconBg: 'bg-gradient-to-b from-[#0A84FF] to-[#0066CC] shadow-[0_2px_8px_-2px_rgba(0,122,255,0.42)]',
         icon: Lock,
         keywords: [
           'tampilan',
@@ -621,7 +621,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
         group: 'Tampilan & Operasional',
         label: 'Akses & Pengumuman',
         subtitle: 'Status operasional, mode pemeliharaan, dan pengumuman beranda.',
-        iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+        iconBg: 'bg-gradient-to-b from-[#FF453A] to-[#D70015] shadow-[0_2px_8px_-2px_rgba(255,59,48,0.42)]',
         icon: Megaphone,
         keywords: [
           'akses',
@@ -638,7 +638,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
         group: 'Distribusi & Layanan',
         label: 'Unduhan & Berbagi',
         subtitle: 'Domain publik, tautan unduh, QR Code, dan installer perangkat.',
-        iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+        iconBg: 'bg-gradient-to-b from-[#30D158] to-[#1FA845] shadow-[0_2px_8px_-2px_rgba(52,199,89,0.42)]',
         icon: Download,
         keywords: [
           'unduh',
@@ -661,7 +661,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
         group: 'Distribusi & Layanan',
         label: 'Layanan Email',
         subtitle: 'Status penyedia email server dan uji coba pengiriman.',
-        iconBg: 'bg-[#9b0923] shadow-[0_2px_10px_-2px_rgba(155,9,35,0.34)]',
+        iconBg: 'bg-gradient-to-b from-[#32ADE6] to-[#0A84C1] shadow-[0_2px_8px_-2px_rgba(50,173,230,0.42)]',
         icon: Mail,
         keywords: ['email', 'gmail', 'smtp', 'resend', 'relay', 'notifikasi', 'uji coba', 'test'],
       },
@@ -864,7 +864,7 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-bold news-ink truncate">
+              <div className="font-sipram-brand text-[14px] font-bold news-ink truncate">
                 {appName.trim() || 'SIPRAM'}
               </div>
               <div className="text-[11.5px] news-muted truncate">
@@ -902,11 +902,11 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                           }`}
                         >
                           <span
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                              isActive ? 'bg-white/20 text-white' : `${item.iconBg} text-white`
+                            className={`w-6 h-6 flex items-center justify-center shrink-0 ${
+                              isActive ? 'text-white' : 'news-ink'
                             }`}
                           >
-                            <Icon className="w-3.5 h-3.5" />
+                            <Icon className="w-[17px] h-[17px]" />
                           </span>
                           <span
                             className={`flex-1 min-w-0 text-[13px] font-medium truncate ${
@@ -958,10 +958,8 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 pb-1">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`w-9 h-9 rounded-xl ${currentCategory.iconBg} text-white flex items-center justify-center shrink-0`}
-                  >
-                    <ActiveIcon className="w-4.5 h-4.5" />
+                  <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
+                    <ActiveIcon className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-[17px] font-bold tracking-tight news-ink">
@@ -991,10 +989,8 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
               {/* Detail Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 pb-1">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`w-9 h-9 rounded-xl ${currentCategory.iconBg} text-white flex items-center justify-center shrink-0`}
-                  >
-                    <ActiveIcon className="w-4.5 h-4.5" />
+                  <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
+                    <ActiveIcon className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-[17px] font-bold tracking-tight news-ink">
@@ -1400,7 +1396,16 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                                 isLightPreview ? 'text-slate-900' : 'text-white'
                               }`}
                             >
-                              {loginTitle.trim() || `Masuk ke ${appName.trim() || 'SIPRAM'}`}
+                              {loginTitle.trim() ? (
+                                loginTitle.trim()
+                              ) : (
+                                <>
+                                  Masuk ke{' '}
+                                  <span className="font-sipram-brand">
+                                    {appName.trim() || 'SIPRAM'}
+                                  </span>
+                                </>
+                              )}
                             </div>
                             <div
                               className={`text-[10px] leading-snug ${
@@ -1448,8 +1453,9 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                           >
                             Masukkan password
                           </div>
-                          <div className="h-8 rounded-lg bg-gradient-to-r from-[#9b0923] to-[#630922] text-white text-[11px] font-bold flex items-center justify-center">
-                            Masuk ke {appName.trim() || 'SIPRAM'}
+                          <div className="h-8 rounded-lg bg-gradient-to-r from-[#9b0923] to-[#630922] text-white text-[11px] font-bold flex items-center justify-center gap-1">
+                            <span>Masuk ke</span>
+                            <span className="font-sipram-brand">{appName.trim() || 'SIPRAM'}</span>
                           </div>
                         </div>
 
@@ -1482,8 +1488,9 @@ export const KelolaPengaturanSection: React.FC<KelolaPengaturanSectionProps> = (
                         )}
                       </div>
 
-                      <div className="member-login-footer text-center text-[9.5px] mt-3">
-                        {loginFooter.trim() || DEFAULT_LOGIN_FOOTER}
+                      <div className="member-login-footer text-center text-[9.5px] mt-3 space-y-0.5">
+                        <div>{loginFooter.trim() || DEFAULT_LOGIN_FOOTER}</div>
+                        <div className="text-[9px] opacity-85">Developed by Anamsel Creative Studio</div>
                       </div>
                     </div>
                   </div>

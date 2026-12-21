@@ -111,7 +111,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
           <select
             value={ambalanFilter}
             onChange={(e) => setAmbalanFilter(e.target.value)}
@@ -154,7 +154,7 @@ export const MemberDirectorySubView: React.FC<MemberDirectorySubViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
           {filtered.map((member) => {
             const pts = member.leaderboardEntry?.totalPoints ?? 0;
             return (

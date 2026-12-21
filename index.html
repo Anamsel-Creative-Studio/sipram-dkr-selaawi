@@ -11,6 +11,8 @@
     <meta name="application-name" content="SIPRAM" />
     <meta name="msapplication-TileColor" content="#ffffff" />
     <meta name="msapplication-TileImage" content="/icon-192.png" />
+    <link rel="preload" href="/fonts/OneUISans-VF.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/SamsungSharpSans-Bold.woff" as="font" type="font/woff" crossorigin />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
@@ -34,10 +36,30 @@
       })();
     </script>
     <style>
+      @font-face {
+        font-family: "One UI Sans";
+        src: url("/fonts/OneUISans-VF.ttf") format("truetype");
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Samsung Sharp Sans";
+        src: url("/fonts/SamsungSharpSans-Regular.woff") format("woff");
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Samsung Sharp Sans";
+        src: url("/fonts/SamsungSharpSans-Bold.woff") format("woff");
+        font-weight: 500 900;
+        font-style: normal;
+        font-display: swap;
+      }
       html,
       body {
-        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        font-family: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-variant-numeric: tabular-nums lining-nums;
       }
       .boot-splash {

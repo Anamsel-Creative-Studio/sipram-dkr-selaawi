@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Clock,
   Flame,
-  Mail,
   MapPin,
   Megaphone,
   MessageSquarePlus,
@@ -28,6 +27,8 @@ import { ACTIVITY_POINT_RULES, resolveBeritaSumber } from '../../utils/activityP
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { todayISODate } from '../../utils/exportUtils';
 import { Modal } from '../Modal';
+import { MemberPortalFooter } from './MemberPortalFooter';
+import { MemberBrandHeading } from './MemberBrandHeading';
 import { EditorialCoverImage } from '../shared/EditorialChrome';
 
 const AMBALAN_COVER_PRESETS = [
@@ -72,6 +73,9 @@ interface MemberBeritaViewProps {
   onOpenDirectory?: () => void;
   onOpenAspirasi?: () => void;
   onOpenDownloadApp?: (platform: InstallPlatform) => void;
+  onOpenAbout?: () => void;
+  appName?: string;
+  appLogoUrl?: string;
   contactEmail?: string;
   onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void;
   headerRight?: React.ReactNode;
@@ -157,6 +161,9 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   onOpenDirectory,
   onOpenAspirasi,
   onOpenDownloadApp,
+  onOpenAbout,
+  appName,
+  appLogoUrl,
   contactEmail,
   onNotify,
   headerRight,
@@ -527,19 +534,25 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
   return (
     <div className="space-y-3 sm:space-y-3.5">
       {/* Top Page Header (clean minimalist AppleOS) */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h1 className="text-[26px] sm:text-[30px] font-bold tracking-tight mref-ink leading-none">
-            Berita
-          </h1>
-          <p className="text-[11.5px] mref-muted mt-1 hidden sm:block">
+          <MemberBrandHeading appName={appName} appLogoUrl={appLogoUrl} />
+          <p
+            className={`text-[11.5px] mref-muted mt-1 ${
+              previewViewport === 'mobile' ? 'hidden' : 'hidden @md:block'
+            }`}
+          >
             Kabar terbaru &amp; informasi kegiatan {gugusDepanName}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
           {/* Desktop / Tablet inline search */}
-          <div className="relative hidden md:block w-52 lg:w-60">
+          <div
+            className={`relative w-44 @3xl:w-60 ${
+              previewViewport === 'mobile' ? 'hidden' : 'hidden @2xl:block'
+            }`}
+          >
             <Search className="w-3.5 h-3.5 mref-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -565,7 +578,9 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
             type="button"
             onClick={() => setMobileSearchOpen((v) => !v)}
             aria-label={mobileSearchOpen ? 'Tutup pencarian' : 'Cari berita'}
-            className={`md:hidden w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer ${
+            className={`${
+              previewViewport === 'mobile' ? 'inline-flex' : '@2xl:hidden inline-flex'
+            } w-9 h-9 rounded-full items-center justify-center cursor-pointer ${
               mobileSearchOpen || search ? 'mref-pill-active' : 'mref-icon-btn'
             }`}
           >
@@ -618,7 +633,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
 
       {/* Expandable Mobile Search */}
       {(mobileSearchOpen || search) && (
-        <div className="relative md:hidden">
+        <div className={`relative ${previewViewport === 'mobile' ? 'block' : '@2xl:hidden'}`}>
           <Search className="w-3.5 h-3.5 mref-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -703,11 +718,11 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
       ) : (
         <div
           className={`grid grid-cols-1 ${
-            previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-4' : ''
+            previewViewport === 'desktop' ? '@5xl:grid-cols-12 @5xl:gap-4' : ''
           } gap-3.5 items-start`}
         >
           {/* Primary Feed Column */}
-          <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-3 min-w-0`}>
+          <div className={`${previewViewport === 'desktop' ? '@5xl:col-span-8' : ''} space-y-3 min-w-0`}>
             {/* Hero Featured Story Centered Peek Carousel (previous & next cards peek & scale smoothly) */}
             <div className="space-y-2">
               <div
@@ -723,7 +738,9 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                 onTouchStart={() => setHeroPaused(true)}
                 onTouchEnd={() => setHeroPaused(false)}
                 className={`relative flex items-center overflow-x-auto snap-x snap-mandatory news-no-scrollbar py-2 select-none ${
-                  hasLoop ? 'gap-0 px-[7%] sm:px-[9%] lg:px-[11%] cursor-grab' : 'px-0'
+                  hasLoop
+                    ? `gap-0 ${previewViewport === 'mobile' ? 'px-[6%]' : 'px-[6%] @md:px-[9%] @4xl:px-[11%]'} cursor-grab`
+                    : 'px-0'
                 }`}
                 style={{ WebkitOverflowScrolling: 'touch' }}
               >
@@ -753,8 +770,16 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                           scrollToDomIndex(domIdx, 'smooth');
                         }
                       }}
-                      className={`group relative rounded-[20px] overflow-hidden shrink-0 snap-center aspect-[16/11] sm:aspect-[16/9] lg:aspect-[16/8.6] cursor-pointer will-change-transform origin-center ${
-                        hasLoop ? 'w-[86%] sm:w-[82%] lg:w-[78%]' : 'w-full'
+                      className={`group relative rounded-[20px] overflow-hidden shrink-0 snap-center ${
+                        previewViewport === 'mobile'
+                          ? 'aspect-[16/11]'
+                          : 'aspect-[16/11] @md:aspect-[16/9] @4xl:aspect-[16/8.6]'
+                      } cursor-pointer will-change-transform origin-center ${
+                        hasLoop
+                          ? previewViewport === 'mobile'
+                            ? 'w-[88%]'
+                            : 'w-[88%] @md:w-[82%] @4xl:w-[78%]'
+                          : 'w-full'
                       } ${
                         isActive
                           ? 'shadow-[0_18px_36px_-14px_rgba(0,0,0,0.42),0_4px_12px_-4px_rgba(0,0,0,0.18)]'
@@ -861,7 +886,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
 
             {/* Mobile/Tablet Upcoming Agendas Horizontal Strip */}
             {safeUpcomingAgendas.length > 0 && (
-              <div className="xl:hidden space-y-1.5">
+              <div className={`${previewViewport === 'desktop' ? '@5xl:hidden' : 'block'} space-y-1.5`}>
                 <div className="flex items-center justify-between px-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider mref-muted">
                     Agenda Terdekat
@@ -910,14 +935,14 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
                     return (
                       <React.Fragment key={item.id}>
                         {idx > 0 && (
-                          <div className="ml-[108px] sm:ml-[124px] h-px bg-[var(--mref-border-outer)]" />
+                          <div className="ml-[98px] @md:ml-[114px] h-px bg-[var(--mref-border-outer)]" />
                         )}
                         <article
                           onClick={() => onOpenArticle(item)}
-                          className="group px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                          className="group px-3 py-2.5 @md:px-3.5 @md:py-3 flex items-center gap-3 transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
                         >
                           {/* Compact Thumbnail */}
-                          <div className="w-[84px] h-[72px] sm:w-[98px] sm:h-[78px] rounded-[12px] overflow-hidden shrink-0 bg-slate-900/10">
+                          <div className="w-[78px] h-[68px] @md:w-[98px] @md:h-[78px] rounded-[12px] overflow-hidden shrink-0 bg-slate-900/10">
                             <EditorialCoverImage
                               src={item.gambar}
                               alt={item.judul}
@@ -975,7 +1000,7 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           {/* Desktop Right Rail: Borderless AppleOS Grouped Sections */}
           <div
             className={`${
-              previewViewport === 'desktop' ? 'hidden xl:block xl:col-span-4' : 'hidden'
+              previewViewport === 'desktop' ? 'hidden @5xl:block @5xl:col-span-4' : 'hidden'
             } space-y-4 sticky top-6`}
           >
             {/* Agenda Terdekat */}
@@ -1201,212 +1226,25 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
         </form>
       </Modal>
 
-      {/* Compact Full-Bleed Footer */}
-      <footer
-        className={`mt-10 pt-5 relative left-1/2 -translate-x-1/2 w-[100cqw] border-t border-[var(--mref-hairline)] bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] text-xs mref-muted no-print ${
-          previewViewport === 'desktop'
-            ? '-mb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:-mb-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-4'
-            : '-mb-[calc(7rem+env(safe-area-inset-bottom,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))]'
-        }`}
-      >
-        <div className="w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3.5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            {/* Brand & Quick Links */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 min-w-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#800020] to-[#4C0519] text-white flex items-center justify-center font-extrabold text-[11px] shadow-sm shrink-0">
-                  SP
-                </span>
-                <div className="min-w-0 leading-tight">
-                  <div className="font-bold text-[12.5px] mref-ink truncate">
-                    SIPRAM {gugusDepanName || 'DKR Selaawi'}
-                  </div>
-                  <div className="text-[10.5px] mref-muted truncate">
-                    DKR Selaawi · Kwarcab Garut, Jawa Barat
-                  </div>
-                </div>
-              </div>
-
-              <nav
-                aria-label="Navigasi footer"
-                className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11.5px] sm:pl-4 sm:border-l sm:border-[var(--mref-hairline)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpenAgendaTab()}
-                  className="hover:mref-ink transition-colors cursor-pointer"
-                >
-                  Agenda
-                </button>
-                {onOpenLeaderboardTab && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenLeaderboardTab()}
-                    className="hover:mref-ink transition-colors cursor-pointer"
-                  >
-                    Leaderboard
-                  </button>
-                )}
-                {onOpenDirectory && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDirectory()}
-                    className="hover:mref-ink transition-colors cursor-pointer"
-                  >
-                    Direktori
-                  </button>
-                )}
-              </nav>
-            </div>
-
-            {/* OS Download Icons & Social Media Icons */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              {/* Unduh Aplikasi (OS Icons) */}
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider mref-muted mr-0.5">
-                  Unduh
-                </span>
-                {(
-                  [
-                    {
-                      id: 'android' as InstallPlatform,
-                      label: 'Unduh untuk Android',
-                      icon: (
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                          <path d="M16.6 5.6l1.4-2.4a.5.5 0 00-.86-.5l-1.43 2.46a8.6 8.6 0 00-7.42 0L6.86 2.7a.5.5 0 00-.86.5l1.4 2.4A7.63 7.63 0 004 12h16a7.63 7.63 0 00-3.4-6.4zM9.2 9.8a.9.9 0 110-1.8.9.9 0 010 1.8zm5.6 0a.9.9 0 110-1.8.9.9 0 010 1.8zM5 13.2v5.3A1.5 1.5 0 006.5 20H8v2.2a1.3 1.3 0 002.6 0V20h2.8v2.2a1.3 1.3 0 002.6 0V20h1.5a1.5 1.5 0 001.5-1.5v-5.3H5zm-2.3 0A1.3 1.3 0 001.4 14.5v4a1.3 1.3 0 002.6 0v-4a1.3 1.3 0 00-1.3-1.3zm18.6 0A1.3 1.3 0 0020 14.5v4a1.3 1.3 0 002.6 0v-4a1.3 1.3 0 00-1.3-1.3z" />
-                        </svg>
-                      ),
-                    },
-                    {
-                      id: 'ios' as InstallPlatform,
-                      label: 'Unduh untuk iOS',
-                      icon: (
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                          <path d="M16.36 12.82c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.25-1.76-1.37-.14-2.69.81-3.39.81-.7 0-1.78-.79-2.93-.77-1.5.02-2.89.88-3.66 2.23-1.57 2.72-.4 6.74 1.12 8.94.75 1.08 1.63 2.29 2.79 2.25 1.13-.05 1.56-.73 2.92-.73 1.36 0 1.75.73 2.93.71 1.22-.02 1.98-1.1 2.72-2.18.86-1.26 1.21-2.48 1.23-2.54-.03-.01-2.38-.92-2.4-3.57zM14.12 6.23c.62-.76 1.04-1.81.92-2.86-.89.04-1.97.59-2.61 1.35-.57.66-1.07 1.73-.94 2.75.99.08 2.01-.49 2.63-1.24z" />
-                        </svg>
-                      ),
-                    },
-                    {
-                      id: 'windows' as InstallPlatform,
-                      label: 'Unduh untuk Windows',
-                      icon: (
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                          <path d="M3 4.5L11.2 3.3V11.3H3V4.5ZM12.3 3.1L21 1.8V11.3H12.3V3.1ZM3 12.4H11.2V20.5L3 19.3V12.4ZM12.3 12.4H21V22L12.3 20.7V12.4Z" />
-                        </svg>
-                      ),
-                    },
-                    {
-                      id: 'macos' as InstallPlatform,
-                      label: 'Unduh untuk macOS',
-                      icon: (
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" aria-hidden="true">
-                          <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.9" />
-                          <path d="M12.6 3.2c-1.3 3.4-1.7 6.5-1.4 9.8h2.1c-.1 2.7.3 5.2 1.1 7.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                          <circle cx="8" cy="9.2" r="1.2" fill="currentColor" />
-                          <circle cx="16.2" cy="9.2" r="1.2" fill="currentColor" />
-                          <path d="M7.3 14.7c1.4 1.7 3.1 2.4 4.8 2.4s3.4-.7 4.8-2.4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                        </svg>
-                      ),
-                    },
-                  ]
-                ).map((os) => (
-                  <button
-                    key={os.id}
-                    type="button"
-                    aria-label={os.label}
-                    title={os.label}
-                    onClick={() => {
-                      if (onOpenDownloadApp) {
-                        onOpenDownloadApp(os.id);
-                      } else {
-                        onNotify?.(`Pilih menu Unduh Aplikasi untuk memasang versi ${os.id.toUpperCase()}.`, 'info');
-                      }
-                    }}
-                    className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors cursor-pointer"
-                  >
-                    {os.icon}
-                  </button>
-                ))}
-              </div>
-
-              <span className="hidden sm:block h-4 w-px bg-[var(--mref-hairline)]" aria-hidden="true" />
-
-              {/* Media Sosial Icons */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Instagram"
-                  title="Instagram"
-                  onClick={() => onNotify?.('Tautan Instagram resmi DKR Selaawi belum diatur oleh admin.', 'info')}
-                  className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors cursor-pointer"
-                >
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="5" />
-                    <circle cx="12" cy="12" r="4" />
-                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="YouTube"
-                  title="YouTube"
-                  onClick={() => onNotify?.('Tautan YouTube resmi DKR Selaawi belum diatur oleh admin.', 'info')}
-                  className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors cursor-pointer"
-                >
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                    <path d="M21.58 7.19a2.75 2.75 0 00-1.94-1.95C17.93 4.78 12 4.78 12 4.78s-5.93 0-7.64.46a2.75 2.75 0 00-1.94 1.95A28.9 28.9 0 002 12a28.9 28.9 0 00.42 4.81 2.75 2.75 0 001.94 1.95c1.71.46 7.64.46 7.64.46s5.93 0 7.64-.46a2.75 2.75 0 001.94-1.95A28.9 28.9 0 0022 12a28.9 28.9 0 00-.42-4.81zM10 15.1V8.9l5.2 3.1-5.2 3.1z" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="TikTok"
-                  title="TikTok"
-                  onClick={() => onNotify?.('Tautan TikTok resmi DKR Selaawi belum diatur oleh admin.', 'info')}
-                  className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors cursor-pointer"
-                >
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                    <path d="M16.6 5.82A4.28 4.28 0 0115.54 3h-3.09v12.4a2.59 2.59 0 01-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 004.3 1.38V7.3s-1.88.09-3.24-1.48z" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Facebook"
-                  title="Facebook"
-                  onClick={() => onNotify?.('Tautan Facebook resmi DKR Selaawi belum diatur oleh admin.', 'info')}
-                  className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors cursor-pointer"
-                >
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
-                    <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
-                  </svg>
-                </button>
-
-                <a
-                  href={`mailto:${(contactEmail || 'admin.dkrselaawi@gmail.com').trim()}`}
-                  aria-label="Email"
-                  title={`Email: ${(contactEmail || 'admin.dkrselaawi@gmail.com').trim()}`}
-                  className="w-8 h-8 rounded-lg border border-[var(--mref-hairline)] flex items-center justify-center mref-muted hover:mref-ink hover:border-[#9b0923]/50 hover:bg-[#9b0923]/10 transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-[var(--mref-hairline)] flex flex-col sm:flex-row items-center justify-between gap-2 text-[10.5px] mref-muted">
-            <div>
-              &copy; {new Date().getFullYear()} SIPRAM &middot; Hak Cipta Dilindungi Undang-Undang.
-            </div>
-            <div className="flex items-center gap-3.5">
-              <span className="hover:mref-ink transition-colors cursor-pointer">Privasi</span>
-              <span className="hover:mref-ink transition-colors cursor-pointer">Ketentuan</span>
-              <span className="hover:mref-ink transition-colors cursor-pointer">Bantuan</span>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <MemberPortalFooter
+        appName={appName}
+        appLogoUrl={appLogoUrl}
+        gugusDepanName={gugusDepanName}
+        contactEmail={contactEmail}
+        previewViewport={previewViewport}
+        onSelectCategory={(cat, sumber = 'Semua') => {
+          onSelectCategory(cat);
+          setSumberFilter(sumber);
+        }}
+        onOpenAgendaTab={onOpenAgendaTab}
+        onOpenLeaderboardTab={onOpenLeaderboardTab}
+        onOpenDirectory={onOpenDirectory}
+        onOpenAchievements={onOpenAchievements}
+        onOpenAspirasi={onOpenAspirasi}
+        onOpenDownloadApp={onOpenDownloadApp}
+        onOpenAbout={onOpenAbout}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

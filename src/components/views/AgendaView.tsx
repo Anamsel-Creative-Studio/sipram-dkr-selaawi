@@ -1000,12 +1000,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           ctx.drawImage(img, 60, 50, 720, 720);
 
           ctx.fillStyle = '#0F172A';
-          ctx.font = '700 32px "Inter Variable", "Inter UI", "Inter", sans-serif';
+          ctx.font = '700 32px "One UI Sans", "One UI Sans App VF", "OneUI Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Formulir Pendaftaran Anggota', canvas.width / 2, 825);
 
           ctx.fillStyle = '#475569';
-          ctx.font = '500 20px "Inter Variable", "Inter UI", "Inter", sans-serif';
+          ctx.font = '500 20px "One UI Sans", "One UI Sans App VF", "OneUI Sans", sans-serif';
           ctx.fillText(
             `${data.pengaturanAgenda.namaGugusDepan || 'SIPRAM'} · Scan tanpa login`,
             canvas.width / 2,
@@ -1016,7 +1016,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           const displayUrl =
             encodedUrl.length > 56 ? `${encodedUrl.slice(0, 53)}...` : encodedUrl;
           ctx.fillStyle = '#64748B';
-          ctx.font = '500 16px "Inter Variable", "Inter UI", "Inter", sans-serif';
+          ctx.font = '500 16px "One UI Sans", "One UI Sans App VF", "OneUI Sans", sans-serif';
           ctx.fillText(displayUrl, canvas.width / 2, 912);
 
           const pngUrl = canvas.toDataURL('image/png');
@@ -1814,6 +1814,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Umum',
         subtitle: 'Identitas gugus depan, admin pengirim, dan pengaturan agenda.',
         icon: SlidersHorizontal,
+        iconBg: 'bg-gradient-to-b from-[#8E8E93] to-[#636366] shadow-[0_2px_8px_-2px_rgba(99,99,102,0.42)] text-white',
         trailing: null,
         keywords: [
           'umum',
@@ -1835,6 +1836,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Tampilan',
         subtitle: 'Pilih mode warna aplikasi gelap atau terang.',
         icon: Palette,
+        iconBg: 'bg-gradient-to-b from-[#0A84FF] to-[#0066CC] shadow-[0_2px_8px_-2px_rgba(0,122,255,0.42)] text-white',
         trailing: isLightMode ? 'Terang' : 'Gelap',
         keywords: ['tampilan', 'tema', 'warna', 'gelap', 'terang', 'dark', 'light'],
       },
@@ -1844,6 +1846,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Formulir Publik',
         subtitle: 'Status pendaftaran anggota terbuka, domain publik, dan QR Code.',
         icon: Link2,
+        iconBg: 'bg-gradient-to-b from-[#FF9F0A] to-[#E07C00] shadow-[0_2px_8px_-2px_rgba(255,149,0,0.42)] text-white',
         trailing: settings.formulirAnggotaAktif !== false ? 'Aktif' : 'Ditutup',
         keywords: ['formulir', 'publik', 'link', 'tautan', 'domain', 'qr', 'pendaftaran', 'anggota'],
       },
@@ -1853,6 +1856,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Pengguna & Akses',
         subtitle: 'Kelola akun pengelola, izin menu, dan kata sandi akun Anda.',
         icon: ShieldCheck,
+        iconBg: 'bg-gradient-to-b from-[#30D158] to-[#1FA845] shadow-[0_2px_8px_-2px_rgba(52,199,89,0.42)] text-white',
         trailing: managedUsers.length > 0 ? `${managedUsers.length}` : null,
         keywords: [
           'akses',
@@ -1872,6 +1876,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Penyimpanan & Data',
         subtitle: 'Sinkronisasi Cloud Firestore, backup, impor JSON, dan reset.',
         icon: HardDrive,
+        iconBg: 'bg-gradient-to-b from-[#5E5CE6] to-[#4341C7] shadow-[0_2px_8px_-2px_rgba(88,86,214,0.42)] text-white',
         trailing: null,
         keywords: [
           'penyimpanan',
@@ -1896,6 +1901,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Buku Panduan',
         subtitle: 'Presentasi & panduan interaktif seluruh WebApp (otomatis update).',
         icon: BookOpen,
+        iconBg: 'bg-gradient-to-b from-[#BF5AF2] to-[#9A33D4] shadow-[0_2px_8px_-2px_rgba(175,82,222,0.42)] text-white',
         trailing: `${MENU_STRUCTURE.length + 4} Bab`,
         keywords: [
           'panduan',
@@ -1914,6 +1920,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         label: 'Tentang',
         subtitle: 'Informasi aplikasi, kontak pengelola, dan pemasangan perangkat.',
         icon: Info,
+        iconBg: 'bg-gradient-to-b from-[#32ADE6] to-[#0A84C1] shadow-[0_2px_8px_-2px_rgba(50,173,230,0.42)] text-white',
         trailing: null,
         keywords: ['tentang', 'about', 'info', 'unduh', 'download', 'install', 'pwa', 'perangkat'],
       },
@@ -1945,6 +1952,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             label: 'Akun Saya',
             subtitle: 'Informasi admin pengelola dan keamanan masuk.',
             icon: ShieldCheck,
+            iconBg: 'bg-gradient-to-b from-[#30D158] to-[#1FA845] shadow-[0_2px_8px_-2px_rgba(52,199,89,0.42)] text-white',
             trailing: null,
           }
         : settingsCategories.find((c) => c.id === settingsTab) || settingsCategories[0];
@@ -2141,11 +2149,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             }`}
                           >
                             <span
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                isActive ? 'bg-white/20 text-white' : crimsonIconCls
+                              className={`w-6 h-6 flex items-center justify-center shrink-0 ${
+                                isActive ? 'text-white' : 'news-ink'
                               }`}
                             >
-                              <Icon className="w-3.5 h-3.5" />
+                              <Icon className="w-[17px] h-[17px]" />
                             </span>
                             <span
                               className={`flex-1 min-w-0 text-[13px] font-medium truncate ${
@@ -2198,10 +2206,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
             {/* Active Category Header */}
             <div className="flex items-center gap-3 px-1 pb-1">
-              <span
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-              >
-                <ActiveCategoryIcon className="w-4.5 h-4.5" />
+              <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
+                <ActiveCategoryIcon className="w-5 h-5" />
               </span>
               <div className="min-w-0">
                 <h3 className="text-[17px] font-bold tracking-tight news-ink">
@@ -2247,10 +2253,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <SlidersHorizontal className="w-[17px] h-[17px]" />
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium news-ink">
@@ -2270,10 +2274,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <Users className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <Users className="w-[17px] h-[17px]" />
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium news-ink">
@@ -2303,10 +2305,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
                     >
                       <div className="px-4 py-3 flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <KeyRound className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <KeyRound className="w-[17px] h-[17px]" />
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium news-ink">
@@ -2621,10 +2621,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   </>
                 ) : (
                   <div className={`rounded-[20px] p-4 flex items-start gap-3 ${groupSurface}`}>
-                    <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                    >
-                      <Lock className="w-4 h-4" />
+                    <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
+                      <Lock className="w-5 h-5" />
                     </span>
                     <div className="text-xs space-y-0.5">
                       <div className="font-semibold news-ink">
@@ -2785,10 +2783,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
                         <div className="px-4 py-3 flex items-center justify-between gap-4">
                           <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                            >
-                              <Link2 className="w-3.5 h-3.5" />
+                            <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                              <Link2 className="w-[17px] h-[17px]" />
                             </span>
                             <div className="min-w-0">
                               <div className="text-[13px] font-medium news-ink">
@@ -2983,13 +2979,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     <div className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}>
                       <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                          >
+                          <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
                             {isAdminUtama ? (
-                              <ShieldCheck className="w-4.5 h-4.5" />
+                              <ShieldCheck className="w-5 h-5" />
                             ) : (
-                              <ShieldAlert className="w-4.5 h-4.5" />
+                              <ShieldAlert className="w-5 h-5" />
                             )}
                           </span>
                           <div className="min-w-0">
@@ -3143,10 +3137,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               >
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <span
-                                      className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                                    >
-                                      <Users className="w-4 h-4" />
+                                    <span className="w-7 h-7 flex items-center justify-center shrink-0 news-ink">
+                                      <Users className="w-[18px] h-[18px]" />
                                     </span>
                                     <div className="min-w-0">
                                       <div className="text-[13.5px] font-semibold news-ink truncate">
@@ -3698,10 +3690,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   >
                     <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <Cloud className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <Cloud className="w-[17px] h-[17px]" />
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium news-ink">
@@ -3801,10 +3791,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
                       <div className="flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <Download className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <Download className="w-[17px] h-[17px]" />
                         </span>
                         <div>
                           <div className="text-[13px] font-medium news-ink">
@@ -3824,10 +3812,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
                       <div className="flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <Upload className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <Upload className="w-[17px] h-[17px]" />
                         </span>
                         <div>
                           <div className="text-[13px] font-medium news-ink">
@@ -3849,10 +3835,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
                       <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
+                          <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                            <RotateCcw className="w-[17px] h-[17px]" />
                           </span>
                           <div className="min-w-0">
                             <div className="text-[13px] font-medium news-ink">
@@ -3928,7 +3912,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[17px] font-bold tracking-tight news-ink">
+                    <div className="font-sipram-brand text-[17px] font-bold tracking-tight news-ink">
                       {settings.memberAppName || 'SIPRAM'}
                     </div>
                     <div className="text-xs news-muted truncate">
@@ -3980,10 +3964,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
                     >
                       <div className="flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <Smartphone className="w-3.5 h-3.5" />
+                        <span className="w-6 h-6 flex items-center justify-center shrink-0 news-ink">
+                          <Smartphone className="w-[17px] h-[17px]" />
                         </span>
                         <div>
                           <div className="text-[13px] font-medium news-ink">
@@ -3999,9 +3981,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   </div>
                 </div>
 
-                <p className="text-center text-[11px] news-muted pt-1">
-                  © {new Date().getFullYear()} {settings.namaGugusDepan || 'DKR Selaawi'}
-                </p>
+                <div className="text-center text-[11px] news-muted pt-1 space-y-0.5">
+                  <p>©2026 <span className="font-sipram-brand">SIPRAM</span> DKR Selaawi, All Right Reserved</p>
+                  <p className="text-[10.5px] opacity-85">Developed by Anamsel Creative Studio</p>
+                </div>
               </div>
             )}
 

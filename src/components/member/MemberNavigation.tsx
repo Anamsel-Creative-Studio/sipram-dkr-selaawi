@@ -105,7 +105,7 @@ export const MemberDesktopSidebar: React.FC<MemberDesktopSidebarProps> = ({
             )}
           </div>
           <div className="min-w-0 leading-tight">
-            <div className="text-base font-extrabold tracking-tight mref-ink truncate">
+            <div className="font-sipram-brand text-base font-extrabold tracking-tight mref-ink truncate">
               {appName}
             </div>
             <div className="text-[11px] font-medium mref-muted truncate">

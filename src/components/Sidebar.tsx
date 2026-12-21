@@ -131,7 +131,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="h-9 w-auto object-contain object-left shrink-0"
             />
             <div className="min-w-0 leading-tight">
-              <div className="text-sm font-extrabold tracking-tight news-ink truncate">
+              <div className="font-sipram-brand text-sm font-extrabold tracking-tight news-ink truncate">
                 SIPRAM
               </div>
               <div className="text-[11px] font-medium news-muted truncate">

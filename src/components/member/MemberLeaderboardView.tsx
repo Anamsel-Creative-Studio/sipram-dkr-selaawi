@@ -25,6 +25,7 @@ import {
 } from '../../utils/activityPoints';
 import { computeMemberBadges } from '../../utils/memberOfflineVault';
 import { getInitials } from '../shared/EditorialChrome';
+import { MemberBrandHeading } from './MemberBrandHeading';
 
 export type MemberLeaderboardSort = 'total' | 'app' | 'streak' | 'checkin';
 type GroupTabId = 'poin-ambalan' | 'tk-ambalan' | 'tk-kwartir';
@@ -46,10 +47,12 @@ interface MemberLeaderboardViewProps {
   onSelectEntry?: (entry: MemberLeaderboardEntry) => void;
   onOpenDirectory?: () => void;
   headerRight?: React.ReactNode;
+  appName?: string;
+  appLogoUrl?: string;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
 }
 
-const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
+const MedalLaurel: React.FC<{ rank: 1 | 2 | 3; compact?: boolean }> = ({ rank, compact = false }) => {
   const uid = useId().replace(/:/g, '');
 
   const palette =
@@ -70,7 +73,9 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
           numStroke: '#FFFFFF',
           starFill: '#FACC15',
           glow: 'drop-shadow(0 5px 10px rgba(166, 110, 14, 0.36))',
-          sizeClass: 'w-[112px] sm:w-[146px] h-[44px] sm:h-[58px]',
+          sizeClass: compact
+            ? 'w-[82px] h-[32px]'
+            : 'w-[82px] @md:w-[140px] h-[32px] @md:h-[56px]',
         }
       : rank === 2
         ? {
@@ -89,7 +94,9 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
             numStroke: '#1E293B',
             starFill: '#E2E8F0',
             glow: 'drop-shadow(0 4px 8px rgba(51, 65, 85, 0.30))',
-            sizeClass: 'w-[96px] sm:w-[122px] h-[38px] sm:h-[48px]',
+            sizeClass: compact
+              ? 'w-[72px] h-[28px]'
+              : 'w-[72px] @md:w-[118px] h-[28px] @md:h-[46px]',
           }
         : {
             metalLight: '#FFE3C6',
@@ -107,7 +114,9 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
             numStroke: '#1E293B',
             starFill: '#F5B97A',
             glow: 'drop-shadow(0 4px 8px rgba(122, 56, 17, 0.30))',
-            sizeClass: 'w-[94px] sm:w-[120px] h-[37px] sm:h-[47px]',
+            sizeClass: compact
+              ? 'w-[70px] h-[28px]'
+              : 'w-[70px] @md:w-[116px] h-[28px] @md:h-[45px]',
           };
 
   const wingGradId = `${uid}-wing`;
@@ -296,7 +305,7 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
         {/* Curved Label Along Bottom Enamel Ring */}
         <text
           fill={palette.ringText}
-          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontFamily="'One UI Sans', 'One UI Sans App VF', 'OneUI Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
           fontWeight="800"
           fontSize="4.7"
           letterSpacing="0.8"
@@ -315,7 +324,7 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
           stroke={palette.numStroke}
           strokeWidth="0.6"
           paintOrder="stroke"
-          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontFamily="'One UI Sans', 'One UI Sans App VF', 'OneUI Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
           fontWeight="900"
           fontSize={rank === 1 ? '21' : '19'}
         >
@@ -424,6 +433,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   onSelectEntry,
   onOpenDirectory,
   headerRight,
+  appName,
+  appLogoUrl,
   previewViewport = 'desktop',
 }) => {
   const [groupTab, setGroupTab] = useState<GroupTabId>('poin-ambalan');
@@ -540,12 +551,14 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header matching Screen 2 */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h1 className="text-[28px] sm:text-[32px] font-extrabold tracking-tight mref-ink leading-none">
-            Leaderboard
-          </h1>
-          <p className="text-xs mref-muted mt-1 hidden sm:block tabular-nums">
+          <MemberBrandHeading appName={appName} appLogoUrl={appLogoUrl} />
+          <p
+            className={`text-xs mref-muted mt-1 tabular-nums ${
+              previewViewport === 'mobile' ? 'hidden' : 'hidden @md:block'
+            }`}
+          >
             {isAmbalanTab
               ? `Peringkat Poin Ambalan dari ${ambalanLeaderboard.length} pangkalan & ambalan`
               : groupTab === 'tk-ambalan'
@@ -554,21 +567,21 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
           <div className="relative">
-            <CalendarDays className="w-3.5 h-3.5 mref-ink-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <CalendarDays className="w-3.5 h-3.5 mref-ink-secondary absolute left-2.5 @md:left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
               value={sortMode}
               onChange={(e) => onChangeSort(e.target.value as MemberLeaderboardSort)}
               aria-label="Filter urutan leaderboard"
-              className="mref-pill pl-8 pr-7 py-2 rounded-full text-xs font-bold cursor-pointer appearance-none"
+              className="mref-pill pl-7 @md:pl-8 pr-6 @md:pr-7 py-1.5 @md:py-2 rounded-full text-[11px] @md:text-xs font-bold cursor-pointer appearance-none"
             >
               <option value="total">Tahun 2026</option>
               <option value="app">Poin App</option>
               <option value="streak">Streak Harian</option>
               <option value="checkin">Kehadiran</option>
             </select>
-            <ChevronDown className="w-3.5 h-3.5 mref-ink-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 mref-ink-secondary absolute right-2 @md:right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
           {headerRight}
         </div>
@@ -577,15 +590,15 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
       {/* Responsive Desktop 2-column split */}
       <div
         className={`grid grid-cols-1 ${
-          previewViewport === 'desktop' ? 'xl:grid-cols-12 xl:gap-6' : ''
+          previewViewport === 'desktop' ? '@5xl:grid-cols-12 @5xl:gap-6' : ''
         } gap-5 items-start`}
       >
         {/* Left/Main Column: Podium + 3 Category Pills + Ranking Cards */}
-        <div className={`${previewViewport === 'desktop' ? 'xl:col-span-8' : ''} space-y-4 min-w-0`}>
+        <div className={`${previewViewport === 'desktop' ? '@5xl:col-span-8' : ''} space-y-4 min-w-0`}>
           {/* Top 3 Podium — Ambalan */}
           {showAmbalanPodium && (
-            <section className="pt-8 pb-1">
-              <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-end max-w-2xl mx-auto">
+            <section className="pt-6 @md:pt-8 pb-1">
+              <div className="grid grid-cols-3 gap-1.5 @md:gap-3.5 items-end max-w-2xl mx-auto">
                 {[
                   { item: filteredAmbalanRanking[1], rank: 2 as const, top: false },
                   { item: filteredAmbalanRanking[0], rank: 1 as const, top: true },
@@ -595,16 +608,22 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     key={item.nama}
                     className={`${
                       top
-                        ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6'
-                        : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
-                    } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative`}
+                        ? 'mref-podium-card-top rounded-[16px] @md:rounded-[20px] pt-7 @md:pt-10 pb-3 @md:pb-4.5 -mt-4 @md:-mt-6'
+                        : 'mref-podium-card rounded-[16px] @md:rounded-[20px] pt-6 @md:pt-8 pb-2.5 @md:pb-3.5'
+                    } px-1.5 @md:px-3.5 flex flex-col items-center text-center gap-1.5 @md:gap-2 relative min-w-0`}
                   >
-                    <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
-                      <MedalLaurel rank={rank} />
+                    <div
+                      className={`absolute ${
+                        top ? '-top-4 @md:-top-7' : '-top-3.5 @md:-top-6'
+                      } left-1/2 -translate-x-1/2`}
+                    >
+                      <MedalLaurel rank={rank} compact={previewViewport === 'mobile'} />
                     </div>
                     <div
                       className={`${
-                        top ? 'w-16 h-16 sm:w-[82px] sm:h-[82px] text-lg' : 'w-14 h-14 sm:w-[70px] sm:h-[70px] text-base'
+                        top
+                          ? 'w-11 h-11 @md:w-[80px] @md:h-[80px] text-sm @md:text-lg'
+                          : 'w-10 h-10 @md:w-[68px] @md:h-[68px] text-xs @md:text-base'
                       } rounded-full mref-avatar-crimson-bg ring-2 ring-white shadow-md flex items-center justify-center font-extrabold shrink-0`}
                     >
                       {getInitials(item.nama)}
@@ -612,18 +631,23 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     <div className="min-w-0 w-full space-y-0.5">
                       <div
                         className={`${
-                          top ? 'text-[13px] sm:text-[15px]' : 'text-[12px] sm:text-sm'
+                          top ? 'text-[11.5px] @md:text-[15px]' : 'text-[11px] @md:text-sm'
                         } font-extrabold mref-ink truncate leading-tight`}
                       >
                         {item.nama}
                       </div>
-                      <div className="text-[10px] sm:text-[11px] mref-muted truncate tabular-nums">
-                        {item.beritaCount} berita · {item.memberCount} anggota
+                      <div className="text-[9.5px] @md:text-[11px] mref-muted truncate tabular-nums">
+                        {item.beritaCount} berita · {item.memberCount}
                       </div>
                     </div>
-                    <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
-                      <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                      <span>{item.totalPoints.toLocaleString('id-ID')} Poin</span>
+                    <div className="mref-crimson-badge max-w-full inline-flex items-center justify-center gap-1 px-2 @md:px-3 py-0.5 @md:py-1 rounded-full text-[9.5px] @md:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                      <Star className="w-2.5 h-2.5 @md:w-3 @md:h-3 mref-star-gold shrink-0" />
+                      <span className="truncate">
+                        {item.totalPoints.toLocaleString('id-ID')}
+                        <span className={previewViewport === 'mobile' ? 'hidden' : 'hidden @md:inline'}>
+                          {' '}Poin
+                        </span>
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -633,8 +657,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
 
           {/* Top 3 Podium — Individual (Tk. Ambalan / Tk. Kwartir) */}
           {showMemberPodium && (
-            <section className="pt-8 pb-1">
-              <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-end max-w-2xl mx-auto">
+            <section className="pt-6 @md:pt-8 pb-1">
+              <div className="grid grid-cols-3 gap-1.5 @md:gap-3.5 items-end max-w-2xl mx-auto">
                 {[
                   { entry: activeIndividualRows[1], rank: 2 as const, top: false },
                   { entry: activeIndividualRows[0], rank: 1 as const, top: true },
@@ -646,35 +670,48 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     onClick={() => onSelectEntry?.(entry)}
                     className={`${
                       top
-                        ? 'mref-podium-card-top rounded-[20px] pt-10 pb-4.5 -mt-6'
-                        : 'mref-podium-card rounded-[20px] pt-8 pb-3.5'
-                    } px-2 sm:px-3.5 flex flex-col items-center text-center gap-2 relative cursor-pointer transition-colors`}
+                        ? 'mref-podium-card-top rounded-[16px] @md:rounded-[20px] pt-7 @md:pt-10 pb-3 @md:pb-4.5 -mt-4 @md:-mt-6'
+                        : 'mref-podium-card rounded-[16px] @md:rounded-[20px] pt-6 @md:pt-8 pb-2.5 @md:pb-3.5'
+                    } px-1.5 @md:px-3.5 flex flex-col items-center text-center gap-1.5 @md:gap-2 relative min-w-0 cursor-pointer transition-colors`}
                   >
-                    <div className={`absolute ${top ? '-top-7' : '-top-6'} left-1/2 -translate-x-1/2`}>
-                      <MedalLaurel rank={rank} />
+                    <div
+                      className={`absolute ${
+                        top ? '-top-4 @md:-top-7' : '-top-3.5 @md:-top-6'
+                      } left-1/2 -translate-x-1/2`}
+                    >
+                      <MedalLaurel rank={rank} compact={previewViewport === 'mobile'} />
                     </div>
                     <LeaderboardAvatar
                       photoURL={entry.account.photoURL || entry.anggotaRecord?.foto}
                       name={entry.account.nama}
-                      sizeClass={top ? 'w-16 h-16 sm:w-[82px] sm:h-[82px]' : 'w-14 h-14 sm:w-[70px] sm:h-[70px]'}
-                      textClass={top ? 'text-base sm:text-lg' : 'text-sm sm:text-base'}
+                      sizeClass={
+                        top
+                          ? 'w-11 h-11 @md:w-[80px] @md:h-[80px]'
+                          : 'w-10 h-10 @md:w-[68px] @md:h-[68px]'
+                      }
+                      textClass={top ? 'text-xs @md:text-lg' : 'text-xs @md:text-base'}
                       crimsonBackdrop
                     />
                     <div className="min-w-0 w-full space-y-0.5">
                       <div
                         className={`${
-                          top ? 'text-[13px] sm:text-[15px]' : 'text-[12px] sm:text-sm'
+                          top ? 'text-[11.5px] @md:text-[15px]' : 'text-[11px] @md:text-sm'
                         } font-extrabold mref-ink truncate leading-tight`}
                       >
                         {entry.account.nama}
                       </div>
-                      <div className="text-[10px] sm:text-[11px] mref-muted truncate">
+                      <div className="text-[9.5px] @md:text-[11px] mref-muted truncate">
                         {entry.account.ambalan || fallbackAmbalan}
                       </div>
                     </div>
-                    <div className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
-                      <Star className="w-3 h-3 mref-star-gold shrink-0" />
-                      <span>{entry.displayPoints.toLocaleString('id-ID')} Poin</span>
+                    <div className="mref-crimson-badge max-w-full inline-flex items-center justify-center gap-1 px-2 @md:px-3 py-0.5 @md:py-1 rounded-full text-[9.5px] @md:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                      <Star className="w-2.5 h-2.5 @md:w-3 @md:h-3 mref-star-gold shrink-0" />
+                      <span className="truncate">
+                        {entry.displayPoints.toLocaleString('id-ID')}
+                        <span className={previewViewport === 'mobile' ? 'hidden' : 'hidden @md:inline'}>
+                          {' '}Poin
+                        </span>
+                      </span>
                     </div>
                   </button>
                 ))}
@@ -683,7 +720,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           )}
 
           {/* 3 Separate Floating Segmented Pills — EXACT 3 REQUESTED CATEGORIES */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-1">
+          <div className="grid grid-cols-3 gap-1.5 @md:gap-2.5 pt-1">
             {(
               [
                 { id: 'poin-ambalan', label: 'Poin Ambalan', icon: Building2 },
@@ -701,11 +738,11 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     setGroupTab(tab.id);
                     setShowAllRows(false);
                   }}
-                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer min-h-[42px] ${
+                  className={`min-w-0 inline-flex items-center justify-center gap-1 @md:gap-1.5 py-2 @md:py-2.5 px-1.5 @md:px-3 rounded-full text-[10px] @md:text-xs font-bold whitespace-nowrap cursor-pointer min-h-[38px] @md:min-h-[42px] ${
                     active ? 'mref-pill-active' : 'mref-pill'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <Icon className="w-3 h-3 @md:w-3.5 @md:h-3.5 shrink-0" />
                   <span className="truncate">{tab.label}</span>
                 </button>
               );
@@ -736,29 +773,29 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                   return (
                     <div
                       key={item.nama}
-                      className={`mref-card rounded-[20px] px-4 py-3 flex items-center justify-between gap-3 ${
+                      className={`mref-card rounded-[20px] px-3 @md:px-4 py-2.5 @md:py-3 flex items-center justify-between gap-2.5 @md:gap-3 ${
                         isMyAmbalan ? 'ring-2 ring-[#9b0923]/35' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <span className="w-5 text-center text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
+                      <div className="flex items-center gap-2.5 @md:gap-3 min-w-0 flex-1">
+                        <span className="w-5 text-center text-[14px] @md:text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
                           {item.rank}
                         </span>
-                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full mref-avatar-crimson-bg ring-2 ring-white flex items-center justify-center text-xs font-extrabold shrink-0 shadow-sm">
+                        <div className="w-9 h-9 @md:w-11 @md:h-11 rounded-full mref-avatar-crimson-bg ring-2 ring-white flex items-center justify-center text-xs font-extrabold shrink-0 shadow-sm">
                           {getInitials(item.nama)}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[13.5px] sm:text-sm font-extrabold mref-ink truncate">
+                            <span className="text-[13px] @md:text-sm font-extrabold mref-ink truncate">
                               {item.nama}
                             </span>
                             {isMyAmbalan && (
-                              <span className="text-[10.5px] font-bold mref-accent shrink-0">
+                              <span className="text-[10px] @md:text-[10.5px] font-bold mref-accent shrink-0">
                                 (Ambalan Anda)
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] mref-muted tabular-nums">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] @md:text-[11px] mref-muted tabular-nums">
                             <span className="inline-flex items-center gap-1">
                               <Newspaper className="w-3 h-3 mref-accent" />
                               {item.beritaCount} berita (+{item.beritaPoints})
@@ -769,7 +806,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                         </div>
                       </div>
 
-                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap shrink-0">
+                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2 @md:px-3 py-1 @md:py-1.5 rounded-full text-[10.5px] @md:text-[11px] font-extrabold tabular-nums whitespace-nowrap shrink-0">
                         <Star className="w-3 h-3 mref-star-gold shrink-0" />
                         <span>{item.totalPoints.toLocaleString('id-ID')} Poin</span>
                       </span>
@@ -799,32 +836,32 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                     key={entry.uid}
                     type="button"
                     onClick={() => onSelectEntry?.(entry)}
-                    className={`w-full text-left mref-card-interactive rounded-[20px] px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer ${
+                    className={`w-full text-left mref-card-interactive rounded-[20px] px-3 @md:px-4 py-2.5 flex items-center justify-between gap-2.5 @md:gap-3 cursor-pointer ${
                       isMe ? 'ring-2 ring-[#9b0923]/35' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-5 text-center text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
+                    <div className="flex items-center gap-2.5 @md:gap-3 min-w-0 flex-1">
+                      <span className="w-5 text-center text-[14px] @md:text-[15px] font-extrabold mref-ink tabular-nums shrink-0">
                         {entry.displayRank}
                       </span>
                       <LeaderboardAvatar
                         photoURL={entry.account.photoURL || entry.anggotaRecord?.foto}
                         name={entry.account.nama}
-                        sizeClass="w-10 h-10 sm:w-11 sm:h-11"
+                        sizeClass="w-9 h-9 @md:w-11 @md:h-11"
                         textClass="text-xs"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-[13.5px] sm:text-sm font-extrabold mref-ink truncate">
+                          <span className="text-[13px] @md:text-sm font-extrabold mref-ink truncate">
                             {entry.account.nama}
                           </span>
                           {isMe && (
-                            <span className="text-[10.5px] font-bold mref-accent shrink-0">
+                            <span className="text-[10px] @md:text-[10.5px] font-bold mref-accent shrink-0">
                               (Anda)
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] mref-muted truncate">
+                        <div className="text-[10.5px] @md:text-[11px] mref-muted truncate">
                           {entry.account.ambalan || fallbackAmbalan}
                           {groupTab === 'tk-ambalan' && entry.ambalanCheckInCount > 0
                             ? ` · ${entry.ambalanCheckInCount} hadir`
@@ -835,8 +872,8 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                    <div className="flex items-center gap-1 @md:gap-2 shrink-0">
+                      <span className="mref-crimson-badge inline-flex items-center gap-1 px-2 @md:px-3 py-1 @md:py-1.5 rounded-full text-[10.5px] @md:text-[11px] font-extrabold tabular-nums whitespace-nowrap">
                         <Star className="w-3 h-3 mref-star-gold shrink-0" />
                         <span>{entry.displayPoints.toLocaleString('id-ID')} Poin</span>
                       </span>
@@ -849,14 +886,14 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
           )}
 
           {/* Total Footer Card (matches Screen 2 bottom card) */}
-          <div className="mref-card rounded-[20px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <BarChart3 className="w-6 h-6 mref-accent shrink-0" strokeWidth={2.4} />
-              <div className="leading-tight">
+          <div className="mref-card rounded-[20px] px-3.5 @md:px-5 py-3.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 @md:gap-3 min-w-0">
+              <BarChart3 className="w-5 h-5 @md:w-6 @md:h-6 mref-accent shrink-0" strokeWidth={2.4} />
+              <div className="leading-tight min-w-0">
                 <div className="text-[11px] font-medium mref-muted">
                   {isAmbalanTab ? 'Total Ambalan' : 'Total Anggota'}
                 </div>
-                <div className="text-[15px] sm:text-base font-extrabold mref-ink tabular-nums">
+                <div className="text-[14px] @md:text-base font-extrabold mref-ink tabular-nums truncate">
                   {isAmbalanTab
                     ? `${ambalanLeaderboard.length.toLocaleString('id-ID')} Ambalan`
                     : `${individualPool.length.toLocaleString('id-ID')} Anggota`}
@@ -864,15 +901,17 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
               {onOpenDirectory && (
                 <button
                   type="button"
                   onClick={onOpenDirectory}
-                  className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer"
+                  className="mref-pill inline-flex items-center gap-1.5 px-3 @md:px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5 mref-accent" />
-                  <span className="hidden sm:inline">Direktori</span>
+                  <span className={previewViewport === 'mobile' ? 'hidden' : 'hidden @md:inline'}>
+                    Direktori
+                  </span>
                 </button>
               )}
               {totalBaseRowsCount > 5 && (
@@ -919,7 +958,7 @@ export const MemberLeaderboardView: React.FC<MemberLeaderboardViewProps> = ({
         </div>
 
         {/* Right Column (Desktop): 3-Category Rank Summary + Activity History + Point Guide */}
-        <div className={`${previewViewport === 'desktop' ? 'xl:col-span-4' : ''} space-y-4`}>
+        <div className={`${previewViewport === 'desktop' ? '@5xl:col-span-4' : ''} space-y-4`}>
           <section className="mref-card rounded-[20px] p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>

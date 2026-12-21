@@ -304,11 +304,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 70, 50, 500, 500);
       ctx.fillStyle = '#111827';
-      ctx.font = 'bold 26px "Inter Variable", "Inter UI", "Inter", sans-serif';
+      ctx.font = 'bold 26px "One UI Sans", "One UI Sans App VF", "OneUI Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`Aplikasi Anggota ${appTitle}`, canvas.width / 2, 608);
       ctx.fillStyle = '#6B7280';
-      ctx.font = '18px "Inter Variable", "Inter UI", "Inter", sans-serif';
+      ctx.font = '18px "One UI Sans", "One UI Sans App VF", "OneUI Sans", sans-serif';
       ctx.fillText(
         data.pengaturanAgenda.namaGugusDepan || 'Pindai untuk membuka Aplikasi Anggota',
         canvas.width / 2,
@@ -1107,7 +1107,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold news-ink truncate">
-                  Aplikasi Anggota ({data.pengaturanAgenda.memberAppName || 'SIPRAM'})
+                  Aplikasi Anggota (
+                  <span className="font-sipram-brand">
+                    {data.pengaturanAgenda.memberAppName || 'SIPRAM'}
+                  </span>
+                  )
                 </h2>
                 <span
                   className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
@@ -1222,7 +1226,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold news-ink truncate">
-                  Aplikasi Organisasi ({data.pengaturanAgenda.orgAppName || data.pengaturanAgenda.memberAppName || 'SIPRAM'})
+                  Aplikasi Organisasi (
+                  <span className="font-sipram-brand">
+                    {data.pengaturanAgenda.orgAppName || data.pengaturanAgenda.memberAppName || 'SIPRAM'}
+                  </span>
+                  )
                 </h2>
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
                   Aktif

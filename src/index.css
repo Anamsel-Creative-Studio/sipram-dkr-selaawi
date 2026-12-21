@@ -1,12 +1,39 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(html:not([data-theme="light"]), html:not([data-theme="light"]) *, [data-member-theme="dark"], [data-member-theme="dark"] *));
+
+@font-face {
+  font-family: "One UI Sans";
+  src: url("/fonts/OneUISans-VF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Samsung Sharp Sans";
+  src: url("/fonts/SamsungSharpSans-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Samsung Sharp Sans";
+  src: url("/fonts/SamsungSharpSans-Bold.woff") format("woff");
+  font-weight: 500 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --font-display: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-sans: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --default-font-family: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --default-mono-font-family: "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-brand: "Samsung Sharp Sans", "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --default-font-family: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --default-mono-font-family: "One UI Sans", "One UI Sans App VF", "OneUI Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-rose-50: #fdf2f4;
   --color-rose-100: #f8dfe5;
   --color-rose-200: #eebec9;
@@ -34,7 +61,6 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     font-variant-numeric: tabular-nums lining-nums;
     color-scheme: dark;
     scroll-behavior: smooth;
@@ -49,7 +75,6 @@
 
   body {
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     font-variant-numeric: tabular-nums lining-nums;
     background-color: #0b0609;
     color: #f8fafc;
@@ -64,7 +89,6 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     letter-spacing: -0.022em;
   }
 
@@ -74,7 +98,6 @@
   input,
   textarea {
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   button,
@@ -838,45 +861,126 @@ html[data-theme="light"] .text-emerald-400 {
   color: #065f46 !important;
 }
 
-/* Keep crisp white text ONLY inside solid dark buttons, badges, Hero Banner, Camera overlay & KTA */
+/* Keep crisp white text & icons inside ALL solid colored boxes, gradients, dark overlays, and KTA */
 html[data-theme="light"] [class*="from-[#800020] to-"],
-html[data-theme="light"] [class*="from-[#800020] to-"] *,
+html[data-theme="light"] [class*="from-[#800020] to-"] :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-[#800020] to-"]:hover,
-html[data-theme="light"] [class*="from-[#800020] to-"]:hover *,
+html[data-theme="light"] [class*="from-[#800020] to-"]:hover :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-[#9b0923] to-"],
-html[data-theme="light"] [class*="from-[#9b0923] to-"] *,
+html[data-theme="light"] [class*="from-[#9b0923] to-"] :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-[#9b0923] to-"]:hover,
-html[data-theme="light"] [class*="from-[#9b0923] to-"]:hover *,
-html[data-theme="light"] [class*="from-[#A61C3C]"] .text-white,
+html[data-theme="light"] [class*="from-[#9b0923] to-"]:hover :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-[#A61C3C]"],
+html[data-theme="light"] [class*="from-[#A61C3C]"] :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-[#800020]/65"] .text-rose-100,
 html[data-theme="light"] [class*="from-[#800020]/65"].text-rose-100,
 html[data-theme="light"] [class*="from-[#800020]/45"] .text-rose-200,
+html[data-theme="light"] [class*="from-emerald-6"],
+html[data-theme="light"] [class*="from-emerald-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-emerald-7"],
+html[data-theme="light"] [class*="from-emerald-7"] :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-emerald-800"],
+html[data-theme="light"] [class*="from-emerald-800"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-amber-6"],
+html[data-theme="light"] [class*="from-amber-6"] :not(.mref-star-gold),
 html[data-theme="light"] [class*="from-amber-800"],
+html[data-theme="light"] [class*="from-amber-800"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-orange-6"],
+html[data-theme="light"] [class*="from-orange-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-blue-6"],
+html[data-theme="light"] [class*="from-blue-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-sky-6"],
+html[data-theme="light"] [class*="from-sky-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-indigo-6"],
+html[data-theme="light"] [class*="from-indigo-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-rose-6"],
+html[data-theme="light"] [class*="from-rose-6"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-rose-7"],
+html[data-theme="light"] [class*="from-rose-7"] :not(.mref-star-gold),
+html[data-theme="light"] [class*="from-purple-6"],
+html[data-theme="light"] [class*="from-purple-6"] :not(.mref-star-gold),
+html[data-theme="light"] .bg-emerald-500,
+html[data-theme="light"] .bg-emerald-500 :not(.mref-star-gold),
 html[data-theme="light"] .bg-emerald-600,
-html[data-theme="light"] .bg-emerald-600 .text-white,
+html[data-theme="light"] .bg-emerald-600 :not(.mref-star-gold),
 html[data-theme="light"] .bg-emerald-700,
-html[data-theme="light"] .bg-emerald-700 .text-white,
+html[data-theme="light"] .bg-emerald-700 :not(.mref-star-gold),
 html[data-theme="light"] .bg-emerald-700\/80,
-html[data-theme="light"] .bg-emerald-700\/80 .text-white,
-html[data-theme="light"] .bg-amber-700,
-html[data-theme="light"] .bg-amber-700 .text-white,
+html[data-theme="light"] .bg-emerald-700\/80 :not(.mref-star-gold),
+html[data-theme="light"] .bg-green-600,
+html[data-theme="light"] .bg-green-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-green-700,
+html[data-theme="light"] .bg-green-700 :not(.mref-star-gold),
+html[data-theme="light"] .bg-amber-500,
+html[data-theme="light"] .bg-amber-500 :not(.mref-star-gold),
 html[data-theme="light"] .bg-amber-600,
-html[data-theme="light"] .bg-amber-600 .text-white,
-html[data-theme="light"] .bg-rose-700,
-html[data-theme="light"] .bg-rose-700 *,
+html[data-theme="light"] .bg-amber-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-amber-700,
+html[data-theme="light"] .bg-amber-700 :not(.mref-star-gold),
+html[data-theme="light"] .bg-orange-600,
+html[data-theme="light"] .bg-orange-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-blue-500,
+html[data-theme="light"] .bg-blue-500 :not(.mref-star-gold),
+html[data-theme="light"] .bg-blue-600,
+html[data-theme="light"] .bg-blue-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-blue-700,
+html[data-theme="light"] .bg-blue-700 :not(.mref-star-gold),
+html[data-theme="light"] .bg-sky-500,
+html[data-theme="light"] .bg-sky-500 :not(.mref-star-gold),
+html[data-theme="light"] .bg-sky-600,
+html[data-theme="light"] .bg-sky-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-indigo-500,
+html[data-theme="light"] .bg-indigo-500 :not(.mref-star-gold),
+html[data-theme="light"] .bg-indigo-600,
+html[data-theme="light"] .bg-indigo-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-purple-600,
+html[data-theme="light"] .bg-purple-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-violet-600,
+html[data-theme="light"] .bg-violet-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-teal-600,
+html[data-theme="light"] .bg-teal-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-cyan-600,
+html[data-theme="light"] .bg-cyan-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-rose-500,
+html[data-theme="light"] .bg-rose-500 :not(.mref-star-gold),
 html[data-theme="light"] .bg-rose-600,
-html[data-theme="light"] .bg-rose-600 *,
+html[data-theme="light"] .bg-rose-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-rose-600\/80,
+html[data-theme="light"] .bg-rose-600\/80 :not(.mref-star-gold),
+html[data-theme="light"] .bg-rose-700,
+html[data-theme="light"] .bg-rose-700 :not(.mref-star-gold),
+html[data-theme="light"] .bg-red-500,
+html[data-theme="light"] .bg-red-500 :not(.mref-star-gold),
+html[data-theme="light"] .bg-red-600,
+html[data-theme="light"] .bg-red-600 :not(.mref-star-gold),
+html[data-theme="light"] .bg-red-700,
+html[data-theme="light"] .bg-red-700 :not(.mref-star-gold),
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-slate-800 :not(.mref-star-gold),
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-slate-900 :not(.mref-star-gold),
 html[data-theme="light"] .bg-\[\#800020\],
-html[data-theme="light"] .bg-\[\#800020\] *,
+html[data-theme="light"] .bg-\[\#800020\] :not(.mref-star-gold),
 html[data-theme="light"] .bg-\[\#9b0923\],
-html[data-theme="light"] .bg-\[\#9b0923\] *,
+html[data-theme="light"] .bg-\[\#9b0923\] :not(.mref-star-gold),
 html[data-theme="light"] .bg-\[\#9b0923\]:hover,
-html[data-theme="light"] .bg-\[\#9b0923\]:hover *,
+html[data-theme="light"] .bg-\[\#9b0923\]:hover :not(.mref-star-gold),
+html[data-theme="light"] .bg-\[\#b4102e\],
+html[data-theme="light"] .bg-\[\#b4102e\] :not(.mref-star-gold),
+html[data-theme="light"] .bg-\[\#be1234\],
+html[data-theme="light"] .bg-\[\#be1234\] :not(.mref-star-gold),
+html[data-theme="light"] .bg-\[\#A61C3C\],
+html[data-theme="light"] .bg-\[\#A61C3C\] :not(.mref-star-gold),
 html[data-theme="light"] .bg-\[\#C81E4B\],
-html[data-theme="light"] .bg-\[\#C81E4B\] *,
+html[data-theme="light"] .bg-\[\#C81E4B\] :not(.mref-star-gold),
+html[data-theme="light"] .bg-\[\#059669\],
+html[data-theme="light"] .bg-\[\#059669\] :not(.mref-star-gold),
 html[data-theme="light"] .bg-black\/55,
-html[data-theme="light"] .from-black\/80 .text-white,
+html[data-theme="light"] [class*="bg-black/6"],
+html[data-theme="light"] [class*="bg-black/6"] *,
+html[data-theme="light"] [class*="bg-black/7"],
+html[data-theme="light"] [class*="bg-black/7"] *,
+html[data-theme="light"] [class*="from-black/"] .text-white,
 html[data-theme="light"] [role="tab"][aria-selected="true"],
 html[data-theme="light"] [role="tab"][aria-selected="true"] *,
 html[data-theme="light"] [style*="linear-gradient"],
@@ -888,15 +992,75 @@ html[data-theme="light"] [style*="linear-gradient"] .text-rose-200 {
   color: #ffffff !important;
 }
 
-/* Also ensure dark mode icons and labels inside solid crimson backgrounds stay pure white */
+/* Also ensure dark mode text & icons inside solid colored boxes & gradients stay pure white */
 html:not([data-theme="light"]) .bg-\[\#9b0923\],
-html:not([data-theme="light"]) .bg-\[\#9b0923\] *,
+html:not([data-theme="light"]) .bg-\[\#9b0923\] :not(.mref-star-gold),
 html:not([data-theme="light"]) [class*="from-[#9b0923] to-"],
-html:not([data-theme="light"]) [class*="from-[#9b0923] to-"] *,
+html:not([data-theme="light"]) [class*="from-[#9b0923] to-"] :not(.mref-star-gold),
 html:not([data-theme="light"]) .bg-\[\#800020\],
-html:not([data-theme="light"]) .bg-\[\#800020\] *,
+html:not([data-theme="light"]) .bg-\[\#800020\] :not(.mref-star-gold),
 html:not([data-theme="light"]) [class*="from-[#800020] to-"],
-html:not([data-theme="light"]) [class*="from-[#800020] to-"] * {
+html:not([data-theme="light"]) [class*="from-[#800020] to-"] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-\[\#b4102e\],
+html:not([data-theme="light"]) .bg-\[\#b4102e\] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-\[\#be1234\],
+html:not([data-theme="light"]) .bg-\[\#be1234\] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-\[\#A61C3C\],
+html:not([data-theme="light"]) .bg-\[\#A61C3C\] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-\[\#C81E4B\],
+html:not([data-theme="light"]) .bg-\[\#C81E4B\] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-\[\#059669\],
+html:not([data-theme="light"]) .bg-\[\#059669\] :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-emerald-500,
+html:not([data-theme="light"]) .bg-emerald-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-emerald-600,
+html:not([data-theme="light"]) .bg-emerald-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-emerald-700,
+html:not([data-theme="light"]) .bg-emerald-700 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-green-600,
+html:not([data-theme="light"]) .bg-green-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-amber-500,
+html:not([data-theme="light"]) .bg-amber-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-amber-600,
+html:not([data-theme="light"]) .bg-amber-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-amber-700,
+html:not([data-theme="light"]) .bg-amber-700 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-orange-600,
+html:not([data-theme="light"]) .bg-orange-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-blue-500,
+html:not([data-theme="light"]) .bg-blue-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-blue-600,
+html:not([data-theme="light"]) .bg-blue-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-blue-700,
+html:not([data-theme="light"]) .bg-blue-700 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-sky-500,
+html:not([data-theme="light"]) .bg-sky-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-sky-600,
+html:not([data-theme="light"]) .bg-sky-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-indigo-500,
+html:not([data-theme="light"]) .bg-indigo-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-indigo-600,
+html:not([data-theme="light"]) .bg-indigo-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-purple-600,
+html:not([data-theme="light"]) .bg-purple-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-violet-600,
+html:not([data-theme="light"]) .bg-violet-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-teal-600,
+html:not([data-theme="light"]) .bg-teal-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-cyan-600,
+html:not([data-theme="light"]) .bg-cyan-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-rose-500,
+html:not([data-theme="light"]) .bg-rose-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-rose-600,
+html:not([data-theme="light"]) .bg-rose-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-rose-700,
+html:not([data-theme="light"]) .bg-rose-700 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-red-500,
+html:not([data-theme="light"]) .bg-red-500 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-red-600,
+html:not([data-theme="light"]) .bg-red-600 :not(.mref-star-gold),
+html:not([data-theme="light"]) .bg-red-700,
+html:not([data-theme="light"]) .bg-red-700 :not(.mref-star-gold) {
   color: #ffffff !important;
 }
 
@@ -1022,6 +1186,20 @@ html:not([data-theme="light"]) .ramya-logo-white {
 }
 html:not([data-theme="light"]) .ramya-logo-white.inline-flex {
   display: inline-flex;
+}
+
+/* Portal-scoped dual-asset logo adaptation following [data-member-theme] */
+.member-ref-shell[data-member-theme="light"] .mref-logo-color {
+  display: block;
+}
+.member-ref-shell[data-member-theme="light"] .mref-logo-white {
+  display: none;
+}
+.member-ref-shell[data-member-theme="dark"] .mref-logo-color {
+  display: none;
+}
+.member-ref-shell[data-member-theme="dark"] .mref-logo-white {
+  display: block;
 }
 
 /* Shiny Logo Loading Animation (no background box) */
@@ -1977,7 +2155,6 @@ html[data-theme="light"] .ios27-notif-stack-hint {
   --mref-bronze-bg: #cd7f42;
   --mref-star-gold: #ffd23f;
   font-family: var(--font-sans);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -2836,7 +3013,7 @@ html[data-member-active-theme="light"] .glass-modal-panel .border-white\/15 {
   border-color: rgba(148, 163, 184, 0.32) !important;
 }
 
-html[data-member-active-theme="light"] .glass-modal-panel .text-white:not([class*="bg-[#800020]"]):not([class*="bg-[#9b0923]"]):not([class*="from-[#800020]"]):not([class*="bg-gradient-"]):not([class*="bg-emerald-"]) {
+html[data-member-active-theme="light"] .glass-modal-panel .text-white:not([class*="bg-[#800020]"]):not([class*="bg-[#9b0923]"]):not([class*="bg-[#b4102e]"]):not([class*="bg-[#be1234]"]):not([class*="from-[#800020]"]):not([class*="bg-gradient-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-blue-"]):not([class*="bg-sky-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-indigo-"]):not([class*="bg-violet-"]):not([class*="bg-purple-"]):not([class*="bg-slate-8"]):not([class*="bg-slate-9"]) {
   color: #0f172a !important;
 }
 
@@ -2861,7 +3038,55 @@ html[data-member-active-theme="light"] .glass-modal-panel .text-\[\#ff455f\] {
   color: #9b0923 !important;
 }
 
-/* Global Inter UI enforcement for every element, letter, and number without exception */
+/* Sharp contrast for tinted status pills & solid colored boxes in member/org shell */
+.member-ref-shell :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-amber-500, .bg-amber-600, .bg-amber-700, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-sky-500, .bg-sky-600, .bg-indigo-500, .bg-indigo-600, .bg-rose-500, .bg-rose-600, .bg-rose-700, .bg-red-500, .bg-red-600, .bg-violet-600, .bg-purple-600, .bg-teal-600, .bg-orange-600, .bg-\[\#9b0923\], .bg-\[\#800020\], .bg-\[\#b4102e\], .bg-\[\#be1234\], .bg-\[\#A61C3C\]),
+.member-ref-shell :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-amber-500, .bg-amber-600, .bg-amber-700, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-sky-500, .bg-sky-600, .bg-indigo-500, .bg-indigo-600, .bg-rose-500, .bg-rose-600, .bg-rose-700, .bg-red-500, .bg-red-600, .bg-violet-600, .bg-purple-600, .bg-teal-600, .bg-orange-600, .bg-\[\#9b0923\], .bg-\[\#800020\], .bg-\[\#b4102e\], .bg-\[\#be1234\], .bg-\[\#A61C3C\]) :not(.mref-star-gold) {
+  color: #ffffff !important;
+}
+
+.member-ref-shell[data-member-theme="light"] .bg-emerald-500\/15 {
+  color: #047857 !important;
+}
+
+.member-ref-shell[data-member-theme="light"] .bg-amber-500\/15 {
+  color: #b45309 !important;
+}
+
+.member-ref-shell[data-member-theme="light"] .bg-sky-500\/12,
+.member-ref-shell[data-member-theme="light"] .bg-sky-500\/15 {
+  color: #0369a1 !important;
+}
+
+.member-ref-shell[data-member-theme="light"] .bg-blue-500\/15 {
+  color: #1d4ed8 !important;
+}
+
+.member-ref-shell[data-member-theme="light"] .bg-rose-500\/15 {
+  color: #9b0923 !important;
+}
+
+.member-ref-shell[data-member-theme="dark"] .bg-emerald-500\/15 {
+  color: #6ee7b7 !important;
+}
+
+.member-ref-shell[data-member-theme="dark"] .bg-amber-500\/15 {
+  color: #fcd34d !important;
+}
+
+.member-ref-shell[data-member-theme="dark"] .bg-sky-500\/12,
+.member-ref-shell[data-member-theme="dark"] .bg-sky-500\/15 {
+  color: #7dd3fc !important;
+}
+
+.member-ref-shell[data-member-theme="dark"] .bg-blue-500\/15 {
+  color: #93c5fd !important;
+}
+
+.member-ref-shell[data-member-theme="dark"] .bg-rose-500\/15 {
+  color: #fda4af !important;
+}
+
+/* Global One UI Sans enforcement for every element, letter, and number — except .font-sipram-brand */
 :root,
 html,
 body,
@@ -2879,7 +3104,6 @@ svg,
 svg text,
 svg tspan {
   font-family: var(--font-sans) !important;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -2890,8 +3114,14 @@ input::placeholder,
 textarea::placeholder,
 body *::placeholder {
   font-family: var(--font-sans) !important;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Exclusive Samsung Sharp Sans wordmark font ONLY for SIPRAM branding */
+html body .font-sipram-brand,
+html body .font-sipram-brand * {
+  font-family: var(--font-brand) !important;
+  letter-spacing: -0.02em;
 }
 
 /* ============================================================

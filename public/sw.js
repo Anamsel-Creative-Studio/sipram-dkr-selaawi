@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'sipram-pwa-v3';
+const CACHE_VERSION = 'sipram-pwa-v5';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,9 @@ const SHELL_ASSETS = [
   '/icon-512.png',
   '/apple-touch-icon.png',
   '/icon.svg',
+  '/fonts/OneUISans-VF.ttf',
+  '/fonts/SamsungSharpSans-Regular.woff',
+  '/fonts/SamsungSharpSans-Bold.woff',
 ];
 
 self.addEventListener('install', (event) => {
@@ -63,7 +66,7 @@ self.addEventListener('fetch', (event) => {
   // Static assets: stale-while-revalidate
   const isStaticAsset =
     url.pathname.startsWith('/assets/') ||
-    /\.(?:js|css|png|jpg|jpeg|svg|webp|woff2?|json)$/i.test(url.pathname);
+    /\.(?:js|css|png|jpg|jpeg|svg|webp|woff2?|ttf|json)$/i.test(url.pathname);
 
   if (isStaticAsset) {
     event.respondWith(

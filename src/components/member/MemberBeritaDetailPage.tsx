@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Share2, User as UserIcon } from 'lucide-react';
 import { BeritaItem } from '../../types/sipramuka';
 import { resolveBeritaSumber } from '../../utils/activityPoints';
 import { EditorialCoverImage } from '../shared/EditorialChrome';
+import { MemberPortalFooter, MemberPortalFooterProps } from './MemberPortalFooter';
 
 interface MemberBeritaDetailPageProps {
   article: BeritaItem;
@@ -14,6 +15,7 @@ interface MemberBeritaDetailPageProps {
   onShareArticle: (article: BeritaItem) => void;
   headerRight?: React.ReactNode;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
+  footerProps?: Omit<MemberPortalFooterProps, 'gugusDepanName' | 'previewViewport'>;
 }
 
 function coerceDateString(value: unknown): string {
@@ -85,6 +87,7 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
   onShareArticle,
   headerRight,
   previewViewport = 'desktop',
+  footerProps,
 }) => {
   const isDesktopLayout = previewViewport === 'desktop';
   const safeRelatedArticles = Array.isArray(relatedArticles) ? relatedArticles.filter(Boolean) : [];
@@ -104,25 +107,27 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Top Article Navigation Strip */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={onBack}
-          className="mref-pill inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          className="mref-pill inline-flex items-center gap-1.5 @md:gap-2 px-3 @md:px-4 py-2 min-h-[40px] @md:min-h-[44px] rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 mref-accent shrink-0" />
           <span>{backLabel}</span>
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onShareArticle(article)}
-            className="mref-icon-btn inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            className="mref-icon-btn inline-flex items-center gap-1.5 px-3 @md:px-3.5 py-2 min-h-[40px] @md:min-h-[44px] rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
             aria-label="Bagikan berita"
           >
             <Share2 className="w-3.5 h-3.5 mref-accent shrink-0" />
-            <span>Bagikan</span>
+            <span className={previewViewport === 'mobile' ? 'hidden' : 'hidden @md:inline'}>
+              Bagikan
+            </span>
           </button>
           {headerRight}
         </div>
@@ -131,13 +136,13 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
       {/* Main 2-Column Editorial Page Grid */}
       <div
         className={`grid grid-cols-1 ${
-          isDesktopLayout ? 'xl:grid-cols-12 xl:gap-7' : ''
+          isDesktopLayout ? '@5xl:grid-cols-12 @5xl:gap-7' : ''
         } gap-6 items-start`}
       >
         {/* Primary Article Column */}
         <article
           className={`${
-            isDesktopLayout ? 'xl:col-span-8' : ''
+            isDesktopLayout ? '@5xl:col-span-8' : ''
           } mref-card rounded-[20px] overflow-hidden min-w-0`}
         >
           {/* Article Cover Image */}
@@ -234,7 +239,7 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
         {safeRelatedArticles.length > 0 && (
           <aside
             className={`${
-              isDesktopLayout ? 'xl:col-span-4 xl:sticky xl:top-6' : ''
+              isDesktopLayout ? '@5xl:col-span-4 @5xl:sticky @5xl:top-6' : ''
             } space-y-3 min-w-0`}
           >
             <div className="flex items-center justify-between px-1">
@@ -248,7 +253,15 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-3">
+            <div
+              className={`grid grid-cols-1 ${
+                isDesktopLayout
+                  ? '@2xl:grid-cols-2 @5xl:grid-cols-1'
+                  : previewViewport === 'tablet'
+                    ? 'grid-cols-2'
+                    : ''
+              } gap-3`}
+            >
               {safeRelatedArticles.map((item) => (
                 <button
                   key={item.id}
@@ -280,6 +293,13 @@ export const MemberBeritaDetailPage: React.FC<MemberBeritaDetailPageProps> = ({
           </aside>
         )}
       </div>
+
+      <MemberPortalFooter
+        {...footerProps}
+        gugusDepanName={gugusDepanName}
+        previewViewport={previewViewport}
+        onOpenHome={footerProps?.onOpenHome ?? onBack}
+      />
     </div>
   );
 };

@@ -271,7 +271,7 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
 
         <text
           fill={palette.ringText}
-          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontFamily="'One UI Sans', 'One UI Sans App VF', 'OneUI Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
           fontWeight="800"
           fontSize="4.7"
           letterSpacing="0.8"
@@ -289,7 +289,7 @@ const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
           stroke={palette.numStroke}
           strokeWidth="0.6"
           paintOrder="stroke"
-          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontFamily="'One UI Sans', 'One UI Sans App VF', 'OneUI Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
           fontWeight="900"
           fontSize={rank === 1 ? '21' : '19'}
         >

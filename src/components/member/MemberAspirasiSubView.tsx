@@ -323,7 +323,7 @@ export const MemberAspirasiSubView: React.FC<MemberAspirasiSubViewProps> = ({
         <p className="text-[11.5px] mref-muted">{meta.desc}</p>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold mref-ink-secondary mb-1">
                 Kategori

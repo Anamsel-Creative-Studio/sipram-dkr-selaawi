@@ -526,7 +526,7 @@ export const KelolaWebsiteSection: React.FC<KelolaWebsiteSectionProps> = ({
               alt={appName}
               className="h-7 w-auto object-contain shrink-0"
             />
-            <span className="text-[17px] font-bold tracking-tight">
+            <span className="font-sipram-brand text-[17px] font-bold tracking-tight">
               {appName}
             </span>
           </button>
@@ -1679,7 +1679,9 @@ export const KelolaWebsiteSection: React.FC<KelolaWebsiteSectionProps> = ({
                   SP
                 </span>
                 <div className="leading-tight">
-                  <div className="text-xs font-bold">{appName} · {gugusDepan}</div>
+                  <div className="text-xs font-bold">
+                    <span className="font-sipram-brand">{appName}</span> · {gugusDepan}
+                  </div>
                   <div className={`text-[11px] ${quietMetaCls}`}>
                     Kwartir Cabang Garut, Jawa Barat
                   </div>
@@ -1737,7 +1739,10 @@ export const KelolaWebsiteSection: React.FC<KelolaWebsiteSectionProps> = ({
           </div>
 
           <div className={`pt-3.5 border-t ${dividerCls} flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] ${quietMetaCls}`}>
-            <span>&copy; {new Date().getFullYear()} {appName} · {gugusDepan}</span>
+            <div className="text-center sm:text-left space-y-0.5">
+              <div>©2026 <span className="font-sipram-brand">SIPRAM</span> DKR Selaawi, All Right Reserved</div>
+              <div className="text-[10.5px] opacity-85">Developed by Anamsel Creative Studio</div>
+            </div>
             <span>Privasi · Ketentuan · Bantuan</span>
           </div>
         </div>

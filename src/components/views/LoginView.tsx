@@ -460,7 +460,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   isLight ? 'text-slate-900' : 'text-white'
                 }`}
               >
-                Masuk ke SIPRAM
+                Masuk ke <span className="font-sipram-brand">SIPRAM</span>
               </h1>
               <p className={`text-xs mt-1 ${isLight ? 'text-slate-500' : 'text-[#B894A1]'}`}>
                 Gunakan username/email dan password Anda.
@@ -766,11 +766,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
       </div>
 
       <footer
-        className={`relative z-10 text-center text-[11px] pb-2 ${
+        className={`relative z-10 text-center text-[11px] pb-2 space-y-0.5 ${
           isLight ? 'text-slate-500' : 'text-[#9C7683]'
         }`}
       >
-        © 2026 Anamsel Creative Studio. All rights reserved.
+        <div>©2026 <span className="font-sipram-brand">SIPRAM</span> DKR Selaawi, All Right Reserved</div>
+        <div className="text-[10.5px] opacity-85">Developed by Anamsel Creative Studio</div>
       </footer>
     </div>
   );

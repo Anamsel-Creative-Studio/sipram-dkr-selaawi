@@ -237,10 +237,10 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header & Summary */}
-      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-4 @md:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base sm:text-lg font-extrabold mref-ink">
+          <div className="min-w-0">
+            <h3 className="text-base @md:text-lg font-extrabold mref-ink">
               Buku Saku SKU, TKK &amp; Diklat
             </h3>
             <p className="text-xs mref-muted">
@@ -251,7 +251,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             <button
               type="button"
               onClick={() => setIsFormOpen(true)}
-              className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
+              className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Ajukan Uji SKU/TKK</span>
@@ -259,20 +259,26 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 tabular-nums">
-          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
-            <div className="text-[10.5px] font-semibold mref-muted">Program SKU/TKK</div>
-            <div className="text-lg sm:text-xl font-extrabold mref-ink mt-0.5">
+        <div className="grid grid-cols-3 gap-2 @md:gap-2.5 tabular-nums">
+          <div className="rounded-[20px] mref-surface-muted p-2.5 @md:p-3 text-center">
+            <div className="text-[10px] @md:text-[10.5px] font-semibold mref-muted leading-tight">
+              Program SKU/TKK
+            </div>
+            <div className="text-base @md:text-xl font-extrabold mref-ink mt-0.5">
               {karierList.length}
             </div>
           </div>
-          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
-            <div className="text-[10.5px] font-semibold mref-muted">Rata Progres</div>
-            <div className="text-lg sm:text-xl font-extrabold mref-accent mt-0.5">{avgProgres}%</div>
+          <div className="rounded-[20px] mref-surface-muted p-2.5 @md:p-3 text-center">
+            <div className="text-[10px] @md:text-[10.5px] font-semibold mref-muted leading-tight">
+              Rata Progres
+            </div>
+            <div className="text-base @md:text-xl font-extrabold mref-accent mt-0.5">{avgProgres}%</div>
           </div>
-          <div className="rounded-[20px] mref-surface-muted p-3 text-center">
-            <div className="text-[10.5px] font-semibold mref-muted">Riwayat Diklat</div>
-            <div className="text-lg sm:text-xl font-extrabold mref-ink mt-0.5">
+          <div className="rounded-[20px] mref-surface-muted p-2.5 @md:p-3 text-center">
+            <div className="text-[10px] @md:text-[10.5px] font-semibold mref-muted leading-tight">
+              Riwayat Diklat
+            </div>
+            <div className="text-base @md:text-xl font-extrabold mref-ink mt-0.5">
               {diklatList.length}
             </div>
           </div>
@@ -280,7 +286,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
       </section>
 
       {/* Buku Saku SKU Interaktif */}
-      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-4 @md:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 mref-accent shrink-0" />
@@ -456,7 +462,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`p-4 sm:px-5 space-y-2.5 ${idx < karierList.length - 1 ? 'mref-divider' : ''}`}
+                  className={`p-4 @md:px-5 space-y-2.5 ${idx < karierList.length - 1 ? 'mref-divider' : ''}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -534,7 +540,7 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
             {diklatList.map((d, idx) => (
               <div
                 key={d.id}
-                className={`p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 ${
+                className={`p-4 @md:px-5 flex flex-wrap items-center justify-between gap-3 ${
                   idx < diklatList.length - 1 ? 'mref-divider' : ''
                 }`}
               >
@@ -719,15 +725,15 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-4 @md:p-6 space-y-4">
         <div>
-          <h3 className="text-base sm:text-lg font-extrabold mref-ink">Status Iuran &amp; Kas Anggota</h3>
+          <h3 className="text-base @md:text-lg font-extrabold mref-ink">Status Iuran &amp; Kas Anggota</h3>
           <p className="text-xs mref-muted">
             Riwayat iuran rutin, kontribusi kegiatan, dan informasi rekening organisasi
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 tabular-nums">
+        <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5 tabular-nums">
           <div className="rounded-[20px] mref-surface-muted p-3.5">
             <div className="text-[10.5px] font-semibold mref-muted">Total Lunas</div>
             <div className="text-base font-extrabold text-emerald-600 mt-0.5">
@@ -786,7 +792,7 @@ export const MemberIuranSubView: React.FC<MemberIuranSubViewProps> = ({
             {iuranList.map((item, idx) => (
               <div
                 key={item.id}
-                className={`p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 ${
+                className={`p-4 @md:px-5 flex flex-wrap items-center justify-between gap-3 ${
                   idx < iuranList.length - 1 ? 'mref-divider' : ''
                 }`}
               >
@@ -1018,17 +1024,17 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
 
   return (
     <div className="space-y-4">
-      <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
+      <section className="mref-card rounded-[20px] p-4 @md:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base sm:text-lg font-extrabold mref-ink">
+          <div className="min-w-0">
+            <h3 className="text-base @md:text-lg font-extrabold mref-ink">
               Inventaris &amp; Peminjaman Sanggar
             </h3>
             <p className="text-xs mref-muted">
               Cek ketersediaan perlengkapan dan ajukan peminjaman untuk kegiatan
             </p>
           </div>
-          <span className="mref-cat-chip px-3 py-1 rounded-full text-[11px] font-bold tabular-nums">
+          <span className="mref-cat-chip px-3 py-1 rounded-full text-[11px] font-bold tabular-nums shrink-0">
             {inventaris.length} Jenis Alat
           </span>
         </div>
@@ -1059,7 +1065,7 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
             {myBorrowings.map((p, idx) => (
               <div
                 key={p.id}
-                className={`p-4 sm:px-5 flex flex-wrap items-center justify-between gap-2 ${
+                className={`p-4 @md:px-5 flex flex-wrap items-center justify-between gap-2 ${
                   idx < myBorrowings.length - 1 ? 'mref-divider' : ''
                 }`}
               >
@@ -1090,9 +1096,9 @@ export const MemberInventarisSubView: React.FC<MemberInventarisSubViewProps> = (
       )}
 
       {/* Katalog Perlengkapan */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
         {filteredCatalog.length === 0 ? (
-          <div className="sm:col-span-2 mref-card rounded-[20px] p-8 text-center space-y-1.5">
+          <div className="@2xl:col-span-2 mref-card rounded-[20px] p-8 text-center space-y-1.5">
             <Package className="w-7 h-7 mx-auto mref-muted opacity-70" />
             <div className="text-sm font-extrabold mref-ink">Barang tidak ditemukan</div>
           </div>

@@ -25,6 +25,9 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
           'logo-ramya-color.png',
           'logo-ramya-white.png',
+          'fonts/OneUISans-VF.ttf',
+          'fonts/SamsungSharpSans-Regular.woff',
+          'fonts/SamsungSharpSans-Bold.woff',
         ],
         workbox: {
           cleanupOutdatedCaches: true,
@@ -39,7 +42,9 @@ export default defineConfig(() => {
             'apple-touch-icon.png',
             'assets/index-*.{js,css}',
             'assets/vendor-react-*.js',
-            'assets/inter-latin-wght-normal-*.woff2',
+            'fonts/OneUISans-VF.ttf',
+            'fonts/SamsungSharpSans-Regular.woff',
+            'fonts/SamsungSharpSans-Bold.woff',
           ],
           globIgnores: ['**/assets/aistudio/**', '**/*.wasm', '**/*.onnx', '**/ort*.js', '**/ort*.mjs'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -58,7 +63,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/assets\/.*\.woff2$/i,
+              urlPattern: /\.(?:woff2?|ttf|otf)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'app-local-fonts',

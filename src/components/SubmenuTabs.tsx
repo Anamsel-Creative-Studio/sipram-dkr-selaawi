@@ -134,7 +134,7 @@ export const SubmenuTabs: React.FC<SubmenuTabsProps> = ({
                 whileTap={{ scale: 0.96 }}
                 transition={IOS_SPRING}
                 onClick={() => onSelectSubmenu(menu.id, sub.id)}
-                className={`relative inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`relative min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'news-nav-btn-active text-white'
                     : 'news-ink-secondary hover:news-ink hover:bg-slate-500/10'

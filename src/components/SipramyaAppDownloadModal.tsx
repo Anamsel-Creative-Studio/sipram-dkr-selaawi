@@ -494,7 +494,6 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
 }) => {
   const [installGuidePlatform, setInstallGuidePlatform] = useState<InstallPlatform | null>(null);
   const orgName = (organizationName || '').trim() || 'DKR Selaawi';
-  const currentYear = new Date().getFullYear();
 
   const resolvedDownloadUrl = resolveDownloadAppUrl(appUrl);
 
@@ -566,7 +565,7 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
             <div className="flex items-center gap-3">
               <RamyaLogo className="h-10 w-auto object-contain shrink-0" />
               <div className="min-w-0">
-                <div className="text-base font-bold tracking-tight text-white leading-tight">
+                <div className="font-sipram-brand text-base font-bold tracking-tight text-white leading-tight">
                   SIPRAM
                 </div>
                 <div className="text-xs text-[#B894A1] truncate">{orgName}</div>
@@ -675,8 +674,9 @@ export const SipramyaDownloadCard: React.FC<SipramyaDownloadCardProps> = ({
 
         {/* Bar Hak Cipta Bawah */}
         <div className="border-t border-[#3D1A26] bg-[#16070C] px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#9C7683]">
-          <div>
-            &copy; {currentYear} {orgName}. Seluruh hak cipta dilindungi.
+          <div className="space-y-0.5">
+            <div>©2026 <span className="font-sipram-brand">SIPRAM</span> DKR Selaawi, All Right Reserved</div>
+            <div className="text-[10.5px] opacity-85">Developed by Anamsel Creative Studio</div>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
