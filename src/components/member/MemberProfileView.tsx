@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Award,
   Box,
   CalendarDays,
   ChevronRight,
@@ -160,15 +159,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   onOpenTentang,
   onSignOutOrBack,
 }) => {
-  const rankDisplay =
-    typeof rank === 'number'
-      ? `#${rank}`
-      : String(rank).trim() && String(rank).trim() !== '-'
-        ? String(rank).startsWith('#')
-          ? String(rank)
-          : `#${rank}`
-        : undefined;
-
   const menuGroups: ProfileMenuGroup[] = [
     {
       id: 'identitas',
@@ -245,22 +235,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           desc: 'Katalog perlengkapan & peminjaman alat',
           icon: Box,
           onClick: onOpenInventaris,
-        },
-        {
-          id: 'prestasi',
-          title: 'Papan Peringkat',
-          desc: 'Lihat leaderboard & posisi keaktifan Anda',
-          icon: Award,
-          trailingText: rankDisplay,
-          onClick: onOpenLeaderboard,
-        },
-        {
-          id: 'kegiatan',
-          title: 'Riwayat Kegiatan',
-          desc: 'Agenda, tiket QR & unduh E-Sertifikat',
-          icon: CalendarDays,
-          trailingText: kegiatanCount > 0 ? String(kegiatanCount) : undefined,
-          onClick: onOpenRiwayatKegiatan,
         },
       ],
     },

@@ -594,6 +594,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [selectedPreviewKey, setSelectedPreviewKey] = useState<string>(initialProfileKey);
   const [profileSubView, setProfileSubView] =
     useState<MemberProfileSubView>(initialProfileSubView);
+  const [settingsScreen, setSettingsScreen] = useState<
+    'root' | 'account-hub' | 'personal-info' | 'security'
+  >('root');
   const [accountSearch, setAccountSearch] = useState('');
   const [copiedNta, setCopiedNta] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -689,6 +692,12 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   useEffect(() => {
     setProfileSubView(initialProfileSubView);
   }, [initialProfileSubView]);
+
+  useEffect(() => {
+    if (profileSubView !== 'pengaturan') {
+      setSettingsScreen('root');
+    }
+  }, [profileSubView]);
 
   useEffect(() => {
     setSettingsUsername(authUser?.username ?? memberProfile?.username ?? '');
@@ -1768,7 +1777,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         ...(memberProfile?.username ? { username: memberProfile.username } : {}),
         email: firebaseUser?.email || memberProfile?.email || '',
         nama: cleanNama,
-        photoURL: firebaseUser?.photoURL || memberProfile?.photoURL || undefined,
+        photoURL: memberProfile?.photoURL ?? firebaseUser?.photoURL ?? undefined,
         nta: resolvedNta || undefined,
         anggotaId: resolvedAnggotaId,
         gender,
@@ -2896,12 +2905,24 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       <button
         type="button"
-        onClick={() => setIsDownloadModalOpen(true)}
-        className="mref-icon-btn w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer lg:hidden"
-        title={`Unduh Aplikasi ${memberAppName}`}
-        aria-label={`Unduh Aplikasi ${memberAppName}`}
+        onClick={() => {
+          setActiveTab('profil');
+          setProfileSubView('data-anggota');
+        }}
+        className="w-9 h-9 rounded-full overflow-hidden border border-[var(--mref-hairline)] bg-gradient-to-br from-[#800020] to-[#4C0519] flex items-center justify-center text-white text-xs font-bold cursor-pointer shadow-sm hover:opacity-90 transition-opacity shrink-0"
+        title="Buka Profil & Data Diri"
+        aria-label="Buka Profil & Data Diri"
       >
-        <Download className="w-4 h-4 mref-accent" />
+        {activeProfile?.photoURL ? (
+          <img
+            src={activeProfile.photoURL}
+            alt={activeProfile.nama || 'Profil'}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span>{getInitials(activeProfile?.nama || authUser?.username || 'AG')}</span>
+        )}
       </button>
 
       {isPreviewMode && !embeddedInAdmin && (
@@ -2948,6 +2969,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
           type="button"
           onClick={() => {
             setIsEditingProfile(false);
+            setSettingsScreen('root');
             setProfileSubView('menu');
           }}
           className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer"
@@ -2975,6 +2997,9 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
               type="button"
               onClick={() => {
                 setIsEditingProfile(false);
+                if (item.id === 'pengaturan') {
+                  setSettingsScreen('root');
+                }
                 setProfileSubView(item.id);
               }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
@@ -2989,19 +3014,26 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
       {/* SUB-HALAMAN 1: DATA DIRI / DATA ANGGOTA */}
       {profileSubView === 'data-anggota' && (
-        <section className="mref-card rounded-[20px] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 mref-divider flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base sm:text-lg font-extrabold mref-ink">Data Diri Anggota</h3>
-              <p className="text-xs mref-muted">
-                Informasi identitas, data pribadi, alamat, dan keaktifan anggota
-              </p>
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-0.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                <UserIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                  Data Diri Anggota
+                </h3>
+                <p className="text-xs mref-muted truncate">
+                  Foto profil, informasi identitas, data pribadi, alamat, dan keaktifan anggota
+                </p>
+              </div>
             </div>
             {!isGuestPreview && !isEditingProfile && (
               <button
                 type="button"
                 onClick={() => setIsEditingProfile(true)}
-                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer"
+                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Ubah Data</span>
@@ -3009,260 +3041,459 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             )}
           </div>
 
-          <div className="p-5 sm:p-6 space-y-5">
-            {isEditingProfile && !isGuestPreview ? (
-              <form onSubmit={handleSaveOnboardingOrProfile} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Nama Lengkap
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={nama}
-                      onChange={(e) => setNama(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      No. HP / WhatsApp
-                    </label>
-                    <input
-                      type="tel"
-                      value={noTelepon}
-                      onChange={(e) => setNoTelepon(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Gender
-                    </label>
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value as GenderCode)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    >
-                      <option value="Pa">Putra (Pa)</option>
-                      <option value="Pi">Putri (Pi)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Golongan
-                    </label>
-                    <select
-                      value={golongan}
-                      onChange={(e) =>
-                        setGolongan(
-                          e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
-                        )
-                      }
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    >
-                      <option value="Siaga">Siaga</option>
-                      <option value="Penggalang">Penggalang</option>
-                      <option value="Penegak">Penegak</option>
-                      <option value="Pandega">Pandega</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Tingkatan SKU
-                    </label>
-                    <select
-                      value={tingkatan}
-                      onChange={(e) =>
-                        setTingkatan(
-                          e.target.value as 'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
-                        )
-                      }
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    >
-                      <option value="Calon">Calon</option>
-                      <option value="Bantara">Bantara</option>
-                      <option value="Laksana">Laksana</option>
-                      <option value="Garuda">Garuda</option>
-                      <option value="-">-</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Ambalan / Satuan
-                    </label>
-                    <select
-                      value={ambalan}
-                      onChange={(e) => setAmbalan(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    >
-                      {organisasiOptions.map((orgName) => (
-                        <option key={orgName} value={orgName}>
-                          {orgName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Pangkalan
-                    </label>
-                    <input
-                      type="text"
-                      value={pangkalan}
-                      onChange={(e) => setPangkalan(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      No. NTA
-                    </label>
-                    <input
-                      type="text"
-                      value={nta}
-                      onChange={(e) => setNta(e.target.value)}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
-                </div>
+          <div className="space-y-5">
+            {(() => {
+              const groupedCardCls =
+                'rounded-[20px] overflow-hidden border-0 bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] shadow-[var(--mref-shadow-card)] divide-y divide-[var(--mref-border-outer)]';
+              const groupTitleCls =
+                'px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted';
+              const rowCls =
+                'px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4';
+              const labelCls = 'text-[13px] font-medium mref-muted sm:w-44 shrink-0';
+              const editLabelCls = 'text-[13px] font-medium mref-ink sm:w-44 shrink-0';
+              const inlineControlCls =
+                'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 sm:text-right text-[13px] font-medium focus:outline-none';
 
+              const fotoProfilGroup = (
                 <div>
-                  <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                    Alamat Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    value={alamatLengkap}
-                    onChange={(e) => setAlamatLengkap(e.target.value)}
-                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                  />
-                </div>
+                  <div className={groupTitleCls}>Foto Profil</div>
+                  <div className={groupedCardCls}>
+                    <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        {profilePhotoSrc ? (
+                          <img
+                            src={profilePhotoSrc}
+                            alt={displayAnggota.nama}
+                            referrerPolicy="no-referrer"
+                            className="w-14 h-14 rounded-full object-cover object-top ring-2 ring-[var(--mref-ring-color)] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-base font-extrabold shrink-0">
+                            {getInitials(displayAnggota.nama)}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-bold mref-ink truncate">
+                            {displayAnggota.nama}
+                          </div>
+                          <p className="text-[11.5px] mref-muted mt-0.5">
+                            Tampil di profil, papan peringkat &amp; KTA
+                          </p>
+                        </div>
+                      </div>
 
-                <div className="flex flex-wrap justify-end gap-2 pt-3 border-t mref-hairline">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingProfile(false)}
-                    className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
-                  >
-                    {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[11px] mref-muted">No. NTA</div>
-                      <div className="text-sm font-extrabold mref-ink mt-0.5 truncate tabular-nums">
-                        {displayAnggota.nta || '-'}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <label
+                          className={`mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                            uploadingProfilePhoto ? 'opacity-60 pointer-events-none' : ''
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{uploadingProfilePhoto ? 'Memproses...' : 'Unggah Foto'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingProfilePhoto}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (!file.type.startsWith('image/')) {
+                                onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
+                                return;
+                              }
+                              if (isGuestPreview && !authUser) {
+                                onNotify(
+                                  'Masuk sebagai pengguna terdaftar untuk mengubah foto profil.',
+                                  'info'
+                                );
+                                e.target.value = '';
+                                return;
+                              }
+                              setUploadingProfilePhoto(true);
+                              try {
+                                const reader = new FileReader();
+                                const rawDataUrl = await new Promise<string>((resolve, reject) => {
+                                  reader.onload = () => resolve(String(reader.result || ''));
+                                  reader.onerror = () => reject(new Error('Gagal membaca file'));
+                                  reader.readAsDataURL(file);
+                                });
+                                const compressed = await compressImageDataUrlForFirestore(rawDataUrl);
+                                if (effectiveMatchedAnggota) {
+                                  onUpdateAnggota(effectiveMatchedAnggota.id, { foto: compressed });
+                                }
+                                const targetAcc = isGuestPreview
+                                  ? resolvedPreviewSelection.account
+                                  : memberProfile;
+                                if (targetAcc) {
+                                  const nextAcc: MemberAccountProfile = {
+                                    ...targetAcc,
+                                    photoURL: compressed,
+                                    updatedAt: new Date().toISOString(),
+                                  };
+                                  await saveMemberAccount(nextAcc);
+                                  if (!isGuestPreview) {
+                                    onProfileSaved(nextAcc);
+                                  }
+                                }
+                                onNotify('Foto profil berhasil diperbarui.', 'success');
+                              } catch {
+                                onNotify('Gagal memproses foto profil.', 'error');
+                              } finally {
+                                setUploadingProfilePhoto(false);
+                                e.target.value = '';
+                              }
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {profilePhotoSrc && (!isGuestPreview || Boolean(authUser)) && (
+                          <button
+                            type="button"
+                            disabled={uploadingProfilePhoto}
+                            onClick={async () => {
+                              setUploadingProfilePhoto(true);
+                              try {
+                                if (effectiveMatchedAnggota) {
+                                  onUpdateAnggota(effectiveMatchedAnggota.id, { foto: '' });
+                                }
+                                const targetAcc = isGuestPreview
+                                  ? resolvedPreviewSelection.account
+                                  : memberProfile;
+                                if (targetAcc) {
+                                  const nextAcc: MemberAccountProfile = {
+                                    ...targetAcc,
+                                    photoURL: '',
+                                    updatedAt: new Date().toISOString(),
+                                  };
+                                  await saveMemberAccount(nextAcc);
+                                  if (!isGuestPreview) {
+                                    onProfileSaved(nextAcc);
+                                  }
+                                }
+                                onNotify('Foto profil dihapus.', 'info');
+                              } catch {
+                                onNotify('Gagal menghapus foto profil.', 'error');
+                              } finally {
+                                setUploadingProfilePhoto(false);
+                              }
+                            }}
+                            className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold mref-accent cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        )}
                       </div>
                     </div>
-                    {displayAnggota.nta && displayAnggota.nta !== '-' && (
+                  </div>
+                </div>
+              );
+
+              return isEditingProfile && !isGuestPreview ? (
+                <div className="space-y-5">
+                  {fotoProfilGroup}
+                  <form onSubmit={handleSaveOnboardingOrProfile} className="space-y-5">
+                  <div>
+                    <div className={groupTitleCls}>Data Pribadi &amp; Kontak</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-nama" className={editLabelCls}>
+                          Nama Lengkap
+                        </label>
+                        <input
+                          id="edit-member-nama"
+                          type="text"
+                          required
+                          value={nama}
+                          onChange={(e) => setNama(e.target.value)}
+                          placeholder="Nama lengkap"
+                          className={inlineControlCls}
+                        />
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-telp" className={editLabelCls}>
+                          No. HP / WhatsApp
+                        </label>
+                        <input
+                          id="edit-member-telp"
+                          type="tel"
+                          value={noTelepon}
+                          onChange={(e) => setNoTelepon(e.target.value)}
+                          placeholder="08xxxxxxxxxx"
+                          className={`${inlineControlCls} tabular-nums`}
+                        />
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-gender" className={editLabelCls}>
+                          Jenis Kelamin
+                        </label>
+                        <select
+                          id="edit-member-gender"
+                          value={gender}
+                          onChange={(e) => setGender(e.target.value as GenderCode)}
+                          className={`${inlineControlCls} cursor-pointer`}
+                        >
+                          <option value="Pa">Putra (Pa)</option>
+                          <option value="Pi">Putri (Pi)</option>
+                        </select>
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-alamat" className={editLabelCls}>
+                          Alamat Lengkap
+                        </label>
+                        <input
+                          id="edit-member-alamat"
+                          type="text"
+                          value={alamatLengkap}
+                          onChange={(e) => setAlamatLengkap(e.target.value)}
+                          placeholder="Kp. / Jalan, Desa, Kecamatan"
+                          className={inlineControlCls}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className={groupTitleCls}>Identitas Kepramukaan</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-nta" className={editLabelCls}>
+                          No. NTA
+                        </label>
+                        <input
+                          id="edit-member-nta"
+                          type="text"
+                          value={nta}
+                          onChange={(e) => setNta(e.target.value)}
+                          placeholder="Nomor Tanda Anggota"
+                          className={`${inlineControlCls} tabular-nums`}
+                        />
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-golongan" className={editLabelCls}>
+                          Golongan
+                        </label>
+                        <select
+                          id="edit-member-golongan"
+                          value={golongan}
+                          onChange={(e) =>
+                            setGolongan(
+                              e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+                            )
+                          }
+                          className={`${inlineControlCls} cursor-pointer`}
+                        >
+                          <option value="Siaga">Siaga</option>
+                          <option value="Penggalang">Penggalang</option>
+                          <option value="Penegak">Penegak</option>
+                          <option value="Pandega">Pandega</option>
+                        </select>
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-tingkatan" className={editLabelCls}>
+                          Tingkatan SKU
+                        </label>
+                        <select
+                          id="edit-member-tingkatan"
+                          value={tingkatan}
+                          onChange={(e) =>
+                            setTingkatan(
+                              e.target.value as 'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
+                            )
+                          }
+                          className={`${inlineControlCls} cursor-pointer`}
+                        >
+                          <option value="Calon">Calon</option>
+                          <option value="Bantara">Bantara</option>
+                          <option value="Laksana">Laksana</option>
+                          <option value="Garuda">Garuda</option>
+                          <option value="-">-</option>
+                        </select>
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-ambalan" className={editLabelCls}>
+                          Ambalan / Satuan
+                        </label>
+                        <select
+                          id="edit-member-ambalan"
+                          value={ambalan}
+                          onChange={(e) => setAmbalan(e.target.value)}
+                          className={`${inlineControlCls} cursor-pointer`}
+                        >
+                          {organisasiOptions.map((orgName) => (
+                            <option key={orgName} value={orgName}>
+                              {orgName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={rowCls}>
+                        <label htmlFor="edit-member-pangkalan" className={editLabelCls}>
+                          Pangkalan
+                        </label>
+                        <input
+                          id="edit-member-pangkalan"
+                          type="text"
+                          value={pangkalan}
+                          onChange={(e) => setPangkalan(e.target.value)}
+                          placeholder="Nama pangkalan / sekolah"
+                          className={inlineControlCls}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingProfile(false)}
+                      className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingProfile}
+                      className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
+                    </button>
+                  </div>
+                </form>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {fotoProfilGroup}
+                  <div>
+                    <div className={groupTitleCls}>Identitas Kepramukaan</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <span className={labelCls}>No. NTA</span>
+                        <div className="flex items-center sm:justify-end gap-2 min-w-0">
+                          <span className="text-[13px] font-bold mref-ink truncate tabular-nums">
+                            {displayAnggota.nta || '-'}
+                          </span>
+                          {displayAnggota.nta && displayAnggota.nta !== '-' && (
+                            <button
+                              type="button"
+                              onClick={handleCopyProfileNta}
+                              title="Salin No. NTA"
+                              aria-label="Salin No. NTA"
+                              className="mref-icon-btn p-1.5 rounded-full shrink-0 cursor-pointer"
+                            >
+                              {copiedNta ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Golongan</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right">
+                          {displayAnggota.golongan}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Tingkatan SKU</span>
+                        <span className="text-[13px] font-bold mref-accent sm:text-right">
+                          {displayAnggota.tingkatan}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Ambalan / Satuan</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right break-words">
+                          {displayAnggota.ambalan || '-'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Pangkalan</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right break-words">
+                          {displayAnggota.pangkalan || '-'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className={groupTitleCls}>Data Pribadi &amp; Kontak</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Nama Lengkap</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right break-words">
+                          {displayAnggota.nama}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Jenis Kelamin</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right">
+                          {displayAnggota.gender === 'Pa' ? 'Putra (Laki-laki)' : 'Putri (Perempuan)'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Tanggal Lahir</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right tabular-nums">
+                          {formatIndonesianDateLong(displayAnggota.tanggalLahir)}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>No. HP / WhatsApp</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right tabular-nums">
+                          {displayAnggota.noTelepon || '-'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Email</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right break-all">
+                          {displayAnggota.email || '-'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Alamat Lengkap</span>
+                        <span className="text-[13px] font-semibold mref-ink sm:text-right leading-relaxed max-w-md">
+                          {fullAddressDisplay}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className={groupTitleCls}>Keaktifan &amp; Status</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <span className={labelCls}>Status Anggota</span>
+                        <div className="sm:text-right">
+                          <div className="text-[13px] font-bold mref-ink">
+                            {matchedPengurus
+                              ? `Pengurus · ${matchedPengurus.jabatan}`
+                              : 'Anggota Aktif'}
+                          </div>
+                          <div className="text-[11.5px] mref-muted tabular-nums">
+                            {matchedKarier.length} SKU/TKK · {matchedAgendaHistory.length} kegiatan
+                          </div>
+                        </div>
+                      </div>
                       <button
                         type="button"
-                        onClick={handleCopyProfileNta}
-                        title="Salin No. NTA"
-                        aria-label="Salin No. NTA"
-                        className="mref-icon-btn p-1.5 rounded-full shrink-0 cursor-pointer"
+                        onClick={() => setActiveTab('leaderboard')}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
                       >
-                        {copiedNta ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
+                        <span className="text-[13px] font-medium mref-ink">
+                          Peringkat Keaktifan
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent shrink-0">
+                          <span>Lihat Peringkat</span>
+                          <ChevronRight className="w-4 h-4 opacity-70" />
+                        </span>
                       </button>
-                    )}
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Golongan</div>
-                    <div className="text-sm font-extrabold mref-ink mt-0.5">
-                      {displayAnggota.golongan}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Tingkatan SKU</div>
-                    <div className="text-sm font-extrabold mref-accent mt-0.5">
-                      {displayAnggota.tingkatan}
                     </div>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Telepon</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
-                      {displayAnggota.noTelepon || '-'}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Email</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
-                      {displayAnggota.email || '-'}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Jenis Kelamin</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5">
-                      {displayAnggota.gender === 'Pa' ? 'Putra (Laki-laki)' : 'Putri (Perempuan)'}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Tanggal Lahir</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5 tabular-nums">
-                      {formatIndonesianDateLong(displayAnggota.tanggalLahir)}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Ambalan / Satuan</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
-                      {displayAnggota.ambalan || '-'}
-                    </div>
-                  </div>
-                  <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                    <div className="text-[11px] mref-muted">Pangkalan</div>
-                    <div className="text-sm font-bold mref-ink mt-0.5 truncate">
-                      {displayAnggota.pangkalan || '-'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-[20px] mref-surface-muted px-4 py-3">
-                  <div className="text-[11px] mref-muted">Alamat Lengkap</div>
-                  <div className="text-sm font-bold mref-ink mt-0.5 leading-relaxed">
-                    {fullAddressDisplay}
-                  </div>
-                </div>
-
-                <div className="rounded-[20px] mref-surface-muted px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-extrabold mref-ink">
-                      {matchedPengurus ? `Pengurus · ${matchedPengurus.jabatan}` : 'Anggota Aktif'}
-                    </span>
-                    <span className="mref-muted">
-                      {' '}
-                      · {matchedKarier.length} SKU/TKK · {matchedAgendaHistory.length} kegiatan
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('leaderboard')}
-                    className="font-bold mref-accent cursor-pointer"
-                  >
-                    Lihat Peringkat →
-                  </button>
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </section>
       )}
@@ -3562,697 +3793,1311 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         </Suspense>
       )}
 
-      {/* SUB-HALAMAN 3: PENGATURAN AKUN */}
-      {profileSubView === 'pengaturan' && (
-        <div className="space-y-4">
-          {/* Tampilan & Tema (Mode Gelap / Terang) */}
-          <section className="mref-card rounded-[20px] p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                  {isLight ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-extrabold mref-ink">Tampilan Aplikasi</h3>
-                  <p className="text-xs mref-muted mt-0.5">
-                    Pilih tema {isLight ? 'terang' : 'gelap'} untuk kenyamanan membaca.
-                  </p>
-                </div>
-              </div>
+      {/* SUB-HALAMAN 3: PENGATURAN AKUN (AppleOS Grouped Inset Settings + Akun Hub) */}
+      {profileSubView === 'pengaturan' && (() => {
+        const groupedCardCls =
+          'rounded-[20px] overflow-hidden border-0 bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] [-webkit-backdrop-filter:var(--mref-glass-blur)] shadow-[var(--mref-shadow-card)] divide-y divide-[var(--mref-border-outer)]';
+        const groupTitleCls =
+          'px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted';
+        const footnoteCls = 'px-3 mt-1.5 text-[11px] mref-muted leading-relaxed';
+        const rowCls = 'px-4 py-3 flex items-center justify-between gap-3';
+        const formRowCls =
+          'px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4';
+        const formLabelCls = 'text-[13px] font-medium mref-ink sm:w-44 shrink-0';
+        const inlineInputCls =
+          'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 sm:text-right text-[13px] font-medium focus:outline-none';
 
-              <div className="inline-flex rounded-full p-1 mref-surface-muted border mref-hairline shrink-0">
+        if (settingsScreen === 'account-hub') {
+          return (
+            <section className="space-y-5">
+              <div className="flex items-center justify-between gap-3 px-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!isLight) toggleMemberTheme();
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                    isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
-                  }`}
+                  onClick={() => setSettingsScreen('root')}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
                 >
-                  <Sun className="w-3.5 h-3.5" />
-                  <span>Terang</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isLight) toggleMemberTheme();
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                    !isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
-                  }`}
-                >
-                  <Moon className="w-3.5 h-3.5" />
-                  <span>Gelap</span>
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Pengaturan Akun</span>
                 </button>
               </div>
-            </div>
-          </section>
 
-          {/* Akses Cepat & Biometrik (Sidik Jari / Face ID) */}
-          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                  {biometricCap?.shortLabel === 'Face ID' ? (
-                    <ScanFace className="w-5 h-5" />
-                  ) : (
-                    <Fingerprint className="w-5 h-5" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-extrabold mref-ink">
-                      Sidik Jari / Face ID
-                    </h3>
-                    {biometricPref?.enabled ? (
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 border border-emerald-500/25 ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-                        <ShieldCheck className="w-3 h-3" />
-                        Aktif
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold mref-surface-muted mref-muted">
-                        Belum Aktif
-                      </span>
-                    )}
+              <div className="px-4 py-3 flex flex-col items-center text-center">
+                {profilePhotoSrc ? (
+                  <img
+                    src={profilePhotoSrc}
+                    alt={displayAnggota.nama}
+                    referrerPolicy="no-referrer"
+                    className="w-20 h-20 rounded-full object-cover object-top ring-4 ring-[var(--mref-ring-color)] shadow-md"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-2xl font-extrabold shadow-md">
+                    {getInitials(displayAnggota.nama)}
                   </div>
-                  <p className="text-xs mref-muted mt-0.5 leading-relaxed">
-                    Masuk dan buka kembali aplikasi lebih cepat menggunakan{' '}
-                    <span className="font-semibold mref-ink">
-                      {biometricCap?.label || 'Sidik Jari / Face ID'}
-                    </span>{' '}
-                    tanpa perlu mengetik ulang kata sandi.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {biometricCap && biometricCap.unavailableReason && (
-              <div className="rounded-[20px] border border-amber-500/25 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5 text-xs">
-                <Smartphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <p className={`${isLight ? 'text-amber-900' : 'text-amber-200'} leading-relaxed`}>
-                  {biometricCap.unavailableReason}
+                )}
+                <h3 className="text-[19px] font-bold tracking-tight mref-ink mt-3">
+                  {displayAnggota.nama}
+                </h3>
+                <p className="text-xs mref-muted mt-0.5 truncate max-w-full">
+                  {displayAnggota.email ||
+                    (displayNta && displayNta !== '-' ? `NTA ${displayNta}` : memberRoleLabel)}
                 </p>
               </div>
-            )}
 
-            {biometricPref?.enabled ? (
-              <div className="space-y-3">
-                <div className="rounded-[20px] mref-surface-muted border mref-hairline p-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mref-muted">Perangkat Terdaftar</span>
-                    <span className="font-bold mref-ink">{biometricPref.deviceLabel}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mref-muted">Mode Autentikasi</span>
-                    <span className="font-bold mref-accent">
-                      {biometricPref.mode === 'webauthn'
-                        ? 'Masuk Cepat (Server Verified)'
-                        : 'Kunci Layar Perangkat'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mref-muted">Akun Tertaut</span>
-                    <span className="font-bold mref-ink truncate">{biometricPref.displayName}</span>
-                  </div>
-                  {biometricPref.enrolledAt && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="mref-muted">Diaktifkan Pada</span>
-                      <span className="font-semibold mref-ink tabular-nums">
-                        {formatIndonesianDateLong(biometricPref.enrolledAt)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Kunci Otomatis saat kembali ke aplikasi */}
-                <div className="rounded-[20px] border mref-hairline p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold mref-ink">
-                        Kunci Otomatis Aplikasi
+              <div>
+                <div className={groupTitleCls}>Kelola Akun</div>
+                <div className={groupedCardCls}>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsScreen('personal-info')}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                        <UserIcon className="w-[17px] h-[17px]" />
                       </div>
-                      <p className="text-[11px] mref-muted mt-0.5">
-                        Minta verifikasi {biometricCap?.shortLabel || 'biometrik'} saat aplikasi dibuka kembali.
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                          Informasi Pribadi
+                        </div>
+                        <p className="text-[11.5px] mref-muted truncate mt-0.5">
+                          Edit foto profil, nama, kontak &amp; data anggota
+                        </p>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={biometricPref.autoLockEnabled}
-                      onClick={() => handleToggleAutoLock(!biometricPref.autoLockEnabled)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                        biometricPref.autoLockEnabled ? 'bg-[#9b0923]' : 'bg-slate-300'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                          biometricPref.autoLockEnabled ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
+                    <ChevronRight className="w-4 h-4 mref-muted shrink-0" />
+                  </button>
 
-                  {biometricPref.autoLockEnabled && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[11px] font-semibold mref-muted mr-1">
-                        Kunci setelah:
-                      </span>
-                      {[
-                        { val: 0, label: 'Langsung' },
-                        { val: 1, label: '1 menit' },
-                        { val: 5, label: '5 menit' },
-                        { val: 15, label: '15 menit' },
-                      ].map((opt) => (
-                        <button
-                          key={opt.val}
-                          type="button"
-                          onClick={() => handleChangeAutoLockMinutes(opt.val)}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
-                            biometricPref.autoLockMinutes === opt.val
-                              ? 'mref-pill-active'
-                              : 'mref-pill'
+                  <button
+                    type="button"
+                    onClick={() => setSettingsScreen('security')}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                        <ShieldCheck className="w-[17px] h-[17px]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                          Keamanan
+                        </div>
+                        <p className="text-[11.5px] mref-muted truncate mt-0.5">
+                          Face ID, Touch ID &amp; kata sandi aplikasi
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {biometricPref?.enabled && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 ${
+                            isLight ? 'text-emerald-700' : 'text-emerald-300'
                           }`}
                         >
-                          {opt.label}
-                        </button>
-                      ))}
+                          Biometrik Aktif
+                        </span>
+                      )}
+                      <ChevronRight className="w-4 h-4 mref-muted" />
                     </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={biometricBusy}
-                    onClick={() => void handleTestBiometric()}
-                    className="mref-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
-                  >
-                    <Fingerprint className="w-3.5 h-3.5 mref-accent" />
-                    <span>{biometricBusy ? 'Memverifikasi...' : 'Uji Verifikasi'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={biometricBusy}
-                    onClick={() => void handleDisableBiometric()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 text-xs font-bold cursor-pointer disabled:opacity-60"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Nonaktifkan Biometrik</span>
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-[11px] mref-muted max-w-md leading-relaxed">
-                  Data sidik jari atau wajah disimpan aman oleh sistem perangkat Anda dan tidak pernah dikirim ke server.
-                </p>
+            </section>
+          );
+        }
+
+        if (settingsScreen === 'personal-info') {
+          return (
+            <section className="space-y-5">
+              <div className="flex items-center justify-between gap-3 px-1">
                 <button
                   type="button"
-                  disabled={biometricBusy || isGuestPreview}
-                  onClick={() => void handleEnrollBiometric()}
-                  className="mref-crimson-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                  onClick={() => setSettingsScreen('account-hub')}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
                 >
-                  <Fingerprint className="w-4 h-4" />
-                  <span>
-                    {biometricBusy
-                      ? 'Menyiapkan...'
-                      : `Aktifkan ${biometricCap?.shortLabel || 'Sidik Jari / Face ID'}`}
-                  </span>
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Akun Anggota</span>
                 </button>
               </div>
-            )}
-          </section>
 
-          {/* Foto Profil */}
-          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold mref-ink">Foto Profil</h3>
-              <p className="text-xs mref-muted mt-0.5">
-                Foto profil tampil pada halaman profil, leaderboard, dan KTA Digital.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              {profilePhotoSrc ? (
-                <img
-                  src={profilePhotoSrc}
-                  alt={displayAnggota.nama}
-                  referrerPolicy="no-referrer"
-                  className="w-20 h-20 rounded-full object-cover object-top border-2 mref-hairline shrink-0"
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-xl font-extrabold shrink-0">
-                  {getInitials(displayAnggota.nama)}
+              <div className="flex items-center gap-3 px-1 pb-0.5">
+                <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  <UserIcon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                    Informasi Pribadi
+                  </h3>
+                  <p className="text-xs mref-muted truncate">
+                    Perbarui foto profil, kontak, dan identitas keanggotaan
+                  </p>
                 </div>
-              )}
+              </div>
 
-              <div className="flex-1 min-w-0 space-y-2.5">
-                <div className="text-sm font-extrabold mref-ink truncate">{displayAnggota.nama}</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    className={`mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-                      uploadingProfilePhoto ? 'opacity-60 pointer-events-none' : ''
-                    }`}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingProfilePhoto ? 'Memproses...' : 'Unggah Foto'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingProfilePhoto}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (!file.type.startsWith('image/')) {
-                          onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
-                          return;
-                        }
-                        if (isGuestPreview && !authUser) {
+              <div className="space-y-5">
+                <div>
+                  <div className={groupTitleCls}>Foto Profil</div>
+                  <div className={groupedCardCls}>
+                    <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        {profilePhotoSrc ? (
+                          <img
+                            src={profilePhotoSrc}
+                            alt={displayAnggota.nama}
+                            referrerPolicy="no-referrer"
+                            className="w-14 h-14 rounded-full object-cover object-top ring-2 ring-[var(--mref-ring-color)] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-base font-extrabold shrink-0">
+                            {getInitials(displayAnggota.nama)}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-bold mref-ink truncate">
+                            {displayAnggota.nama}
+                          </div>
+                          <p className="text-[11.5px] mref-muted mt-0.5">
+                            Tampil di profil, papan peringkat &amp; KTA
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <label
+                          className={`mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                            uploadingProfilePhoto ? 'opacity-60 pointer-events-none' : ''
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{uploadingProfilePhoto ? 'Memproses...' : 'Unggah Foto'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingProfilePhoto}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (!file.type.startsWith('image/')) {
+                                onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
+                                return;
+                              }
+                              if (isGuestPreview && !authUser) {
+                                onNotify(
+                                  'Masuk sebagai pengguna terdaftar untuk mengubah foto profil.',
+                                  'info'
+                                );
+                                e.target.value = '';
+                                return;
+                              }
+                              setUploadingProfilePhoto(true);
+                              try {
+                                const reader = new FileReader();
+                                const rawDataUrl = await new Promise<string>((resolve, reject) => {
+                                  reader.onload = () => resolve(String(reader.result || ''));
+                                  reader.onerror = () => reject(new Error('Gagal membaca file'));
+                                  reader.readAsDataURL(file);
+                                });
+                                const compressed = await compressImageDataUrlForFirestore(rawDataUrl);
+                                if (effectiveMatchedAnggota) {
+                                  onUpdateAnggota(effectiveMatchedAnggota.id, { foto: compressed });
+                                }
+                                const targetAcc = isGuestPreview
+                                  ? resolvedPreviewSelection.account
+                                  : memberProfile;
+                                if (targetAcc) {
+                                  const nextAcc: MemberAccountProfile = {
+                                    ...targetAcc,
+                                    photoURL: compressed,
+                                    updatedAt: new Date().toISOString(),
+                                  };
+                                  await saveMemberAccount(nextAcc);
+                                  if (!isGuestPreview) {
+                                    onProfileSaved(nextAcc);
+                                  }
+                                }
+                                onNotify('Foto profil berhasil diperbarui.', 'success');
+                              } catch {
+                                onNotify('Gagal memproses foto profil.', 'error');
+                              } finally {
+                                setUploadingProfilePhoto(false);
+                                e.target.value = '';
+                              }
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {profilePhotoSrc && (!isGuestPreview || Boolean(authUser)) && (
+                          <button
+                            type="button"
+                            disabled={uploadingProfilePhoto}
+                            onClick={async () => {
+                              setUploadingProfilePhoto(true);
+                              try {
+                                if (effectiveMatchedAnggota) {
+                                  onUpdateAnggota(effectiveMatchedAnggota.id, { foto: '' });
+                                }
+                                const targetAcc = isGuestPreview
+                                  ? resolvedPreviewSelection.account
+                                  : memberProfile;
+                                if (targetAcc) {
+                                  const nextAcc: MemberAccountProfile = {
+                                    ...targetAcc,
+                                    photoURL: '',
+                                    updatedAt: new Date().toISOString(),
+                                  };
+                                  await saveMemberAccount(nextAcc);
+                                  if (!isGuestPreview) {
+                                    onProfileSaved(nextAcc);
+                                  }
+                                }
+                                onNotify('Foto profil dihapus.', 'info');
+                              } catch {
+                                onNotify('Gagal menghapus foto profil.', 'error');
+                              } finally {
+                                setUploadingProfilePhoto(false);
+                              }
+                            }}
+                            className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold mref-accent cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {!isGuestPreview ? (
+                  <form onSubmit={handleSaveOnboardingOrProfile} className="space-y-5">
+                    <div>
+                      <div className={groupTitleCls}>Data Pribadi &amp; Kontak</div>
+                      <div className={groupedCardCls}>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-nama" className={formLabelCls}>
+                            Nama Lengkap
+                          </label>
+                          <input
+                            id="pi-member-nama"
+                            type="text"
+                            required
+                            value={nama}
+                            onChange={(e) => setNama(e.target.value)}
+                            placeholder="Nama lengkap"
+                            className={inlineInputCls}
+                          />
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-telp" className={formLabelCls}>
+                            No. HP / WhatsApp
+                          </label>
+                          <input
+                            id="pi-member-telp"
+                            type="tel"
+                            value={noTelepon}
+                            onChange={(e) => setNoTelepon(e.target.value)}
+                            placeholder="08xxxxxxxxxx"
+                            className={`${inlineInputCls} tabular-nums`}
+                          />
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-gender" className={formLabelCls}>
+                            Jenis Kelamin
+                          </label>
+                          <select
+                            id="pi-member-gender"
+                            value={gender}
+                            onChange={(e) => setGender(e.target.value as GenderCode)}
+                            className={`${inlineInputCls} cursor-pointer`}
+                          >
+                            <option value="Pa">Putra (Pa)</option>
+                            <option value="Pi">Putri (Pi)</option>
+                          </select>
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-alamat" className={formLabelCls}>
+                            Alamat Lengkap
+                          </label>
+                          <input
+                            id="pi-member-alamat"
+                            type="text"
+                            value={alamatLengkap}
+                            onChange={(e) => setAlamatLengkap(e.target.value)}
+                            placeholder="Kp. / Jalan, Desa, Kecamatan"
+                            className={inlineInputCls}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className={groupTitleCls}>Identitas Kepramukaan</div>
+                      <div className={groupedCardCls}>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-nta" className={formLabelCls}>
+                            No. NTA
+                          </label>
+                          <input
+                            id="pi-member-nta"
+                            type="text"
+                            value={nta}
+                            onChange={(e) => setNta(e.target.value)}
+                            placeholder="Nomor Tanda Anggota"
+                            className={`${inlineInputCls} tabular-nums`}
+                          />
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-golongan" className={formLabelCls}>
+                            Golongan
+                          </label>
+                          <select
+                            id="pi-member-golongan"
+                            value={golongan}
+                            onChange={(e) =>
+                              setGolongan(
+                                e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+                              )
+                            }
+                            className={`${inlineInputCls} cursor-pointer`}
+                          >
+                            <option value="Siaga">Siaga</option>
+                            <option value="Penggalang">Penggalang</option>
+                            <option value="Penegak">Penegak</option>
+                            <option value="Pandega">Pandega</option>
+                          </select>
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-tingkatan" className={formLabelCls}>
+                            Tingkatan SKU
+                          </label>
+                          <select
+                            id="pi-member-tingkatan"
+                            value={tingkatan}
+                            onChange={(e) =>
+                              setTingkatan(
+                                e.target.value as
+                                  | 'Calon'
+                                  | 'Bantara'
+                                  | 'Laksana'
+                                  | 'Garuda'
+                                  | '-'
+                              )
+                            }
+                            className={`${inlineInputCls} cursor-pointer`}
+                          >
+                            <option value="Calon">Calon</option>
+                            <option value="Bantara">Bantara</option>
+                            <option value="Laksana">Laksana</option>
+                            <option value="Garuda">Garuda</option>
+                            <option value="-">-</option>
+                          </select>
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-ambalan" className={formLabelCls}>
+                            Ambalan / Satuan
+                          </label>
+                          <select
+                            id="pi-member-ambalan"
+                            value={ambalan}
+                            onChange={(e) => setAmbalan(e.target.value)}
+                            className={`${inlineInputCls} cursor-pointer`}
+                          >
+                            {organisasiOptions.map((orgName) => (
+                              <option key={orgName} value={orgName}>
+                                {orgName}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="pi-member-pangkalan" className={formLabelCls}>
+                            Pangkalan
+                          </label>
+                          <input
+                            id="pi-member-pangkalan"
+                            type="text"
+                            value={pangkalan}
+                            onChange={(e) => setPangkalan(e.target.value)}
+                            placeholder="Nama pangkalan / sekolah"
+                            className={inlineInputCls}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSettingsScreen('account-hub')}
+                        className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                      >
+                        Kembali
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingProfile}
+                        className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                      >
+                        {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div>
+                    <div className={groupTitleCls}>Informasi Terdaftar</div>
+                    <div className={groupedCardCls}>
+                      <div className={rowCls}>
+                        <span className="text-[13px] font-medium mref-muted">Nama Lengkap</span>
+                        <span className="text-[13px] font-semibold mref-ink text-right">
+                          {displayAnggota.nama}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className="text-[13px] font-medium mref-muted">No. NTA</span>
+                        <span className="text-[13px] font-semibold mref-ink tabular-nums text-right">
+                          {displayAnggota.nta || '-'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className="text-[13px] font-medium mref-muted">No. HP / WhatsApp</span>
+                        <span className="text-[13px] font-semibold mref-ink tabular-nums text-right">
+                          {displayAnggota.noTelepon || '-'}
+                        </span>
+                      </div>
+                      <div className={rowCls}>
+                        <span className="text-[13px] font-medium mref-muted">Alamat Lengkap</span>
+                        <span className="text-[13px] font-semibold mref-ink text-right max-w-xs break-words">
+                          {fullAddressDisplay}
+                        </span>
+                      </div>
+                    </div>
+                    <p className={footnoteCls}>
+                      Masuk dengan akun anggota untuk mengedit data pribadi secara langsung.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        }
+
+        if (settingsScreen === 'security') {
+          return (
+            <section className="space-y-5">
+              <div className="flex items-center justify-between gap-3 px-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsScreen('account-hub')}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Akun Anggota</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 px-1 pb-0.5">
+                <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[17px] font-bold tracking-tight mref-ink">Keamanan</h3>
+                  <p className="text-xs mref-muted truncate">
+                    Ubah Face ID, Touch ID, kunci otomatis &amp; kata sandi aplikasi
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                {/* GROUP 1: FACE ID & TOUCH ID */}
+                <div>
+                  <div className={groupTitleCls}>Face ID &amp; Touch ID</div>
+                  <div className={groupedCardCls}>
+                    <div className={`${rowCls} flex-wrap`}>
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                          {biometricCap?.shortLabel === 'Face ID' ? (
+                            <ScanFace className="w-[17px] h-[17px]" />
+                          ) : (
+                            <Fingerprint className="w-[17px] h-[17px]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[13.5px] font-semibold mref-ink leading-snug">
+                              {biometricCap?.label || 'Face ID / Touch ID'}
+                            </span>
+                            {biometricPref?.enabled ? (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 ${
+                                  isLight ? 'text-emerald-700' : 'text-emerald-300'
+                                }`}
+                              >
+                                <ShieldCheck className="w-3 h-3" />
+                                Aktif
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium mref-muted">
+                                · Belum Aktif
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11.5px] mref-muted mt-0.5 leading-snug">
+                            Masuk dan buka aplikasi cepat tanpa kata sandi
+                          </p>
+                        </div>
+                      </div>
+
+                      {!biometricPref?.enabled && (
+                        <button
+                          type="button"
+                          disabled={biometricBusy || isGuestPreview}
+                          onClick={() => void handleEnrollBiometric()}
+                          className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                        >
+                          <Fingerprint className="w-3.5 h-3.5" />
+                          <span>{biometricBusy ? 'Menyiapkan...' : 'Aktifkan'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {biometricCap && biometricCap.unavailableReason && (
+                      <div className="px-4 py-3 flex items-start gap-2.5 text-xs bg-amber-500/[0.07]">
+                        <Smartphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <p
+                          className={`${
+                            isLight ? 'text-amber-900' : 'text-amber-200'
+                          } leading-relaxed`}
+                        >
+                          {biometricCap.unavailableReason}
+                        </p>
+                      </div>
+                    )}
+
+                    {biometricPref?.enabled && (
+                      <>
+                        <div className={rowCls}>
+                          <span className="text-[13px] font-medium mref-muted">
+                            Perangkat Terdaftar
+                          </span>
+                          <span className="text-[13px] font-semibold mref-ink text-right">
+                            {biometricPref.deviceLabel}
+                          </span>
+                        </div>
+                        <div className={rowCls}>
+                          <span className="text-[13px] font-medium mref-muted">
+                            Mode Autentikasi
+                          </span>
+                          <span className="text-[13px] font-semibold mref-accent text-right">
+                            {biometricPref.mode === 'webauthn'
+                              ? 'Masuk Cepat (Server Verified)'
+                              : 'Kunci Layar Perangkat'}
+                          </span>
+                        </div>
+                        <div className={rowCls}>
+                          <span className="text-[13px] font-medium mref-muted">Akun Tertaut</span>
+                          <span className="text-[13px] font-semibold mref-ink truncate text-right">
+                            {biometricPref.displayName}
+                          </span>
+                        </div>
+                        {biometricPref.enrolledAt && (
+                          <div className={rowCls}>
+                            <span className="text-[13px] font-medium mref-muted">
+                              Diaktifkan Pada
+                            </span>
+                            <span className="text-[13px] font-semibold mref-ink tabular-nums text-right">
+                              {formatIndonesianDateLong(biometricPref.enrolledAt)}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="px-4 py-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-medium mref-ink">
+                                Kunci Otomatis Aplikasi
+                              </div>
+                              <p className="text-[11px] mref-muted mt-0.5">
+                                Minta verifikasi {biometricCap?.shortLabel || 'biometrik'} saat
+                                dibuka kembali
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={biometricPref.autoLockEnabled}
+                              aria-label="Kunci Otomatis Aplikasi"
+                              onClick={() => handleToggleAutoLock(!biometricPref.autoLockEnabled)}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                biometricPref.autoLockEnabled
+                                  ? 'bg-[#9b0923]'
+                                  : isLight
+                                    ? 'bg-slate-300'
+                                    : 'bg-white/20'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                  biometricPref.autoLockEnabled ? 'translate-x-6' : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {biometricPref.autoLockEnabled && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="text-[11px] font-medium mref-muted mr-1">
+                                Kunci setelah:
+                              </span>
+                              {[
+                                { val: 0, label: 'Langsung' },
+                                { val: 1, label: '1 menit' },
+                                { val: 5, label: '5 menit' },
+                                { val: 15, label: '15 menit' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.val}
+                                  type="button"
+                                  onClick={() => handleChangeAutoLockMinutes(opt.val)}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                                    biometricPref.autoLockMinutes === opt.val
+                                      ? 'mref-pill-active'
+                                      : 'mref-pill'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="px-4 py-2.5 flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={biometricBusy}
+                            onClick={() => void handleTestBiometric()}
+                            className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            <Fingerprint className="w-3.5 h-3.5 mref-accent" />
+                            <span>{biometricBusy ? 'Memverifikasi...' : 'Uji Verifikasi'}</span>
+                          </button>
+                          {!isGuestPreview && (
+                            <button
+                              type="button"
+                              disabled={biometricBusy}
+                              onClick={() => void handleEnrollBiometric()}
+                              className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                            >
+                              <ScanFace className="w-3.5 h-3.5 mref-accent" />
+                              <span>Daftarkan Ulang</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={biometricBusy}
+                            onClick={() => void handleDisableBiometric()}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500/12 hover:bg-rose-500/20 text-rose-500 text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Nonaktifkan</span>
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <p className={footnoteCls}>
+                    Data Face ID atau Touch ID disimpan aman oleh sistem perangkat Anda dan tidak
+                    pernah dikirim ke server.
+                  </p>
+                </div>
+
+                {/* GROUP 2: KATA SANDI APLIKASI */}
+                <div>
+                  <div className={groupTitleCls}>Kata Sandi Aplikasi</div>
+                  {isGuestPreview ? (
+                    authUser?.isEnvAdmin ? (
+                      <div className={groupedCardCls}>
+                        <div className="px-4 py-3.5 flex items-start gap-3 text-xs mref-ink-secondary leading-relaxed">
+                          <KeyRound className="w-4 h-4 mref-accent shrink-0 mt-0.5" />
+                          <span>
+                            Anda masuk menggunakan kredensial Environment Variables (
+                            <code className="font-mono">ADMIN_USERNAME</code> /{' '}
+                            <code className="font-mono">ADMIN_PASSCODE</code>). Gunakan akun
+                            database reguler untuk mengubah username dan kata sandi langsung.
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!onUpdateAuthAccount || !authUser) {
+                            onNotify(
+                              'Masuk dengan akun dashboard untuk mengubah kredensial login.',
+                              'info'
+                            );
+                            return;
+                          }
+                          if (!settingsCurrentPassword) {
+                            onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                            return;
+                          }
+                          if (settingsNewPassword && settingsNewPassword.length < 6) {
+                            onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                            return;
+                          }
+                          if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
+                            onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                            return;
+                          }
+                          const isAdminUtama = authUser.accountType === 'admin_utama';
+                          const trimmedUser = settingsUsername.trim();
+                          if ((!isAdminUtama || trimmedUser === authUser.username) && !settingsNewPassword) {
+                            onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
+                            return;
+                          }
+                          setSavingAuthSettings(true);
+                          const res = await onUpdateAuthAccount({
+                            currentPassword: settingsCurrentPassword,
+                            newUsername: isAdminUtama && trimmedUser ? trimmedUser : undefined,
+                            newPassword: settingsNewPassword || undefined,
+                          });
+                          setSavingAuthSettings(false);
+                          if (res.ok) {
+                            setSettingsCurrentPassword('');
+                            setSettingsNewPassword('');
+                            setSettingsConfirmPassword('');
+                            onNotify('Username dan kata sandi login berhasil diperbarui.', 'success');
+                          } else {
+                            onNotify(res.error || 'Gagal memperbarui kredensial login.', 'error');
+                          }
+                        }}
+                        className="space-y-3"
+                      >
+                        <div className={groupedCardCls}>
+                          <div className={formRowCls}>
+                            <label htmlFor="sec-admin-username" className={formLabelCls}>
+                              Username Login
+                            </label>
+                            <input
+                              id="sec-admin-username"
+                              type="text"
+                              value={settingsUsername}
+                              disabled={authUser?.accountType !== 'admin_utama'}
+                              onChange={(e) => setSettingsUsername(e.target.value)}
+                              className={`${inlineInputCls} disabled:opacity-60`}
+                            />
+                          </div>
+                          <div className={formRowCls}>
+                            <label htmlFor="sec-admin-current" className={formLabelCls}>
+                              Kata Sandi Saat Ini
+                            </label>
+                            <div className="flex items-center gap-2 flex-1">
+                              <input
+                                id="sec-admin-current"
+                                type={showSettingsPasswords ? 'text' : 'password'}
+                                required
+                                value={settingsCurrentPassword}
+                                onChange={(e) => setSettingsCurrentPassword(e.target.value)}
+                                placeholder="Masukkan kata sandi saat ini"
+                                className={inlineInputCls}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowSettingsPasswords((v) => !v)}
+                                aria-label="Tampilkan kata sandi"
+                                className="mref-muted hover:mref-ink shrink-0 cursor-pointer"
+                              >
+                                {showSettingsPasswords ? (
+                                  <EyeOff className="w-4 h-4" />
+                                ) : (
+                                  <Eye className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                          <div className={formRowCls}>
+                            <label htmlFor="sec-admin-new" className={formLabelCls}>
+                              Kata Sandi Baru
+                            </label>
+                            <input
+                              id="sec-admin-new"
+                              type={showSettingsPasswords ? 'text' : 'password'}
+                              value={settingsNewPassword}
+                              onChange={(e) => setSettingsNewPassword(e.target.value)}
+                              placeholder="Minimal 6 karakter"
+                              className={inlineInputCls}
+                            />
+                          </div>
+                          <div className={formRowCls}>
+                            <label htmlFor="sec-admin-confirm" className={formLabelCls}>
+                              Konfirmasi Kata Sandi
+                            </label>
+                            <input
+                              id="sec-admin-confirm"
+                              type={showSettingsPasswords ? 'text' : 'password'}
+                              value={settingsConfirmPassword}
+                              onChange={(e) => setSettingsConfirmPassword(e.target.value)}
+                              placeholder="Ulangi kata sandi baru"
+                              className={inlineInputCls}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={savingAuthSettings}
+                            className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                          >
+                            {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                          </button>
+                        </div>
+                      </form>
+                    )
+                  ) : memberProfile?.authProvider === 'credentials' || Boolean(memberAuthToken) ? (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!onUpdateMemberAuthAccount || !memberAuthToken) {
                           onNotify(
-                            'Masuk sebagai pengguna terdaftar untuk mengubah foto profil.',
+                            'Masuk ulang menggunakan username & kata sandi untuk memperbarui kredensial.',
                             'info'
                           );
-                          e.target.value = '';
                           return;
                         }
-                        setUploadingProfilePhoto(true);
-                        try {
-                          const reader = new FileReader();
-                          const rawDataUrl = await new Promise<string>((resolve, reject) => {
-                            reader.onload = () => resolve(String(reader.result || ''));
-                            reader.onerror = () => reject(new Error('Gagal membaca file'));
-                            reader.readAsDataURL(file);
-                          });
-                          const compressed = await compressImageDataUrlForFirestore(rawDataUrl);
-                          if (effectiveMatchedAnggota) {
-                            onUpdateAnggota(effectiveMatchedAnggota.id, { foto: compressed });
-                          }
-                          const targetAcc = isGuestPreview
-                            ? resolvedPreviewSelection.account
-                            : memberProfile;
-                          if (targetAcc) {
-                            const nextAcc: MemberAccountProfile = {
-                              ...targetAcc,
-                              photoURL: compressed,
-                              updatedAt: new Date().toISOString(),
-                            };
-                            await saveMemberAccount(nextAcc);
-                            if (!isGuestPreview) {
-                              onProfileSaved(nextAcc);
-                            }
-                          }
-                          onNotify('Foto profil berhasil diperbarui.', 'success');
-                        } catch {
-                          onNotify('Gagal memproses foto profil.', 'error');
-                        } finally {
-                          setUploadingProfilePhoto(false);
-                          e.target.value = '';
+                        if (!settingsCurrentPassword) {
+                          onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                          return;
+                        }
+                        const trimmedUser = settingsUsername.trim().toLowerCase();
+                        if (trimmedUser && !/^[a-z0-9._-]{4,32}$/.test(trimmedUser)) {
+                          onNotify('Username harus 4-32 karakter valid.', 'error');
+                          return;
+                        }
+                        if (settingsNewPassword && settingsNewPassword.length < 6) {
+                          onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                          return;
+                        }
+                        if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
+                          onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                          return;
+                        }
+                        const currentUsername = (memberProfile?.username || '').toLowerCase();
+                        if (trimmedUser === currentUsername && !settingsNewPassword) {
+                          onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
+                          return;
+                        }
+                        setSavingAuthSettings(true);
+                        const res = await onUpdateMemberAuthAccount({
+                          currentPassword: settingsCurrentPassword,
+                          newUsername:
+                            trimmedUser && trimmedUser !== currentUsername ? trimmedUser : undefined,
+                          newPassword: settingsNewPassword || undefined,
+                        });
+                        setSavingAuthSettings(false);
+                        if (res.ok) {
+                          setSettingsCurrentPassword('');
+                          setSettingsNewPassword('');
+                          setSettingsConfirmPassword('');
+                          onNotify('Username dan kata sandi anggota berhasil diperbarui.', 'success');
+                        } else {
+                          onNotify(res.error || 'Gagal memperbarui kredensial anggota.', 'error');
                         }
                       }}
-                      className="hidden"
-                    />
-                  </label>
-
-                  {profilePhotoSrc && (!isGuestPreview || Boolean(authUser)) && (
-                    <button
-                      type="button"
-                      disabled={uploadingProfilePhoto}
-                      onClick={async () => {
-                        setUploadingProfilePhoto(true);
-                        try {
-                          if (effectiveMatchedAnggota) {
-                            onUpdateAnggota(effectiveMatchedAnggota.id, { foto: '' });
-                          }
-                          const targetAcc = isGuestPreview
-                            ? resolvedPreviewSelection.account
-                            : memberProfile;
-                          if (targetAcc) {
-                            const nextAcc: MemberAccountProfile = {
-                              ...targetAcc,
-                              photoURL: '',
-                              updatedAt: new Date().toISOString(),
-                            };
-                            await saveMemberAccount(nextAcc);
-                            if (!isGuestPreview) {
-                              onProfileSaved(nextAcc);
-                            }
-                          }
-                          onNotify('Foto profil dihapus.', 'info');
-                        } catch {
-                          onNotify('Gagal menghapus foto profil.', 'error');
-                        } finally {
-                          setUploadingProfilePhoto(false);
-                        }
-                      }}
-                      className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold mref-accent cursor-pointer"
+                      className="space-y-3"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus Foto</span>
-                    </button>
+                      <div className={groupedCardCls}>
+                        <div className={formRowCls}>
+                          <label htmlFor="sec-member-username" className={formLabelCls}>
+                            Username Anggota
+                          </label>
+                          <input
+                            id="sec-member-username"
+                            type="text"
+                            value={settingsUsername}
+                            onChange={(e) => setSettingsUsername(e.target.value)}
+                            placeholder={memberProfile?.username || 'username.anggota'}
+                            className={inlineInputCls}
+                          />
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="sec-member-current" className={formLabelCls}>
+                            Kata Sandi Saat Ini
+                          </label>
+                          <div className="flex items-center gap-2 flex-1">
+                            <input
+                              id="sec-member-current"
+                              type={showSettingsPasswords ? 'text' : 'password'}
+                              required
+                              value={settingsCurrentPassword}
+                              onChange={(e) => setSettingsCurrentPassword(e.target.value)}
+                              placeholder="Masukkan kata sandi saat ini"
+                              className={inlineInputCls}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowSettingsPasswords((v) => !v)}
+                              aria-label="Tampilkan kata sandi"
+                              className="mref-muted hover:mref-ink shrink-0 cursor-pointer"
+                            >
+                              {showSettingsPasswords ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="sec-member-new" className={formLabelCls}>
+                            Kata Sandi Baru
+                          </label>
+                          <input
+                            id="sec-member-new"
+                            type={showSettingsPasswords ? 'text' : 'password'}
+                            value={settingsNewPassword}
+                            onChange={(e) => setSettingsNewPassword(e.target.value)}
+                            placeholder="Minimal 6 karakter"
+                            className={inlineInputCls}
+                          />
+                        </div>
+                        <div className={formRowCls}>
+                          <label htmlFor="sec-member-confirm" className={formLabelCls}>
+                            Konfirmasi Kata Sandi
+                          </label>
+                          <input
+                            id="sec-member-confirm"
+                            type={showSettingsPasswords ? 'text' : 'password'}
+                            value={settingsConfirmPassword}
+                            onChange={(e) => setSettingsConfirmPassword(e.target.value)}
+                            placeholder="Ulangi kata sandi baru"
+                            className={inlineInputCls}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingAuthSettings}
+                          className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {savingAuthSettings ? 'Menyimpan...' : 'Simpan Kredensial'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!memberProfile) return;
+                        const nextName = settingsMemberName.trim();
+                        if (!nextName) {
+                          onNotify('Nama profil wajib diisi.', 'error');
+                          return;
+                        }
+                        setSavingAuthSettings(true);
+                        try {
+                          const updatedProfile: MemberAccountProfile = {
+                            ...memberProfile,
+                            nama: nextName,
+                            updatedAt: new Date().toISOString(),
+                          };
+                          await saveMemberAccount(updatedProfile);
+                          onProfileSaved(updatedProfile);
+                          if (effectiveMatchedAnggota) {
+                            onUpdateAnggota(effectiveMatchedAnggota.id, { nama: nextName });
+                          }
+                          onNotify('Nama profil berhasil diperbarui.', 'success');
+                        } catch {
+                          onNotify('Gagal memperbarui nama profil.', 'error');
+                        } finally {
+                          setSavingAuthSettings(false);
+                        }
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className={groupedCardCls}>
+                        <div className={formRowCls}>
+                          <label htmlFor="sec-google-name" className={formLabelCls}>
+                            Nama Tampilan Profil
+                          </label>
+                          <input
+                            id="sec-google-name"
+                            type="text"
+                            required
+                            value={settingsMemberName}
+                            onChange={(e) => setSettingsMemberName(e.target.value)}
+                            className={inlineInputCls}
+                          />
+                        </div>
+                        <div className="px-4 py-3 text-xs mref-muted leading-relaxed">
+                          Akun masuk menggunakan Google (
+                          <strong className="mref-ink">
+                            {firebaseUser?.email || memberProfile?.email}
+                          </strong>
+                          ). Kata sandi dikelola melalui keamanan Google Anda.
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingAuthSettings}
+                          className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                        </button>
+                      </div>
+                    </form>
                   )}
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+          );
+        }
 
-          {/* Kredensial Login */}
-          <section className="mref-card rounded-[20px] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
-                  <KeyRound className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold mref-ink">Keamanan &amp; Kata Sandi</h3>
-                  <p className="text-xs mref-muted">
-                    {isGuestPreview ||
-                    memberProfile?.authProvider === 'credentials' ||
-                    Boolean(memberAuthToken)
-                      ? 'Perbarui username dan kata sandi masuk akun SIPRAM.'
-                      : 'Kelola nama profil & keamanan login Google Anda.'}
+        return (
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-0.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                  <Settings className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                    Pengaturan Akun
+                  </h3>
+                  <p className="text-xs mref-muted truncate">
+                    Akun, tampilan aplikasi &amp; pengingat notifikasi
                   </p>
                 </div>
               </div>
             </div>
 
-            {isGuestPreview ? (
-              authUser?.isEnvAdmin ? (
-                <div className="rounded-[20px] mref-surface-muted p-4 text-xs mref-ink-secondary leading-relaxed">
-                  Anda masuk menggunakan kredensial Environment Variables (
-                  <code className="font-mono">ADMIN_USERNAME</code> /{' '}
-                  <code className="font-mono">ADMIN_PASSCODE</code>). Gunakan akun database reguler
-                  untuk mengubah username dan kata sandi langsung.
-                </div>
-              ) : (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!onUpdateAuthAccount || !authUser) {
-                      onNotify('Masuk dengan akun dashboard untuk mengubah kredensial login.', 'info');
-                      return;
-                    }
-                    if (!settingsCurrentPassword) {
-                      onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
-                      return;
-                    }
-                    if (settingsNewPassword && settingsNewPassword.length < 6) {
-                      onNotify('Kata sandi baru minimal 6 karakter.', 'error');
-                      return;
-                    }
-                    if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
-                      onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                      return;
-                    }
-                    const isAdminUtama = authUser.accountType === 'admin_utama';
-                    const trimmedUser = settingsUsername.trim();
-                    if ((!isAdminUtama || trimmedUser === authUser.username) && !settingsNewPassword) {
-                      onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
-                      return;
-                    }
-                    setSavingAuthSettings(true);
-                    const res = await onUpdateAuthAccount({
-                      currentPassword: settingsCurrentPassword,
-                      newUsername: isAdminUtama && trimmedUser ? trimmedUser : undefined,
-                      newPassword: settingsNewPassword || undefined,
-                    });
-                    setSavingAuthSettings(false);
-                    if (res.ok) {
-                      setSettingsCurrentPassword('');
-                      setSettingsNewPassword('');
-                      setSettingsConfirmPassword('');
-                      onNotify('Username dan kata sandi login berhasil diperbarui.', 'success');
-                    } else {
-                      onNotify(res.error || 'Gagal memperbarui kredensial login.', 'error');
-                    }
-                  }}
-                  className="space-y-4"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                        Username Login
-                      </label>
-                      <input
-                        type="text"
-                        value={settingsUsername}
-                        disabled={authUser?.accountType !== 'admin_utama'}
-                        onChange={(e) => setSettingsUsername(e.target.value)}
-                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm disabled:opacity-60"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                        Kata Sandi Saat Ini
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showSettingsPasswords ? 'text' : 'password'}
-                          required
-                          value={settingsCurrentPassword}
-                          onChange={(e) => setSettingsCurrentPassword(e.target.value)}
-                          placeholder="Kata sandi saat ini"
-                          className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-[20px] text-sm"
+            <div className="space-y-5">
+              {/* GROUP 0: AKUN PROFIL (AppleOS Account Banner Card) */}
+              <div>
+                <div className={groupedCardCls}>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsScreen('account-hub')}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      {profilePhotoSrc ? (
+                        <img
+                          src={profilePhotoSrc}
+                          alt={displayAnggota.nama}
+                          referrerPolicy="no-referrer"
+                          className="w-14 h-14 rounded-full object-cover object-top ring-2 ring-[var(--mref-ring-color)] shrink-0"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowSettingsPasswords((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 mref-muted hover:mref-ink cursor-pointer"
-                        >
-                          {showSettingsPasswords ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
+                      ) : (
+                        <div className="w-14 h-14 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-base font-extrabold shrink-0">
+                          {getInitials(displayAnggota.nama)}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[15px] font-bold mref-ink truncate">
+                          {displayAnggota.nama}
+                        </div>
+                        <p className="text-[12px] mref-muted truncate mt-0.5">
+                          Informasi Pribadi &amp; Keamanan
+                        </p>
                       </div>
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                        Kata Sandi Baru
-                      </label>
-                      <input
-                        type={showSettingsPasswords ? 'text' : 'password'}
-                        value={settingsNewPassword}
-                        onChange={(e) => setSettingsNewPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
-                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                      />
+                    <ChevronRight className="w-4 h-4 mref-muted shrink-0" />
+                  </button>
+                </div>
+              </div>
+
+              {/* GROUP 1: TAMPILAN */}
+              <div>
+                <div className={groupTitleCls}>Tampilan</div>
+                <div className={groupedCardCls}>
+                  <div className={`${rowCls} flex-wrap`}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                        {isLight ? (
+                          <Sun className="w-[17px] h-[17px]" />
+                        ) : (
+                          <Moon className="w-[17px] h-[17px]" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                          Tema Aplikasi
+                        </div>
+                        <p className="text-[11.5px] mref-muted truncate">
+                          Mode {isLight ? 'terang' : 'gelap'} aktif saat ini
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                        Konfirmasi Kata Sandi
-                      </label>
-                      <input
-                        type={showSettingsPasswords ? 'text' : 'password'}
-                        value={settingsConfirmPassword}
-                        onChange={(e) => setSettingsConfirmPassword(e.target.value)}
-                        placeholder="Ulangi kata sandi baru"
-                        className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={savingAuthSettings}
-                      className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
-                    >
-                      {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                    </button>
-                  </div>
-                </form>
-              )
-            ) : memberProfile?.authProvider === 'credentials' || Boolean(memberAuthToken) ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!onUpdateMemberAuthAccount || !memberAuthToken) {
-                    onNotify(
-                      'Masuk ulang menggunakan username & kata sandi untuk memperbarui kredensial.',
-                      'info'
-                    );
-                    return;
-                  }
-                  if (!settingsCurrentPassword) {
-                    onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
-                    return;
-                  }
-                  const trimmedUser = settingsUsername.trim().toLowerCase();
-                  if (trimmedUser && !/^[a-z0-9._-]{4,32}$/.test(trimmedUser)) {
-                    onNotify('Username harus 4-32 karakter valid.', 'error');
-                    return;
-                  }
-                  if (settingsNewPassword && settingsNewPassword.length < 6) {
-                    onNotify('Kata sandi baru minimal 6 karakter.', 'error');
-                    return;
-                  }
-                  if (settingsNewPassword && settingsNewPassword !== settingsConfirmPassword) {
-                    onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                    return;
-                  }
-                  const currentUsername = (memberProfile?.username || '').toLowerCase();
-                  if (trimmedUser === currentUsername && !settingsNewPassword) {
-                    onNotify('Ubah username atau isi kata sandi baru terlebih dahulu.', 'info');
-                    return;
-                  }
-                  setSavingAuthSettings(true);
-                  const res = await onUpdateMemberAuthAccount({
-                    currentPassword: settingsCurrentPassword,
-                    newUsername:
-                      trimmedUser && trimmedUser !== currentUsername ? trimmedUser : undefined,
-                    newPassword: settingsNewPassword || undefined,
-                  });
-                  setSavingAuthSettings(false);
-                  if (res.ok) {
-                    setSettingsCurrentPassword('');
-                    setSettingsNewPassword('');
-                    setSettingsConfirmPassword('');
-                    onNotify('Username dan kata sandi anggota berhasil diperbarui.', 'success');
-                  } else {
-                    onNotify(res.error || 'Gagal memperbarui kredensial anggota.', 'error');
-                  }
-                }}
-                className="space-y-4"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Username Anggota
-                    </label>
-                    <input
-                      type="text"
-                      value={settingsUsername}
-                      onChange={(e) => setSettingsUsername(e.target.value)}
-                      placeholder={memberProfile?.username || 'username.anggota'}
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Kata Sandi Saat Ini
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSettingsPasswords ? 'text' : 'password'}
-                        required
-                        value={settingsCurrentPassword}
-                        onChange={(e) => setSettingsCurrentPassword(e.target.value)}
-                        placeholder="Kata sandi saat ini"
-                        className="mref-input w-full pl-3.5 pr-10 py-2.5 rounded-[20px] text-sm"
-                      />
+
+                    <div className="inline-flex rounded-full p-1 mref-surface-muted shrink-0">
                       <button
                         type="button"
-                        onClick={() => setShowSettingsPasswords((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 mref-muted hover:mref-ink cursor-pointer"
+                        onClick={() => {
+                          if (!isLight) toggleMemberTheme();
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                          isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
+                        }`}
                       >
-                        {showSettingsPasswords ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
+                        <Sun className="w-3.5 h-3.5" />
+                        <span>Terang</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isLight) toggleMemberTheme();
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                          !isLight ? 'mref-crimson-btn shadow-sm' : 'mref-muted hover:mref-ink'
+                        }`}
+                      >
+                        <Moon className="w-3.5 h-3.5" />
+                        <span>Gelap</span>
                       </button>
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Kata Sandi Baru
-                    </label>
-                    <input
-                      type={showSettingsPasswords ? 'text' : 'password'}
-                      value={settingsNewPassword}
-                      onChange={(e) => setSettingsNewPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
+                </div>
+              </div>
+
+              {/* GROUP 2: NOTIFIKASI & PENGINGAT */}
+              <div>
+                <div className={groupTitleCls}>Notifikasi &amp; Pengingat</div>
+                <div className={groupedCardCls}>
+                  <div className={`${rowCls} flex-wrap`}>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                        {notifPrefs.pushEnabled && browserNotifPerm === 'granted' ? (
+                          <BellRing className="w-[17px] h-[17px]" />
+                        ) : (
+                          <BellOff className="w-[17px] h-[17px]" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                          Push Notifikasi Browser
+                        </div>
+                        <p className="text-[11.5px] mref-muted leading-snug">
+                          {browserNotifPerm === 'unsupported'
+                            ? 'Perangkat belum mendukung notifikasi push'
+                            : browserNotifPerm === 'denied'
+                              ? 'Izin notifikasi diblokir browser'
+                              : notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                                ? 'Aktif · Pengingat jadwal H-1 & Hari-H'
+                                : 'Aktifkan notifikasi kegiatan H-1'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {browserNotifPerm !== 'unsupported' && browserNotifPerm !== 'denied' && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={notifPrefs.pushEnabled && browserNotifPerm === 'granted'}
+                        aria-label="Toggle Push Notifikasi Browser"
+                        onClick={async () => {
+                          if (!notifPrefs.pushEnabled || browserNotifPerm !== 'granted') {
+                            const perm = await requestBrowserNotificationPermission();
+                            setBrowserNotifPerm(perm);
+                            if (perm === 'granted') {
+                              const next = { ...notifPrefs, pushEnabled: true };
+                              setNotifPrefs(next);
+                              saveNotificationPrefs(next);
+                              await triggerLocalPushNotification(
+                                `${memberAppName} · Pengingat Aktif`,
+                                'Anda akan menerima pengingat kegiatan H-1 dan pembaruan pengurus.',
+                                'sipram-test-enable'
+                              );
+                              onNotify('Notifikasi push & pengingat H-1 diaktifkan.', 'success');
+                            } else {
+                              onNotify('Izin notifikasi belum diberikan di browser.', 'info');
+                            }
+                          } else {
+                            const next = { ...notifPrefs, pushEnabled: false };
+                            setNotifPrefs(next);
+                            saveNotificationPrefs(next);
+                            onNotify('Notifikasi push perangkat dijeda.', 'info');
+                          }
+                        }}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                          notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                            ? 'bg-[#9b0923]'
+                            : isLight
+                              ? 'bg-slate-300'
+                              : 'bg-white/20'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                            notifPrefs.pushEnabled && browserNotifPerm === 'granted'
+                              ? 'translate-x-6'
+                              : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    )}
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                      Konfirmasi Kata Sandi
-                    </label>
-                    <input
-                      type={showSettingsPasswords ? 'text' : 'password'}
-                      value={settingsConfirmPassword}
-                      onChange={(e) => setSettingsConfirmPassword(e.target.value)}
-                      placeholder="Ulangi kata sandi baru"
-                      className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                    />
-                  </div>
+
+                  {[
+                    {
+                      key: 'agendaH1' as const,
+                      label: 'Pengingat Agenda H-1',
+                      desc: 'Tampilkan pengingat kegiatan sehari sebelumnya',
+                    },
+                    {
+                      key: 'iuranAndInventaris' as const,
+                      label: 'Iuran & Inventaris',
+                      desc: 'Pengingat tagihan kas & jatuh tempo pinjaman',
+                    },
+                    {
+                      key: 'aspirasiReply' as const,
+                      label: 'Balasan Izin & Aspirasi',
+                      desc: 'Notifikasi tanggapan pengurus atas pengajuan',
+                    },
+                  ].map((pref) => {
+                    const active = notifPrefs[pref.key];
+                    return (
+                      <div key={pref.key} className={rowCls}>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium mref-ink leading-snug">
+                            {pref.label}
+                          </div>
+                          <p className="text-[11px] mref-muted truncate mt-0.5">{pref.desc}</p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={active}
+                          aria-label={pref.label}
+                          onClick={() => {
+                            const next = { ...notifPrefs, [pref.key]: !active };
+                            setNotifPrefs(next);
+                            saveNotificationPrefs(next);
+                          }}
+                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#9b0923]'
+                              : isLight
+                                ? 'bg-slate-300'
+                                : 'bg-white/20'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                              active ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={savingAuthSettings}
-                    className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
-                  >
-                    {savingAuthSettings ? 'Menyimpan...' : 'Simpan Kredensial'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!memberProfile) return;
-                  const nextName = settingsMemberName.trim();
-                  if (!nextName) {
-                    onNotify('Nama profil wajib diisi.', 'error');
-                    return;
-                  }
-                  setSavingAuthSettings(true);
-                  try {
-                    const updatedProfile: MemberAccountProfile = {
-                      ...memberProfile,
-                      nama: nextName,
-                      updatedAt: new Date().toISOString(),
-                    };
-                    await saveMemberAccount(updatedProfile);
-                    onProfileSaved(updatedProfile);
-                    if (effectiveMatchedAnggota) {
-                      onUpdateAnggota(effectiveMatchedAnggota.id, { nama: nextName });
-                    }
-                    onNotify('Nama profil berhasil diperbarui.', 'success');
-                  } catch {
-                    onNotify('Gagal memperbarui nama profil.', 'error');
-                  } finally {
-                    setSavingAuthSettings(false);
-                  }
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="block text-xs font-bold mref-ink-secondary mb-1.5">
-                    Nama Tampilan Profil
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={settingsMemberName}
-                    onChange={(e) => setSettingsMemberName(e.target.value)}
-                    className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-sm"
-                  />
-                </div>
-                <div className="rounded-[20px] mref-surface-muted p-3.5 text-xs mref-muted leading-relaxed">
-                  Akun masuk menggunakan Google (
-                  <strong className="mref-ink">
-                    {firebaseUser?.email || memberProfile?.email}
-                  </strong>
-                  ). Kata sandi dikelola melalui keamanan Google Anda.
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={savingAuthSettings}
-                    className="mref-crimson-btn px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
-                  >
-                    {savingAuthSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                  </button>
-                </div>
-              </form>
-            )}
+              </div>
+            </div>
           </section>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 
@@ -4891,107 +5736,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                   {headerActionButtons}
                 </div>
               </div>
-
-              <section className="mref-card rounded-[20px] p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-[20px] mref-crimson-icon flex items-center justify-center shrink-0">
-                      {notifPrefs.pushEnabled && browserNotifPerm === 'granted' ? (
-                        <BellRing className="w-5 h-5" />
-                      ) : (
-                        <BellOff className="w-5 h-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-sm font-extrabold mref-ink">
-                        Push Notifikasi &amp; Pengingat H-1
-                      </h2>
-                      <p className="text-[11px] mref-muted">
-                        {browserNotifPerm === 'unsupported'
-                          ? 'Perangkat ini belum mendukung notifikasi push browser.'
-                          : browserNotifPerm === 'denied'
-                            ? 'Izin notifikasi diblokir di pengaturan browser Anda.'
-                            : notifPrefs.pushEnabled && browserNotifPerm === 'granted'
-                              ? 'Aktif · Mengingatkan jadwal agenda H-1 & Hari-H'
-                              : 'Aktifkan agar mendapat pengingat agenda otomatis H-1'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {browserNotifPerm !== 'unsupported' && browserNotifPerm !== 'denied' && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!notifPrefs.pushEnabled || browserNotifPerm !== 'granted') {
-                            const perm = await requestBrowserNotificationPermission();
-                            setBrowserNotifPerm(perm);
-                            if (perm === 'granted') {
-                              const next = { ...notifPrefs, pushEnabled: true };
-                              setNotifPrefs(next);
-                              saveNotificationPrefs(next);
-                              await triggerLocalPushNotification(
-                                `${memberAppName} · Pengingat Aktif`,
-                                'Anda akan menerima pengingat kegiatan H-1 dan pembaruan pengurus.',
-                                'sipram-test-enable'
-                              );
-                              onNotify('Notifikasi push & pengingat H-1 diaktifkan.', 'success');
-                            } else {
-                              onNotify('Izin notifikasi belum diberikan di browser.', 'info');
-                            }
-                          } else {
-                            const next = { ...notifPrefs, pushEnabled: false };
-                            setNotifPrefs(next);
-                            saveNotificationPrefs(next);
-                            onNotify('Notifikasi push perangkat dijeda.', 'info');
-                          }
-                        }}
-                        className={`px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer ${
-                          notifPrefs.pushEnabled && browserNotifPerm === 'granted'
-                            ? 'mref-pill'
-                            : 'mref-crimson-btn'
-                        }`}
-                      >
-                        {notifPrefs.pushEnabled && browserNotifPerm === 'granted'
-                          ? 'Nonaktifkan Push'
-                          : 'Aktifkan Pengingat Push'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                  {[
-                    { key: 'agendaH1' as const, label: 'Pengingat Agenda H-1' },
-                    { key: 'iuranAndInventaris' as const, label: 'Iuran & Inventaris' },
-                    { key: 'aspirasiReply' as const, label: 'Balasan Izin & Aspirasi' },
-                  ].map((pref) => {
-                    const active = notifPrefs[pref.key];
-                    return (
-                      <button
-                        key={pref.key}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...notifPrefs, [pref.key]: !active };
-                          setNotifPrefs(next);
-                          saveNotificationPrefs(next);
-                        }}
-                        className={`rounded-[20px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors ${
-                          active ? 'mref-surface-muted mref-ink' : 'mref-surface-muted mref-muted opacity-70'
-                        }`}
-                      >
-                        <span className="truncate">{pref.label}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 mref-muted'
-                          }`}
-                        >
-                          {active ? 'Aktif' : 'Off'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* Pengumuman & Agenda */}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -42,48 +42,269 @@ interface LeaderboardSectionProps {
 }
 
 const MedalLaurel: React.FC<{ rank: 1 | 2 | 3 }> = ({ rank }) => {
-  const badgeClass =
+  const uid = useId().replace(/:/g, '');
+
+  const palette =
     rank === 1
-      ? 'mref-medal-1 w-12 h-12 text-[22px]'
+      ? {
+          metalLight: '#FFF5B8',
+          metalMid: '#ECC03C',
+          metalDark: '#9A690A',
+          wingTop: '#FDE06B',
+          wingBot: '#B87F12',
+          ribStroke: '#734B05',
+          ringFill: '#D91E28',
+          ringText: '#FFF8DB',
+          discCenter: '#FFFFFF',
+          discEdge: '#F5ECE8',
+          tunasFill: '#1B0E12',
+          numFill: '#8C0B22',
+          numStroke: '#FFFFFF',
+          starFill: '#FACC15',
+          glow: 'drop-shadow(0 5px 10px rgba(166, 110, 14, 0.36))',
+          sizeClass: 'w-[112px] sm:w-[146px] h-[44px] sm:h-[58px]',
+        }
       : rank === 2
-        ? 'mref-medal-2 w-10 h-10 text-base'
-        : 'mref-medal-3 w-10 h-10 text-base';
-  const leafFill = rank === 1 ? '#e2a322' : rank === 2 ? '#9aa6b5' : '#c4753d';
-  const leafHighlight = rank === 1 ? '#f6cf65' : rank === 2 ? '#cbd5e1' : '#e29e69';
+        ? {
+            metalLight: '#FFFFFF',
+            metalMid: '#CBD5E1',
+            metalDark: '#5B687A',
+            wingTop: '#F1F5F9',
+            wingBot: '#7B8797',
+            ribStroke: '#334155',
+            ringFill: '#181E26',
+            ringText: '#F1F5F9',
+            discCenter: '#E2232B',
+            discEdge: '#9E1118',
+            tunasFill: '#14080B',
+            numFill: '#FFFFFF',
+            numStroke: '#1E293B',
+            starFill: '#E2E8F0',
+            glow: 'drop-shadow(0 4px 8px rgba(51, 65, 85, 0.30))',
+            sizeClass: 'w-[96px] sm:w-[122px] h-[38px] sm:h-[48px]',
+          }
+        : {
+            metalLight: '#FFE3C6',
+            metalMid: '#D48246',
+            metalDark: '#6E3510',
+            wingTop: '#F4B580',
+            wingBot: '#944D1E',
+            ribStroke: '#502408',
+            ringFill: '#19212B',
+            ringText: '#FFE8D1',
+            discCenter: '#5187C2',
+            discEdge: '#2E588C',
+            tunasFill: '#0F1824',
+            numFill: '#FFFFFF',
+            numStroke: '#1E293B',
+            starFill: '#F5B97A',
+            glow: 'drop-shadow(0 4px 8px rgba(122, 56, 17, 0.30))',
+            sizeClass: 'w-[94px] sm:w-[120px] h-[37px] sm:h-[47px]',
+          };
+
+  const wingGradId = `${uid}-wing`;
+  const covertGradId = `${uid}-covert`;
+  const bezelGradId = `${uid}-bezel`;
+  const discGradId = `${uid}-disc`;
+  const domeSheenId = `${uid}-dome`;
+  const arcPathId = `${uid}-arc`;
 
   return (
-    <div className="relative flex items-center justify-center">
+    <div
+      className="relative flex items-center justify-center select-none"
+      style={{ filter: palette.glow }}
+    >
       <svg
-        viewBox="0 0 112 64"
-        className={`${rank === 1 ? 'w-[96px] h-[54px]' : 'w-[80px] h-[46px]'} absolute pointer-events-none`}
+        viewBox="0 0 210 82"
+        className={`${palette.sizeClass} overflow-visible pointer-events-none`}
         fill="none"
-        aria-hidden="true"
+        aria-label={`Peringkat ${rank}`}
       >
-        <path d="M27 52C17 44 13 30 19 16" stroke={leafFill} strokeWidth="2.2" strokeLinecap="round" />
-        <ellipse cx="18" cy="45" rx="6.5" ry="3.2" transform="rotate(28 18 45)" fill={leafFill} />
-        <ellipse cx="13" cy="36" rx="6.8" ry="3.2" transform="rotate(14 13 36)" fill={leafHighlight} />
-        <ellipse cx="12" cy="27" rx="6.5" ry="3.1" transform="rotate(-6 12 27)" fill={leafFill} />
-        <ellipse cx="16" cy="18" rx="6.2" ry="3" transform="rotate(-28 16 18)" fill={leafHighlight} />
-        <ellipse cx="22" cy="11" rx="5.5" ry="2.7" transform="rotate(-48 22 11)" fill={leafFill} />
-        <ellipse cx="24" cy="40" rx="5.2" ry="2.5" transform="rotate(-26 24 40)" fill={leafHighlight} />
-        <ellipse cx="20" cy="31" rx="5.2" ry="2.5" transform="rotate(-42 20 31)" fill={leafFill} />
-        <ellipse cx="21" cy="22" rx="4.8" ry="2.3" transform="rotate(-58 21 22)" fill={leafHighlight} />
+        <defs>
+          <linearGradient id={wingGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={palette.metalLight} />
+            <stop offset="45%" stopColor={palette.wingTop} />
+            <stop offset="100%" stopColor={palette.wingBot} />
+          </linearGradient>
+          <linearGradient id={covertGradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={palette.metalLight} />
+            <stop offset="55%" stopColor={palette.metalMid} />
+            <stop offset="100%" stopColor={palette.wingBot} />
+          </linearGradient>
+          <linearGradient id={bezelGradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={palette.metalLight} />
+            <stop offset="35%" stopColor={palette.metalMid} />
+            <stop offset="72%" stopColor={palette.metalDark} />
+            <stop offset="100%" stopColor={palette.wingTop} />
+          </linearGradient>
+          <radialGradient id={discGradId} cx="50%" cy="42%" r="60%">
+            <stop offset="0%" stopColor={palette.discCenter} />
+            <stop offset="100%" stopColor={palette.discEdge} />
+          </radialGradient>
+          <linearGradient id={domeSheenId} x1="0.2" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.58" />
+            <stop offset="42%" stopColor="#FFFFFF" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <path id={arcPathId} d="M 85 41 A 20.5 20.5 0 0 0 125 41" />
+        </defs>
 
-        <path d="M85 52C95 44 99 30 93 16" stroke={leafFill} strokeWidth="2.2" strokeLinecap="round" />
-        <ellipse cx="94" cy="45" rx="6.5" ry="3.2" transform="rotate(-28 94 45)" fill={leafFill} />
-        <ellipse cx="99" cy="36" rx="6.8" ry="3.2" transform="rotate(-14 99 36)" fill={leafHighlight} />
-        <ellipse cx="100" cy="27" rx="6.5" ry="3.1" transform="rotate(6 100 27)" fill={leafFill} />
-        <ellipse cx="96" cy="18" rx="6.2" ry="3" transform="rotate(28 96 18)" fill={leafHighlight} />
-        <ellipse cx="90" cy="11" rx="5.5" ry="2.7" transform="rotate(48 90 11)" fill={leafFill} />
-        <ellipse cx="88" cy="40" rx="5.2" ry="2.5" transform="rotate(26 88 40)" fill={leafHighlight} />
-        <ellipse cx="92" cy="31" rx="5.2" ry="2.5" transform="rotate(42 92 31)" fill={leafFill} />
-        <ellipse cx="91" cy="22" rx="4.8" ry="2.3" transform="rotate(58 91 22)" fill={leafHighlight} />
+        {[false, true].map((mirrored) => (
+          <g
+            key={mirrored ? 'right' : 'left'}
+            transform={mirrored ? 'translate(210, 0) scale(-1, 1)' : undefined}
+          >
+            <path
+              d="M84 23 C64 17 34 20 8 14 C3.5 14.5 3.5 19.5 9.5 21.5 L80 26.5 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M81 26 L15 21.5 C10.8 22 10.8 26.8 16.5 28.2 L78 30.5 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M79 30 L24 28 C20 28.5 20 33 25.5 34.2 L77 34.8 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M78 34.2 L33.5 34 C29.8 34.6 29.8 38.8 35 39.8 L77 39 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M78 38.6 L44 39.5 C40.5 40.2 40.8 44 45.5 44.8 L79 43 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M80 42.5 L55 44.5 C52 45.2 52.5 48.6 57 49 L83 47 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M11 16.2 C35 21.2 62 19 80 23.5"
+              stroke="#FFFFFF"
+              strokeOpacity="0.82"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+            />
+            <path
+              d="M83 20.5 C71 19 59 20.5 52 24 C56.5 26 57 28.8 53 31 C58.5 32.8 59.5 35.8 56.5 38.5 C62 39.8 64.5 42.5 64 45.5 L83 47 Z"
+              fill={`url(#${covertGradId})`}
+              stroke={palette.ribStroke}
+              strokeWidth="0.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M59 24.5 C64 25.5 68 25 74 24 M58 29.8 C64 30.8 69 30.2 76 29 M60 35 C66 36 71 35.4 77 34.4 M65 40 C70 40.8 74 40.2 79 39.4"
+              stroke={palette.ribStroke}
+              strokeOpacity="0.6"
+              strokeWidth="0.85"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+
+        <g>
+          <path
+            d="M 59 46 C 63 59 73 65 86 66 C 95 67 100 70 105 74 C 110 70 115 67 124 66 C 137 65 147 59 151 46 L 146.5 41.5 C 142 52 133 56.5 122 57.5 C 113 58.3 108 60.5 105 63 C 102 60.5 97 58.3 88 57.5 C 77 56.5 68 52 63.5 41.5 Z"
+            fill={`url(#${bezelGradId})`}
+            stroke={palette.ribStroke}
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 62 46 C 66 56.5 75 61 87 62 C 95 62.6 100 65 105 68.5 C 110 65 115 62.6 123 62 C 135 61 144 56.5 148 46 L 145.5 44 C 141.5 53 133 57.5 122 58.4 C 113.5 59 108 61.2 105 64 C 102 61.2 96.5 59 88 58.4 C 77 57.5 68.5 53 64.5 44 Z"
+            fill="#D81E28"
+          />
+          <path
+            d="M 61.5 48.5 C 65.5 59 74.5 63.8 86.5 64.8 C 94.8 65.4 99.8 68 105 71.8 C 110.2 68 115.2 65.4 123.5 64.8 C 135.5 63.8 144.5 59 148.5 48.5 L 147.2 46.8 C 143 56.8 134 61 122.8 61.8 C 114.5 62.4 109.5 64.8 105 68 C 100.5 64.8 95.5 62.4 87.2 61.8 C 76 61 67 56.8 62.8 46.8 Z"
+            fill="#FFFFFF"
+          />
+        </g>
+
+        <circle
+          cx="105"
+          cy="37"
+          r="25"
+          fill={`url(#${bezelGradId})`}
+          stroke={palette.ribStroke}
+          strokeWidth="0.9"
+        />
+        <circle cx="105" cy="37" r="22.4" fill={palette.ringFill} />
+        <circle
+          cx="105"
+          cy="37"
+          r="15.4"
+          fill={`url(#${discGradId})`}
+          stroke={palette.metalMid}
+          strokeWidth="1.2"
+        />
+
+        <path
+          d="M105 15.6 L106.2 18.2 L109 18.5 L106.9 20.4 L107.4 23.1 L105 21.8 L102.6 23.1 L103.1 20.4 L101 18.5 L103.8 18.2 Z"
+          fill={palette.starFill}
+          stroke={palette.ribStroke}
+          strokeWidth="0.35"
+          strokeLinejoin="round"
+        />
+
+        <g opacity={rank === 1 ? 0.16 : 0.24} fill={palette.tunasFill}>
+          <path d="M104 26 C102.5 29 102 32.5 103.2 35.5 C101.2 35 98.5 36.2 98 38.5 C99.5 41.2 102.2 42 104 41 L104 47 L104.8 47 L104.8 31 C104.8 29 104.4 27.2 104 26 Z" />
+          <path d="M106 26 C107.5 29 108 32.5 106.8 35.5 C108.8 35 111.5 36.2 112 38.5 C110.5 41.2 107.8 42 106 41 L106 47 L105.2 47 L105.2 31 C105.2 29 105.6 27.2 106 26 Z" />
+        </g>
+
+        <text
+          fill={palette.ringText}
+          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontWeight="800"
+          fontSize="4.7"
+          letterSpacing="0.8"
+        >
+          <textPath href={`#${arcPathId}`} startOffset="50%" textAnchor="middle">
+            {rank === 1 ? 'PERINGKAT I' : rank === 2 ? 'PERINGKAT II' : 'PERINGKAT III'}
+          </textPath>
+        </text>
+
+        <text
+          x="105"
+          y="44.5"
+          textAnchor="middle"
+          fill={palette.numFill}
+          stroke={palette.numStroke}
+          strokeWidth="0.6"
+          paintOrder="stroke"
+          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+          fontWeight="900"
+          fontSize={rank === 1 ? '21' : '19'}
+        >
+          {rank}
+        </text>
+
+        <ellipse
+          cx="100"
+          cy="27"
+          rx="15"
+          ry="9.5"
+          fill={`url(#${domeSheenId})`}
+          pointerEvents="none"
+        />
       </svg>
-      <div
-        className={`relative z-10 rounded-full font-black flex items-center justify-center border-2 border-white/90 tabular-nums ${badgeClass}`}
-      >
-        {rank}
-      </div>
     </div>
   );
 };

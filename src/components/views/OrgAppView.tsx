@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Award,
   Bell,
+  BellOff,
   BellRing,
   Box,
   Building2,
@@ -16,9 +17,12 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
+  Fingerprint,
   Home,
   ImagePlus,
   Inbox,
+  KeyRound,
   LogOut,
   MapPin,
   Megaphone,
@@ -28,9 +32,12 @@ import {
   PlusSquare,
   Printer,
   QrCode,
+  ScanFace,
   Search,
   Settings,
   Shield,
+  ShieldCheck,
+  Smartphone,
   Sparkles,
   Star,
   Sun,
@@ -51,6 +58,7 @@ import {
   BeritaKategori,
   CheckInResult,
   MemberAccountProfile,
+  Organisasi,
   PartisipanKarier,
   PeminjamanInventaris,
   SipramukaData,
@@ -61,8 +69,28 @@ import {
   buildMemberLeaderboard,
   resolveBeritaSumber,
 } from '../../utils/activityPoints';
+import {
+  BiometricCapability,
+  BiometricPreference,
+  enrollBiometricDeviceLock,
+  enrollBiometricServer,
+  getBiometricCapability,
+  loadBiometricPreference,
+  revokeBiometricCredential,
+  updateBiometricPreference,
+  verifyLocalDeviceBiometric,
+} from '../../utils/biometricAuth';
 import { downloadCSV, todayISODate } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
+import { saveMemberAccount } from '../../utils/memberAuthSync';
+import {
+  getBrowserNotificationPermission,
+  loadNotificationPrefs,
+  MemberNotificationPrefs,
+  requestBrowserNotificationPermission,
+  saveNotificationPrefs,
+  triggerLocalPushNotification,
+} from '../../utils/memberNotifications';
 import {
   downloadAgendaIcsFile,
   getDaysUntilAgenda,
@@ -181,10 +209,18 @@ export interface OrgAppViewProps {
   onDeleteAgenda?: (id: number) => void;
   onAddAnggota?: (payload: Omit<Anggota, 'id'>) => void;
   onUpdateAnggota?: (id: number, updates: Partial<Anggota>) => void;
+  onUpdateOrganisasi?: (id: number, updates: Partial<Organisasi>) => void;
   onUpdatePartisipanKarier?: (id: number, updates: Partial<PartisipanKarier>) => void;
   onUpdatePeminjamanInventaris?: (id: number, updates: Partial<PeminjamanInventaris>) => void;
   onCheckInByCode?: (kodeOrNta: string, targetAgendaName?: string) => CheckInResult;
   onUndoCheckIn?: (pesertaId: number) => void;
+  memberAuthToken?: string | null;
+  onUpdateMemberAuthAccount?: (payload: {
+    currentPassword: string;
+    newUsername?: string;
+    newPassword?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onProfileSaved?: (profile: MemberAccountProfile) => void;
   onExitToLogin?: () => void;
   onLogout?: () => Promise<void> | void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
@@ -208,10 +244,14 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
   onDeleteAgenda,
   onAddAnggota,
   onUpdateAnggota,
+  onUpdateOrganisasi,
   onUpdatePartisipanKarier,
   onUpdatePeminjamanInventaris,
   onCheckInByCode,
   onUndoCheckIn,
+  memberAuthToken = null,
+  onUpdateMemberAuthAccount,
+  onProfileSaved,
   onExitToLogin,
   onLogout,
   onNotify,
@@ -224,8 +264,40 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
 
   const [activeTab, setActiveTab] = useState<OrgTabId>(initialTab);
   const [profileSubView, setProfileSubView] = useState<OrgProfileSubView>('menu');
+  const [orgSettingsScreen, setOrgSettingsScreen] = useState<
+    'root' | 'account-hub' | 'org-info' | 'security'
+  >('root');
   const [selectedPreviewOrgName, setSelectedPreviewOrgName] = useState<string>('');
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  // Settings notifications, biometric, org info & security state
+  const [notifPrefs, setNotifPrefs] = useState<MemberNotificationPrefs>(() =>
+    loadNotificationPrefs()
+  );
+  const [browserNotifPerm, setBrowserNotifPerm] = useState<NotificationPermission | 'unsupported'>(
+    () => getBrowserNotificationPermission()
+  );
+  const [biometricCap, setBiometricCap] = useState<BiometricCapability | null>(null);
+  const [biometricPref, setBiometricPref] = useState<BiometricPreference | null>(() =>
+    loadBiometricPreference()
+  );
+  const [biometricBusy, setBiometricBusy] = useState(false);
+
+  const [uploadingOrgLogo, setUploadingOrgLogo] = useState(false);
+  const [savingOrgInfo, setSavingOrgInfo] = useState(false);
+  const [orgEditPangkalan, setOrgEditPangkalan] = useState('');
+  const [orgEditPembina, setOrgEditPembina] = useState('');
+  const [orgEditKetua, setOrgEditKetua] = useState('');
+  const [orgEditTelepon, setOrgEditTelepon] = useState('');
+  const [orgEditEmail, setOrgEditEmail] = useState('');
+  const [orgEditAlamat, setOrgEditAlamat] = useState('');
+
+  const [secOrgUsername, setSecOrgUsername] = useState(activeOrgProfile?.username ?? '');
+  const [secOrgCurrentPassword, setSecOrgCurrentPassword] = useState('');
+  const [secOrgNewPassword, setSecOrgNewPassword] = useState('');
+  const [secOrgConfirmPassword, setSecOrgConfirmPassword] = useState('');
+  const [showSecOrgPasswords, setShowSecOrgPasswords] = useState(false);
+  const [savingSecOrg, setSavingSecOrg] = useState(false);
 
   // Beranda (MemberBeritaView parity) state
   const [newsCategory, setNewsCategory] = useState<'Semua' | BeritaKategori>('Semua');
@@ -347,6 +419,112 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       setPenulis(activeOrgProfile?.nama || activeOrgName);
     }
   }, [editingBeritaId, penulis, activeOrgProfile?.nama, activeOrgName]);
+
+  useEffect(() => {
+    if (profileSubView !== 'pengaturan') {
+      setOrgSettingsScreen('root');
+    }
+  }, [profileSubView]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getBiometricCapability().then((cap) => {
+      if (!cancelled) setBiometricCap(cap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setOrgEditPangkalan(activeOrgRecord?.pangkalan || activeOrgProfile?.pangkalan || '');
+    setOrgEditPembina(activeOrgRecord?.pembina || '');
+    setOrgEditKetua(activeOrgRecord?.ketua || activeOrgProfile?.nama || '');
+    setOrgEditTelepon(activeOrgRecord?.telepon || activeOrgProfile?.noTelepon || '');
+    setOrgEditEmail(activeOrgRecord?.email || activeOrgProfile?.email || '');
+    setOrgEditAlamat(activeOrgRecord?.alamat || activeOrgProfile?.alamatLengkap || '');
+  }, [activeOrgRecord, activeOrgProfile]);
+
+  useEffect(() => {
+    setSecOrgUsername(activeOrgProfile?.username ?? '');
+  }, [activeOrgProfile?.username]);
+
+  const orgLogoSrc = activeOrgRecord?.logo || activeOrgProfile?.photoURL || '';
+
+  const handleEnrollBiometric = async () => {
+    const uid = activeOrgProfile?.uid || `org-${activeOrgName.toLowerCase().replace(/\s+/g, '-')}`;
+    setBiometricBusy(true);
+    try {
+      const common = {
+        uid,
+        username: activeOrgProfile?.username || activeOrgProfile?.email || activeOrgName,
+        identifier: activeOrgProfile?.username || activeOrgProfile?.email || activeOrgName,
+        displayName: activeOrgName,
+        autoLockEnabled: true,
+        autoLockMinutes: biometricPref?.autoLockMinutes ?? 5,
+      };
+      const result = memberAuthToken
+        ? await enrollBiometricServer({
+            memberAuthToken,
+            ...common,
+          })
+        : await enrollBiometricDeviceLock(common);
+
+      if (!result.ok || !result.preference) {
+        onNotify(result.message, 'error');
+        return;
+      }
+      setBiometricPref(result.preference);
+      onNotify(result.message, 'success');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleTestBiometric = async () => {
+    setBiometricBusy(true);
+    try {
+      const result = await verifyLocalDeviceBiometric(biometricPref);
+      if (!result.ok) {
+        onNotify(result.message, 'error');
+        return;
+      }
+      const nextPref = loadBiometricPreference();
+      if (nextPref) setBiometricPref(nextPref);
+      onNotify(result.message, 'success');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleDisableBiometric = async () => {
+    setBiometricBusy(true);
+    try {
+      await revokeBiometricCredential(memberAuthToken ?? undefined);
+      setBiometricPref(null);
+      onNotify('Akses Face ID / Touch ID dinonaktifkan di perangkat ini.', 'info');
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleToggleAutoLock = (enabled: boolean) => {
+    const next = updateBiometricPreference({ autoLockEnabled: enabled });
+    if (next) {
+      setBiometricPref(next);
+      onNotify(
+        enabled
+          ? 'Kunci otomatis biometrik diaktifkan.'
+          : 'Kunci otomatis biometrik dinonaktifkan.',
+        'info'
+      );
+    }
+  };
+
+  const handleChangeAutoLockMinutes = (minutes: number) => {
+    const next = updateBiometricPreference({ autoLockMinutes: minutes });
+    if (next) setBiometricPref(next);
+  };
 
   // News data (exact MemberAppView sorting + fallback)
   const newsItems = useMemo(() => {
@@ -2240,13 +2418,24 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 {/* Borderless AppleOS Circular Hero Avatar */}
                                 <div className="relative inline-flex items-center justify-center">
                                   <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden shadow-[0_10px_28px_-10px_rgba(155,9,35,0.34)] ring-2 ring-[var(--mref-ring-color)]">
-                                    <div className="w-full h-full mref-avatar-crimson-bg flex items-center justify-center text-3xl sm:text-4xl font-extrabold tracking-tight">
-                                      {getShortInitials(activeOrgName)}
-                                    </div>
+                                    {orgLogoSrc ? (
+                                      <img
+                                        src={orgLogoSrc}
+                                        alt={activeOrgName}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full mref-avatar-crimson-bg flex items-center justify-center text-3xl sm:text-4xl font-extrabold tracking-tight">
+                                        {getShortInitials(activeOrgName)}
+                                      </div>
+                                    )}
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => setProfileSubView('pengaturan')}
+                                    onClick={() => {
+                                      setOrgSettingsScreen('org-info');
+                                      setProfileSubView('pengaturan');
+                                    }}
                                     aria-label="Pengaturan profil organisasi"
                                     title="Pengaturan profil organisasi"
                                     className="w-8 h-8 rounded-full bg-[#9b0923] hover:bg-[#800020] text-white flex items-center justify-center absolute bottom-0.5 right-0.5 ring-2 ring-white/95 shadow-[0_3px_10px_-2px_rgba(155,9,35,0.45)] transition-colors cursor-pointer"
@@ -2516,73 +2705,1234 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               </div>
                             )}
 
-                            {/* Subview: Pengaturan Tampilan & Portal */}
-                            {profileSubView === 'pengaturan' && (
-                              <div className="space-y-4">
-                                <button
-                                  type="button"
-                                  onClick={() => setProfileSubView('menu')}
-                                  className="mref-pill inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
-                                >
-                                  <ArrowLeft className="w-4 h-4 mref-accent" />
-                                  <span>Kembali ke Profil</span>
-                                </button>
+                            {/* Subview: Pengaturan Aplikasi Organisasi (AppleOS Grouped Inset + Akun Hub) */}
+                            {profileSubView === 'pengaturan' && (() => {
+                              const groupedCardCls = `${orgGroupCardClass} divide-y divide-[var(--mref-border-outer)]`;
+                              const groupTitleCls =
+                                'px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider mref-muted';
+                              const footnoteCls = 'px-3 mt-1.5 text-[11px] mref-muted leading-relaxed';
+                              const rowCls = 'px-4 py-3 flex items-center justify-between gap-3';
+                              const formRowCls =
+                                'px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4';
+                              const formLabelCls = 'text-[13px] font-medium mref-ink sm:w-44 shrink-0';
+                              const inlineInputCls =
+                                'mref-input !border-0 !bg-transparent !shadow-none focus:!bg-transparent focus:!shadow-none !px-0 !py-1 flex-1 sm:text-right text-[13px] font-medium focus:outline-none';
 
-                                <div className="mref-card rounded-[20px] p-5 space-y-4">
-                                  <h3 className="text-base font-extrabold mref-ink">
-                                    Pengaturan Tampilan &amp; Tautan
-                                  </h3>
-
-                                  <div className="mref-surface-muted rounded-[20px] p-4 flex items-center justify-between gap-3">
-                                    <div>
-                                      <div className="text-sm font-extrabold mref-ink">
-                                        Tema Aplikasi
-                                      </div>
-                                      <div className="text-xs mref-muted">
-                                        Saat ini menggunakan mode {isLight ? 'Terang' : 'Gelap'}
-                                      </div>
-                                    </div>
-                                    {onToggleTheme && (
+                              if (orgSettingsScreen === 'account-hub') {
+                                return (
+                                  <section className="space-y-5">
+                                    <div className="flex items-center justify-between gap-2 px-1">
                                       <button
                                         type="button"
-                                        onClick={() => onToggleTheme(isLight ? 'dark' : 'light')}
-                                        className="mref-crimson-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                        onClick={() => setOrgSettingsScreen('root')}
+                                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
                                       >
-                                        {isLight ? (
-                                          <Moon className="w-3.5 h-3.5" />
-                                        ) : (
-                                          <Sun className="w-3.5 h-3.5" />
-                                        )}
-                                        <span>{isLight ? 'Mode Gelap' : 'Mode Terang'}</span>
+                                        <ArrowLeft className="w-4 h-4" />
+                                        <span>Pengaturan Akun</span>
                                       </button>
-                                    )}
-                                  </div>
+                                    </div>
 
-                                  <div className="mref-surface-muted rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="min-w-0">
-                                      <div className="text-sm font-extrabold mref-ink">
-                                        Tautan Portal Organisasi
-                                      </div>
-                                      <div className="text-xs mref-muted truncate">
-                                        {orgPortalUrl}
+                                    <div className="px-4 py-3 flex flex-col items-center text-center">
+                                      {orgLogoSrc ? (
+                                        <img
+                                          src={orgLogoSrc}
+                                          alt={activeOrgName}
+                                          className="w-20 h-20 rounded-full object-cover ring-4 ring-[var(--mref-ring-color)] shadow-md"
+                                        />
+                                      ) : (
+                                        <div className="w-20 h-20 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-2xl font-extrabold shadow-md">
+                                          {getShortInitials(activeOrgName)}
+                                        </div>
+                                      )}
+                                      <h3 className="text-[19px] font-bold tracking-tight mref-ink mt-3">
+                                        {activeOrgName}
+                                      </h3>
+                                      <p className="text-xs mref-muted mt-0.5 truncate max-w-full">
+                                        {activeOrgRecord?.jenis || 'Organisasi / Ambalan'} ·{' '}
+                                        {activePangkalan}
+                                      </p>
+                                    </div>
+
+                                    <div>
+                                      <div className={groupTitleCls}>Kelola Akun</div>
+                                      <div className={groupedCardCls}>
+                                        <button
+                                          type="button"
+                                          onClick={() => setOrgSettingsScreen('org-info')}
+                                          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                                        >
+                                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                                            <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                              <Building2 className="w-[17px] h-[17px]" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                                                Informasi Organisasi
+                                              </div>
+                                              <p className="text-[11.5px] mref-muted truncate mt-0.5">
+                                                Edit logo, pangkalan, pembina, ketua &amp; kontak
+                                              </p>
+                                            </div>
+                                          </div>
+                                          <ChevronRight className="w-4 h-4 mref-muted shrink-0" />
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => setOrgSettingsScreen('security')}
+                                          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                                        >
+                                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                                            <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                              <ShieldCheck className="w-[17px] h-[17px]" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                                                Keamanan
+                                              </div>
+                                              <p className="text-[11.5px] mref-muted truncate mt-0.5">
+                                                Face ID, Touch ID &amp; kata sandi akun organisasi
+                                              </p>
+                                            </div>
+                                          </div>
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            {biometricPref?.enabled && (
+                                              <span
+                                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 ${
+                                                  isLight ? 'text-emerald-700' : 'text-emerald-300'
+                                                }`}
+                                              >
+                                                Biometrik Aktif
+                                              </span>
+                                            )}
+                                            <ChevronRight className="w-4 h-4 mref-muted" />
+                                          </div>
+                                        </button>
                                       </div>
                                     </div>
+                                  </section>
+                                );
+                              }
+
+                              if (orgSettingsScreen === 'org-info') {
+                                return (
+                                  <section className="space-y-5">
+                                    <div className="flex items-center justify-between gap-2 px-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => setOrgSettingsScreen('account-hub')}
+                                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
+                                      >
+                                        <ArrowLeft className="w-4 h-4" />
+                                        <span>Akun Organisasi</span>
+                                      </button>
+                                    </div>
+
+                                    <div className="flex items-center gap-3 px-1">
+                                      <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                                        <Building2 className="w-4 h-4" />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                                          Informasi Organisasi
+                                        </h3>
+                                        <p className="text-xs mref-muted truncate">
+                                          Edit logo unit, pangkalan, pembina, dan kontak resmi
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-5">
+                                      <div>
+                                        <div className={groupTitleCls}>Logo Organisasi</div>
+                                        <div className={groupedCardCls}>
+                                          <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div className="flex items-center gap-3.5 min-w-0">
+                                              {orgLogoSrc ? (
+                                                <img
+                                                  src={orgLogoSrc}
+                                                  alt={activeOrgName}
+                                                  className="w-14 h-14 rounded-full object-cover ring-2 ring-[var(--mref-ring-color)] shrink-0"
+                                                />
+                                              ) : (
+                                                <div className="w-14 h-14 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-base font-extrabold shrink-0">
+                                                  {getShortInitials(activeOrgName)}
+                                                </div>
+                                              )}
+                                              <div className="min-w-0">
+                                                <div className="text-[13.5px] font-bold mref-ink truncate">
+                                                  {activeOrgName}
+                                                </div>
+                                                <p className="text-[11.5px] mref-muted mt-0.5">
+                                                  Tampil di portal organisasi &amp; kartu unit
+                                                </p>
+                                              </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                              <label
+                                                className={`mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                                                  uploadingOrgLogo ? 'opacity-60 pointer-events-none' : ''
+                                                }`}
+                                              >
+                                                <Upload className="w-3.5 h-3.5" />
+                                                <span>
+                                                  {uploadingOrgLogo ? 'Memproses...' : 'Unggah Logo'}
+                                                </span>
+                                                <input
+                                                  type="file"
+                                                  accept="image/*"
+                                                  disabled={uploadingOrgLogo}
+                                                  onChange={async (e) => {
+                                                    const file = e.target.files?.[0];
+                                                    if (!file) return;
+                                                    if (!file.type.startsWith('image/')) {
+                                                      onNotify('Pilih file gambar (JPG/PNG/WebP).', 'error');
+                                                      return;
+                                                    }
+                                                    if (!onUpdateOrganisasi && !activeOrgProfile) {
+                                                      onNotify(
+                                                        'Masuk sebagai akun organisasi untuk mengganti logo.',
+                                                        'info'
+                                                      );
+                                                      e.target.value = '';
+                                                      return;
+                                                    }
+                                                    setUploadingOrgLogo(true);
+                                                    try {
+                                                      const reader = new FileReader();
+                                                      const rawDataUrl = await new Promise<string>(
+                                                        (resolve, reject) => {
+                                                          reader.onload = () =>
+                                                            resolve(String(reader.result || ''));
+                                                          reader.onerror = () =>
+                                                            reject(new Error('Gagal membaca file'));
+                                                          reader.readAsDataURL(file);
+                                                        }
+                                                      );
+                                                      const compressed =
+                                                        await compressImageDataUrlForFirestore(
+                                                          rawDataUrl
+                                                        );
+                                                      if (activeOrgRecord && onUpdateOrganisasi) {
+                                                        onUpdateOrganisasi(activeOrgRecord.id, {
+                                                          logo: compressed,
+                                                        });
+                                                      }
+                                                      if (activeOrgProfile) {
+                                                        const nextAcc: MemberAccountProfile = {
+                                                          ...activeOrgProfile,
+                                                          photoURL: compressed,
+                                                          updatedAt: new Date().toISOString(),
+                                                        };
+                                                        await saveMemberAccount(nextAcc);
+                                                        onProfileSaved?.(nextAcc);
+                                                      }
+                                                      onNotify(
+                                                        'Logo organisasi berhasil diperbarui.',
+                                                        'success'
+                                                      );
+                                                    } catch {
+                                                      onNotify(
+                                                        'Gagal memproses logo organisasi.',
+                                                        'error'
+                                                      );
+                                                    } finally {
+                                                      setUploadingOrgLogo(false);
+                                                      e.target.value = '';
+                                                    }
+                                                  }}
+                                                  className="hidden"
+                                                />
+                                              </label>
+
+                                              {orgLogoSrc && (onUpdateOrganisasi || activeOrgProfile) && (
+                                                <button
+                                                  type="button"
+                                                  disabled={uploadingOrgLogo}
+                                                  onClick={async () => {
+                                                    setUploadingOrgLogo(true);
+                                                    try {
+                                                      if (activeOrgRecord && onUpdateOrganisasi) {
+                                                        onUpdateOrganisasi(activeOrgRecord.id, {
+                                                          logo: '',
+                                                        });
+                                                      }
+                                                      if (activeOrgProfile) {
+                                                        const nextAcc: MemberAccountProfile = {
+                                                          ...activeOrgProfile,
+                                                          photoURL: '',
+                                                          updatedAt: new Date().toISOString(),
+                                                        };
+                                                        await saveMemberAccount(nextAcc);
+                                                        onProfileSaved?.(nextAcc);
+                                                      }
+                                                      onNotify('Logo organisasi dihapus.', 'info');
+                                                    } catch {
+                                                      onNotify(
+                                                        'Gagal menghapus logo organisasi.',
+                                                        'error'
+                                                      );
+                                                    } finally {
+                                                      setUploadingOrgLogo(false);
+                                                    }
+                                                  }}
+                                                  className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold mref-accent cursor-pointer"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <span>Hapus</span>
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      {!isPreviewMode && activeOrgRecord && onUpdateOrganisasi ? (
+                                        <form
+                                          onSubmit={async (e) => {
+                                            e.preventDefault();
+                                            setSavingOrgInfo(true);
+                                            try {
+                                              onUpdateOrganisasi(activeOrgRecord.id, {
+                                                pangkalan: orgEditPangkalan.trim() || activePangkalan,
+                                                pembina: orgEditPembina.trim(),
+                                                ketua: orgEditKetua.trim(),
+                                                telepon: orgEditTelepon.trim(),
+                                                email: orgEditEmail.trim(),
+                                                alamat: orgEditAlamat.trim(),
+                                              });
+                                              if (activeOrgProfile) {
+                                                const nextAcc: MemberAccountProfile = {
+                                                  ...activeOrgProfile,
+                                                  pangkalan: orgEditPangkalan.trim() || activePangkalan,
+                                                  noTelepon: orgEditTelepon.trim() || undefined,
+                                                  alamatLengkap: orgEditAlamat.trim() || undefined,
+                                                  updatedAt: new Date().toISOString(),
+                                                };
+                                                await saveMemberAccount(nextAcc);
+                                                onProfileSaved?.(nextAcc);
+                                              }
+                                              onNotify(
+                                                'Informasi organisasi berhasil diperbarui.',
+                                                'success'
+                                              );
+                                            } catch {
+                                              onNotify(
+                                                'Gagal menyimpan informasi organisasi.',
+                                                'error'
+                                              );
+                                            } finally {
+                                              setSavingOrgInfo(false);
+                                            }
+                                          }}
+                                          className="space-y-5"
+                                        >
+                                          <div>
+                                            <div className={groupTitleCls}>Profil &amp; Pengurus</div>
+                                            <div className={groupedCardCls}>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-pangkalan" className={formLabelCls}>
+                                                  Pangkalan
+                                                </label>
+                                                <input
+                                                  id="org-info-pangkalan"
+                                                  type="text"
+                                                  value={orgEditPangkalan}
+                                                  onChange={(e) => setOrgEditPangkalan(e.target.value)}
+                                                  placeholder="Nama sekolah / gugus depan"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-pembina" className={formLabelCls}>
+                                                  Pembina Satuan
+                                                </label>
+                                                <input
+                                                  id="org-info-pembina"
+                                                  type="text"
+                                                  value={orgEditPembina}
+                                                  onChange={(e) => setOrgEditPembina(e.target.value)}
+                                                  placeholder="Nama pembina"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-ketua" className={formLabelCls}>
+                                                  Ketua / Pradana
+                                                </label>
+                                                <input
+                                                  id="org-info-ketua"
+                                                  type="text"
+                                                  value={orgEditKetua}
+                                                  onChange={(e) => setOrgEditKetua(e.target.value)}
+                                                  placeholder="Nama ketua / pradana"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          <div>
+                                            <div className={groupTitleCls}>Kontak &amp; Alamat</div>
+                                            <div className={groupedCardCls}>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-telp" className={formLabelCls}>
+                                                  No. Telepon / WA
+                                                </label>
+                                                <input
+                                                  id="org-info-telp"
+                                                  type="tel"
+                                                  value={orgEditTelepon}
+                                                  onChange={(e) => setOrgEditTelepon(e.target.value)}
+                                                  placeholder="08xxxxxxxxxx"
+                                                  className={`${inlineInputCls} tabular-nums`}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-email" className={formLabelCls}>
+                                                  Email Organisasi
+                                                </label>
+                                                <input
+                                                  id="org-info-email"
+                                                  type="email"
+                                                  value={orgEditEmail}
+                                                  onChange={(e) => setOrgEditEmail(e.target.value)}
+                                                  placeholder="organisasi@pramuka.id"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label htmlFor="org-info-alamat" className={formLabelCls}>
+                                                  Alamat Sanggar
+                                                </label>
+                                                <input
+                                                  id="org-info-alamat"
+                                                  type="text"
+                                                  value={orgEditAlamat}
+                                                  onChange={(e) => setOrgEditAlamat(e.target.value)}
+                                                  placeholder="Alamat lengkap sanggar / pangkalan"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          <div className="flex flex-wrap justify-end gap-2 pt-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => setOrgSettingsScreen('account-hub')}
+                                              className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                                            >
+                                              Kembali
+                                            </button>
+                                            <button
+                                              type="submit"
+                                              disabled={savingOrgInfo}
+                                              className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                                            >
+                                              {savingOrgInfo ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                            </button>
+                                          </div>
+                                        </form>
+                                      ) : (
+                                        <div>
+                                          <div className={groupTitleCls}>Profil Organisasi</div>
+                                          <div className={groupedCardCls}>
+                                            <div className={rowCls}>
+                                              <span className="text-[13px] font-medium mref-muted">
+                                                Nama Organisasi
+                                              </span>
+                                              <span className="text-[13px] font-semibold mref-ink text-right">
+                                                {activeOrgName}
+                                              </span>
+                                            </div>
+                                            <div className={rowCls}>
+                                              <span className="text-[13px] font-medium mref-muted">
+                                                Jenis
+                                              </span>
+                                              <span className="text-[13px] font-semibold mref-ink text-right">
+                                                {activeOrgRecord?.jenis || 'Organisasi / Ambalan'}
+                                              </span>
+                                            </div>
+                                            <div className={rowCls}>
+                                              <span className="text-[13px] font-medium mref-muted">
+                                                Pangkalan
+                                              </span>
+                                              <span className="text-[13px] font-semibold mref-ink text-right">
+                                                {activePangkalan}
+                                              </span>
+                                            </div>
+                                            <div className={rowCls}>
+                                              <span className="text-[13px] font-medium mref-muted">
+                                                Pembina
+                                              </span>
+                                              <span className="text-[13px] font-semibold mref-ink text-right">
+                                                {activeOrgRecord?.pembina || '-'}
+                                              </span>
+                                            </div>
+                                            <div className={rowCls}>
+                                              <span className="text-[13px] font-medium mref-muted">
+                                                Ketua / Pradana
+                                              </span>
+                                              <span className="text-[13px] font-semibold mref-ink text-right">
+                                                {activeOrgRecord?.ketua || '-'}
+                                              </span>
+                                            </div>
+                                          </div>
+                                          <p className={footnoteCls}>
+                                            Masuk langsung menggunakan akun organisasi untuk mengubah
+                                            informasi unit.
+                                          </p>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </section>
+                                );
+                              }
+
+                              if (orgSettingsScreen === 'security') {
+                                return (
+                                  <section className="space-y-5">
+                                    <div className="flex items-center justify-between gap-2 px-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => setOrgSettingsScreen('account-hub')}
+                                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold mref-accent hover:opacity-80 cursor-pointer"
+                                      >
+                                        <ArrowLeft className="w-4 h-4" />
+                                        <span>Akun Organisasi</span>
+                                      </button>
+                                    </div>
+
+                                    <div className="flex items-center gap-3 px-1">
+                                      <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                                        <ShieldCheck className="w-4 h-4" />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                                          Keamanan
+                                        </h3>
+                                        <p className="text-xs mref-muted truncate">
+                                          Ubah Face ID, Touch ID, kunci otomatis &amp; kata sandi akun
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-5">
+                                      <div>
+                                        <div className={groupTitleCls}>Face ID &amp; Touch ID</div>
+                                        <div className={groupedCardCls}>
+                                          <div className={`${rowCls} flex-wrap`}>
+                                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                                              <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                                {biometricCap?.shortLabel === 'Face ID' ? (
+                                                  <ScanFace className="w-[17px] h-[17px]" />
+                                                ) : (
+                                                  <Fingerprint className="w-[17px] h-[17px]" />
+                                                )}
+                                              </div>
+                                              <div className="min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                  <span className="text-[13.5px] font-semibold mref-ink leading-snug">
+                                                    {biometricCap?.label || 'Face ID / Touch ID'}
+                                                  </span>
+                                                  {biometricPref?.enabled ? (
+                                                    <span
+                                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 ${
+                                                        isLight
+                                                          ? 'text-emerald-700'
+                                                          : 'text-emerald-300'
+                                                      }`}
+                                                    >
+                                                      <ShieldCheck className="w-3 h-3" />
+                                                      Aktif
+                                                    </span>
+                                                  ) : (
+                                                    <span className="text-[11px] font-medium mref-muted">
+                                                      · Belum Aktif
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <p className="text-[11.5px] mref-muted mt-0.5 leading-snug">
+                                                  Masuk dan buka portal organisasi cepat tanpa kata
+                                                  sandi
+                                                </p>
+                                              </div>
+                                            </div>
+
+                                            {!biometricPref?.enabled && (
+                                              <button
+                                                type="button"
+                                                disabled={biometricBusy || isPreviewMode}
+                                                onClick={() => void handleEnrollBiometric()}
+                                                className="mref-crimson-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                                              >
+                                                <Fingerprint className="w-3.5 h-3.5" />
+                                                <span>
+                                                  {biometricBusy ? 'Menyiapkan...' : 'Aktifkan'}
+                                                </span>
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          {biometricCap && biometricCap.unavailableReason && (
+                                            <div className="px-4 py-3 flex items-start gap-2.5 text-xs bg-amber-500/[0.07]">
+                                              <Smartphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                              <p
+                                                className={`${
+                                                  isLight ? 'text-amber-900' : 'text-amber-200'
+                                                } leading-relaxed`}
+                                              >
+                                                {biometricCap.unavailableReason}
+                                              </p>
+                                            </div>
+                                          )}
+
+                                          {biometricPref?.enabled && (
+                                            <>
+                                              <div className={rowCls}>
+                                                <span className="text-[13px] font-medium mref-muted">
+                                                  Perangkat Terdaftar
+                                                </span>
+                                                <span className="text-[13px] font-semibold mref-ink text-right">
+                                                  {biometricPref.deviceLabel}
+                                                </span>
+                                              </div>
+                                              <div className={rowCls}>
+                                                <span className="text-[13px] font-medium mref-muted">
+                                                  Akun Tertaut
+                                                </span>
+                                                <span className="text-[13px] font-semibold mref-ink truncate text-right">
+                                                  {biometricPref.displayName}
+                                                </span>
+                                              </div>
+                                              <div className="px-4 py-3 space-y-2.5">
+                                                <div className="flex items-center justify-between gap-3">
+                                                  <div className="min-w-0">
+                                                    <div className="text-[13px] font-medium mref-ink">
+                                                      Kunci Otomatis Aplikasi
+                                                    </div>
+                                                    <p className="text-[11px] mref-muted mt-0.5">
+                                                      Minta verifikasi{' '}
+                                                      {biometricCap?.shortLabel || 'biometrik'} saat
+                                                      dibuka kembali
+                                                    </p>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={biometricPref.autoLockEnabled}
+                                                    aria-label="Kunci Otomatis Aplikasi"
+                                                    onClick={() =>
+                                                      handleToggleAutoLock(
+                                                        !biometricPref.autoLockEnabled
+                                                      )
+                                                    }
+                                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                                      biometricPref.autoLockEnabled
+                                                        ? 'bg-[#9b0923]'
+                                                        : isLight
+                                                          ? 'bg-slate-300'
+                                                          : 'bg-white/20'
+                                                    }`}
+                                                  >
+                                                    <span
+                                                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                                        biometricPref.autoLockEnabled
+                                                          ? 'translate-x-6'
+                                                          : 'translate-x-1'
+                                                      }`}
+                                                    />
+                                                  </button>
+                                                </div>
+
+                                                {biometricPref.autoLockEnabled && (
+                                                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                    <span className="text-[11px] font-medium mref-muted mr-1">
+                                                      Kunci setelah:
+                                                    </span>
+                                                    {[
+                                                      { val: 0, label: 'Langsung' },
+                                                      { val: 1, label: '1 menit' },
+                                                      { val: 5, label: '5 menit' },
+                                                      { val: 15, label: '15 menit' },
+                                                    ].map((opt) => (
+                                                      <button
+                                                        key={opt.val}
+                                                        type="button"
+                                                        onClick={() =>
+                                                          handleChangeAutoLockMinutes(opt.val)
+                                                        }
+                                                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                                                          biometricPref.autoLockMinutes === opt.val
+                                                            ? 'mref-pill-active'
+                                                            : 'mref-pill'
+                                                        }`}
+                                                      >
+                                                        {opt.label}
+                                                      </button>
+                                                    ))}
+                                                  </div>
+                                                )}
+                                              </div>
+
+                                              <div className="px-4 py-2.5 flex flex-wrap items-center justify-end gap-2">
+                                                <button
+                                                  type="button"
+                                                  disabled={biometricBusy}
+                                                  onClick={() => void handleTestBiometric()}
+                                                  className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                                                >
+                                                  <Fingerprint className="w-3.5 h-3.5 mref-accent" />
+                                                  <span>
+                                                    {biometricBusy
+                                                      ? 'Memverifikasi...'
+                                                      : 'Uji Verifikasi'}
+                                                  </span>
+                                                </button>
+                                                {!isPreviewMode && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={biometricBusy}
+                                                    onClick={() => void handleEnrollBiometric()}
+                                                    className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-60"
+                                                  >
+                                                    <ScanFace className="w-3.5 h-3.5 mref-accent" />
+                                                    <span>Daftarkan Ulang</span>
+                                                  </button>
+                                                )}
+                                                <button
+                                                  type="button"
+                                                  disabled={biometricBusy}
+                                                  onClick={() => void handleDisableBiometric()}
+                                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500/12 hover:bg-rose-500/20 text-rose-500 text-xs font-bold cursor-pointer disabled:opacity-60"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <span>Nonaktifkan</span>
+                                                </button>
+                                              </div>
+                                            </>
+                                          )}
+                                        </div>
+                                        <p className={footnoteCls}>
+                                          Data Face ID atau Touch ID disimpan aman oleh sistem
+                                          perangkat Anda dan tidak pernah dikirim ke server.
+                                        </p>
+                                      </div>
+
+                                      <div>
+                                        <div className={groupTitleCls}>Kata Sandi Aplikasi</div>
+                                        {!isPreviewMode &&
+                                        onUpdateMemberAuthAccount &&
+                                        memberAuthToken ? (
+                                          <form
+                                            onSubmit={async (e) => {
+                                              e.preventDefault();
+                                              if (!secOrgCurrentPassword) {
+                                                onNotify(
+                                                  'Masukkan kata sandi saat ini untuk konfirmasi.',
+                                                  'error'
+                                                );
+                                                return;
+                                              }
+                                              const trimmedUser = secOrgUsername
+                                                .trim()
+                                                .toLowerCase();
+                                              if (
+                                                trimmedUser &&
+                                                !/^[a-z0-9._-]{4,32}$/.test(trimmedUser)
+                                              ) {
+                                                onNotify(
+                                                  'Username harus 4-32 karakter valid.',
+                                                  'error'
+                                                );
+                                                return;
+                                              }
+                                              if (
+                                                secOrgNewPassword &&
+                                                secOrgNewPassword.length < 6
+                                              ) {
+                                                onNotify(
+                                                  'Kata sandi baru minimal 6 karakter.',
+                                                  'error'
+                                                );
+                                                return;
+                                              }
+                                              if (
+                                                secOrgNewPassword &&
+                                                secOrgNewPassword !== secOrgConfirmPassword
+                                              ) {
+                                                onNotify(
+                                                  'Konfirmasi kata sandi baru belum cocok.',
+                                                  'error'
+                                                );
+                                                return;
+                                              }
+                                              const currentUsername = (
+                                                activeOrgProfile?.username || ''
+                                              ).toLowerCase();
+                                              if (
+                                                trimmedUser === currentUsername &&
+                                                !secOrgNewPassword
+                                              ) {
+                                                onNotify(
+                                                  'Ubah username atau isi kata sandi baru terlebih dahulu.',
+                                                  'info'
+                                                );
+                                                return;
+                                              }
+                                              setSavingSecOrg(true);
+                                              const res = await onUpdateMemberAuthAccount({
+                                                currentPassword: secOrgCurrentPassword,
+                                                newUsername:
+                                                  trimmedUser && trimmedUser !== currentUsername
+                                                    ? trimmedUser
+                                                    : undefined,
+                                                newPassword: secOrgNewPassword || undefined,
+                                              });
+                                              setSavingSecOrg(false);
+                                              if (res.ok) {
+                                                setSecOrgCurrentPassword('');
+                                                setSecOrgNewPassword('');
+                                                setSecOrgConfirmPassword('');
+                                                onNotify(
+                                                  'Username dan kata sandi organisasi berhasil diperbarui.',
+                                                  'success'
+                                                );
+                                              } else {
+                                                onNotify(
+                                                  res.error ||
+                                                    'Gagal memperbarui kredensial organisasi.',
+                                                  'error'
+                                                );
+                                              }
+                                            }}
+                                            className="space-y-3"
+                                          >
+                                            <div className={groupedCardCls}>
+                                              <div className={formRowCls}>
+                                                <label
+                                                  htmlFor="sec-org-username"
+                                                  className={formLabelCls}
+                                                >
+                                                  Username Organisasi
+                                                </label>
+                                                <input
+                                                  id="sec-org-username"
+                                                  type="text"
+                                                  value={secOrgUsername}
+                                                  onChange={(e) =>
+                                                    setSecOrgUsername(e.target.value)
+                                                  }
+                                                  placeholder={
+                                                    activeOrgProfile?.username ||
+                                                    'username.organisasi'
+                                                  }
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label
+                                                  htmlFor="sec-org-current"
+                                                  className={formLabelCls}
+                                                >
+                                                  Kata Sandi Saat Ini
+                                                </label>
+                                                <div className="flex items-center gap-2 flex-1">
+                                                  <input
+                                                    id="sec-org-current"
+                                                    type={
+                                                      showSecOrgPasswords ? 'text' : 'password'
+                                                    }
+                                                    required
+                                                    value={secOrgCurrentPassword}
+                                                    onChange={(e) =>
+                                                      setSecOrgCurrentPassword(e.target.value)
+                                                    }
+                                                    placeholder="Masukkan kata sandi saat ini"
+                                                    className={inlineInputCls}
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      setShowSecOrgPasswords((v) => !v)
+                                                    }
+                                                    aria-label="Tampilkan kata sandi"
+                                                    className="mref-muted hover:mref-ink shrink-0 cursor-pointer"
+                                                  >
+                                                    {showSecOrgPasswords ? (
+                                                      <EyeOff className="w-4 h-4" />
+                                                    ) : (
+                                                      <Eye className="w-4 h-4" />
+                                                    )}
+                                                  </button>
+                                                </div>
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label
+                                                  htmlFor="sec-org-new"
+                                                  className={formLabelCls}
+                                                >
+                                                  Kata Sandi Baru
+                                                </label>
+                                                <input
+                                                  id="sec-org-new"
+                                                  type={showSecOrgPasswords ? 'text' : 'password'}
+                                                  value={secOrgNewPassword}
+                                                  onChange={(e) =>
+                                                    setSecOrgNewPassword(e.target.value)
+                                                  }
+                                                  placeholder="Minimal 6 karakter"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                              <div className={formRowCls}>
+                                                <label
+                                                  htmlFor="sec-org-confirm"
+                                                  className={formLabelCls}
+                                                >
+                                                  Konfirmasi Kata Sandi
+                                                </label>
+                                                <input
+                                                  id="sec-org-confirm"
+                                                  type={showSecOrgPasswords ? 'text' : 'password'}
+                                                  value={secOrgConfirmPassword}
+                                                  onChange={(e) =>
+                                                    setSecOrgConfirmPassword(e.target.value)
+                                                  }
+                                                  placeholder="Ulangi kata sandi baru"
+                                                  className={inlineInputCls}
+                                                />
+                                              </div>
+                                            </div>
+                                            <div className="flex justify-end">
+                                              <button
+                                                type="submit"
+                                                disabled={savingSecOrg}
+                                                className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
+                                              >
+                                                {savingSecOrg
+                                                  ? 'Menyimpan...'
+                                                  : 'Simpan Kredensial'}
+                                              </button>
+                                            </div>
+                                          </form>
+                                        ) : (
+                                          <div className={groupedCardCls}>
+                                            <div className="px-4 py-3.5 flex items-start gap-3 text-xs mref-muted leading-relaxed">
+                                              <KeyRound className="w-4 h-4 mref-accent shrink-0 mt-0.5" />
+                                              <span>
+                                                Masuk langsung menggunakan akun organisasi (username
+                                                &amp; kata sandi) untuk mengubah kata sandi portal
+                                                atau mengelola akun di menu Kelola Aplikasi &gt;
+                                                Pengaturan.
+                                              </span>
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </section>
+                                );
+                              }
+
+                              return (
+                                <section className="space-y-5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => void handleCopyUrl()}
-                                      className="mref-pill inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold shrink-0 cursor-pointer"
+                                      onClick={() => setProfileSubView('menu')}
+                                      className="mref-pill inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
                                     >
-                                      {copiedUrl ? (
-                                        <Check className="w-3.5 h-3.5 mref-accent" />
-                                      ) : (
-                                        <Copy className="w-3.5 h-3.5 mref-accent" />
-                                      )}
-                                      <span>{copiedUrl ? 'Tersalin' : 'Salin Tautan'}</span>
+                                      <ArrowLeft className="w-4 h-4 mref-accent" />
+                                      <span>Kembali ke Profil</span>
                                     </button>
                                   </div>
-                                </div>
-                              </div>
-                            )}
+
+                                  <div className="flex items-center gap-3 px-1">
+                                    <span className="w-9 h-9 rounded-xl mref-crimson-icon flex items-center justify-center shrink-0">
+                                      <Settings className="w-4 h-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <h3 className="text-[17px] font-bold tracking-tight mref-ink">
+                                        Pengaturan Akun
+                                      </h3>
+                                      <p className="text-xs mref-muted truncate">
+                                        Akun organisasi, tampilan aplikasi, notifikasi &amp; portal
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {/* GROUP 0: AKUN ORGANISASI (AppleOS Account Banner Card) */}
+                                  <div>
+                                    <div className={groupedCardCls}>
+                                      <button
+                                        type="button"
+                                        onClick={() => setOrgSettingsScreen('account-hub')}
+                                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#9b0923]/[0.05] active:bg-[#9b0923]/[0.08] cursor-pointer"
+                                      >
+                                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                          {orgLogoSrc ? (
+                                            <img
+                                              src={orgLogoSrc}
+                                              alt={activeOrgName}
+                                              className="w-14 h-14 rounded-full object-cover ring-2 ring-[var(--mref-ring-color)] shrink-0"
+                                            />
+                                          ) : (
+                                            <div className="w-14 h-14 rounded-full mref-avatar-crimson-bg flex items-center justify-center text-base font-extrabold shrink-0">
+                                              {getShortInitials(activeOrgName)}
+                                            </div>
+                                          )}
+                                          <div className="min-w-0 flex-1">
+                                            <div className="text-[15px] font-bold mref-ink truncate">
+                                              {activeOrgName}
+                                            </div>
+                                            <p className="text-[12px] mref-muted truncate mt-0.5">
+                                              Informasi Organisasi &amp; Keamanan
+                                            </p>
+                                          </div>
+                                        </div>
+                                        <ChevronRight className="w-4 h-4 mref-muted shrink-0" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* GROUP 1: TAMPILAN */}
+                                  <div>
+                                    <div className={groupTitleCls}>Tampilan</div>
+                                    <div className={groupedCardCls}>
+                                      <div className={`${rowCls} flex-wrap`}>
+                                        <div className="flex items-center gap-3 min-w-0">
+                                          <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                            {isLight ? (
+                                              <Sun className="w-[17px] h-[17px]" />
+                                            ) : (
+                                              <Moon className="w-[17px] h-[17px]" />
+                                            )}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                                              Tema Aplikasi
+                                            </div>
+                                            <p className="text-[11.5px] mref-muted">
+                                              Mode {isLight ? 'terang' : 'gelap'} aktif saat ini
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        {onToggleTheme && (
+                                          <div className="inline-flex rounded-full p-1 mref-surface-muted shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (!isLight) onToggleTheme('light');
+                                              }}
+                                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                                isLight
+                                                  ? 'mref-crimson-btn shadow-sm'
+                                                  : 'mref-muted hover:mref-ink'
+                                              }`}
+                                            >
+                                              <Sun className="w-3.5 h-3.5" />
+                                              <span>Terang</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (isLight) onToggleTheme('dark');
+                                              }}
+                                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                                !isLight
+                                                  ? 'mref-crimson-btn shadow-sm'
+                                                  : 'mref-muted hover:mref-ink'
+                                              }`}
+                                            >
+                                              <Moon className="w-3.5 h-3.5" />
+                                              <span>Gelap</span>
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* GROUP 2: NOTIFIKASI & PENGINGAT */}
+                                  <div>
+                                    <div className={groupTitleCls}>Notifikasi &amp; Pengingat</div>
+                                    <div className={groupedCardCls}>
+                                      <div className={`${rowCls} flex-wrap`}>
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                          <div className="w-8 h-8 rounded-[9px] bg-[#9b0923] text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(155,9,35,0.34)]">
+                                            {notifPrefs.pushEnabled &&
+                                            browserNotifPerm === 'granted' ? (
+                                              <BellRing className="w-[17px] h-[17px]" />
+                                            ) : (
+                                              <BellOff className="w-[17px] h-[17px]" />
+                                            )}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="text-[13.5px] font-semibold mref-ink leading-snug">
+                                              Push Notifikasi Browser
+                                            </div>
+                                            <p className="text-[11.5px] mref-muted leading-snug">
+                                              {browserNotifPerm === 'unsupported'
+                                                ? 'Perangkat belum mendukung notifikasi push'
+                                                : browserNotifPerm === 'denied'
+                                                  ? 'Izin notifikasi diblokir browser'
+                                                  : notifPrefs.pushEnabled &&
+                                                      browserNotifPerm === 'granted'
+                                                    ? 'Aktif · Pengingat jadwal H-1 & Hari-H'
+                                                    : 'Aktifkan notifikasi kegiatan H-1'}
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        {browserNotifPerm !== 'unsupported' &&
+                                          browserNotifPerm !== 'denied' && (
+                                            <button
+                                              type="button"
+                                              role="switch"
+                                              aria-checked={
+                                                notifPrefs.pushEnabled &&
+                                                browserNotifPerm === 'granted'
+                                              }
+                                              aria-label="Toggle Push Notifikasi Browser"
+                                              onClick={async () => {
+                                                if (
+                                                  !notifPrefs.pushEnabled ||
+                                                  browserNotifPerm !== 'granted'
+                                                ) {
+                                                  const perm =
+                                                    await requestBrowserNotificationPermission();
+                                                  setBrowserNotifPerm(perm);
+                                                  if (perm === 'granted') {
+                                                    const next = {
+                                                      ...notifPrefs,
+                                                      pushEnabled: true,
+                                                    };
+                                                    setNotifPrefs(next);
+                                                    saveNotificationPrefs(next);
+                                                    await triggerLocalPushNotification(
+                                                      `${activeOrgName} · Pengingat Aktif`,
+                                                      'Anda akan menerima pengingat kegiatan H-1 dan pembaruan anggota.',
+                                                      'sipram-org-test-enable'
+                                                    );
+                                                    onNotify(
+                                                      'Notifikasi push & pengingat H-1 diaktifkan.',
+                                                      'success'
+                                                    );
+                                                  } else {
+                                                    onNotify(
+                                                      'Izin notifikasi belum diberikan di browser.',
+                                                      'info'
+                                                    );
+                                                  }
+                                                } else {
+                                                  const next = {
+                                                    ...notifPrefs,
+                                                    pushEnabled: false,
+                                                  };
+                                                  setNotifPrefs(next);
+                                                  saveNotificationPrefs(next);
+                                                  onNotify(
+                                                    'Notifikasi push perangkat dijeda.',
+                                                    'info'
+                                                  );
+                                                }
+                                              }}
+                                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                                notifPrefs.pushEnabled &&
+                                                browserNotifPerm === 'granted'
+                                                  ? 'bg-[#9b0923]'
+                                                  : isLight
+                                                    ? 'bg-slate-300'
+                                                    : 'bg-white/20'
+                                              }`}
+                                            >
+                                              <span
+                                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                                  notifPrefs.pushEnabled &&
+                                                  browserNotifPerm === 'granted'
+                                                    ? 'translate-x-6'
+                                                    : 'translate-x-1'
+                                                }`}
+                                              />
+                                            </button>
+                                          )}
+                                      </div>
+
+                                      <div className={rowCls}>
+                                        <div className="min-w-0">
+                                          <div className="text-[13px] font-medium mref-ink leading-snug">
+                                            Pengingat Agenda H-1
+                                          </div>
+                                          <p className="text-[11px] mref-muted truncate mt-0.5">
+                                            Tampilkan pengingat kegiatan sehari sebelumnya
+                                          </p>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          role="switch"
+                                          aria-checked={notifPrefs.agendaH1}
+                                          aria-label="Pengingat Agenda H-1"
+                                          onClick={() => {
+                                            const next = {
+                                              ...notifPrefs,
+                                              agendaH1: !notifPrefs.agendaH1,
+                                            };
+                                            setNotifPrefs(next);
+                                            saveNotificationPrefs(next);
+                                          }}
+                                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                            notifPrefs.agendaH1
+                                              ? 'bg-[#9b0923]'
+                                              : isLight
+                                                ? 'bg-slate-300'
+                                                : 'bg-white/20'
+                                          }`}
+                                        >
+                                          <span
+                                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                              notifPrefs.agendaH1 ? 'translate-x-6' : 'translate-x-1'
+                                            }`}
+                                          />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* GROUP 3: PORTAL ORGANISASI */}
+                                  <div>
+                                    <div className={groupTitleCls}>Portal Organisasi</div>
+                                    <div className={groupedCardCls}>
+                                      <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                        <div className="min-w-0 flex-1">
+                                          <div className="text-[13px] font-medium mref-ink">
+                                            Tautan Portal Organisasi
+                                          </div>
+                                          <div className="text-[11.5px] mref-muted truncate mt-0.5">
+                                            {orgPortalUrl}
+                                          </div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleCopyUrl()}
+                                          className="mref-pill inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer"
+                                        >
+                                          {copiedUrl ? (
+                                            <Check className="w-3.5 h-3.5 mref-accent" />
+                                          ) : (
+                                            <Copy className="w-3.5 h-3.5 mref-accent" />
+                                          )}
+                                          <span>{copiedUrl ? 'Tersalin' : 'Salin Tautan'}</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </section>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

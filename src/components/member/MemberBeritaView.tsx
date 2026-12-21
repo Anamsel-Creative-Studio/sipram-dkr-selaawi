@@ -982,6 +982,83 @@ export const MemberBeritaView: React.FC<MemberBeritaViewProps> = ({
           </div>
         </form>
       </Modal>
+
+      {/* Professional Website Footer */}
+      <footer className="mt-16 pt-8 pb-10 border-t border-[var(--mref-hairline)] bg-[var(--mref-surface)] [backdrop-filter:var(--mref-glass-blur)] rounded-t-[24px] px-6 sm:px-10 text-xs mref-muted space-y-6 no-print">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <div className="space-y-3 md:col-span-1.5">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#800020] to-[#4C0519] text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+                SP
+              </span>
+              <span className="font-extrabold text-sm mref-ink tracking-tight">
+                SIPRAM {gugusDepanName || 'DKR Selaawi'}
+              </span>
+            </div>
+            <p className="text-[11.5px] leading-relaxed mref-muted">
+              Platform resmi manajemen kepramukaan terpadu untuk Kwartir Ranting dan Ambalan binaan.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="font-bold text-[12px] mref-ink uppercase tracking-wider">Navigasi Cepat</div>
+            <ul className="space-y-1.5 text-[11.5px]">
+              <li>
+                <button type="button" onClick={() => onOpenAgendaTab()} className="hover:mref-ink transition-colors cursor-pointer">
+                  Agenda Kegiatan
+                </button>
+              </li>
+              {onOpenLeaderboardTab && (
+                <li>
+                  <button type="button" onClick={() => onOpenLeaderboardTab()} className="hover:mref-ink transition-colors cursor-pointer">
+                    Leaderboard &amp; Poin
+                  </button>
+                </li>
+              )}
+              {onOpenDirectory && (
+                <li>
+                  <button type="button" onClick={() => onOpenDirectory()} className="hover:mref-ink transition-colors cursor-pointer">
+                    Direktori Anggota
+                  </button>
+                </li>
+              )}
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="font-bold text-[12px] mref-ink uppercase tracking-wider">Layanan Satuan</div>
+            <ul className="space-y-1.5 text-[11.5px]">
+              <li>
+                <span className="mref-muted">Penerbitan Berita Ambalan</span>
+              </li>
+              <li>
+                <span className="mref-muted">Absensi &amp; Cek-In QR</span>
+              </li>
+              <li>
+                <span className="mref-muted">KTA Digital &amp; SKK/SKG</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="font-bold text-[12px] mref-ink uppercase tracking-wider">Wilayah Binaan</div>
+            <p className="text-[11.5px] leading-relaxed mref-muted">
+              Dewan Kerja Ranting (DKR) Selaawi · Kwartir Cabang Garut, Jawa Barat.
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-6 border-t border-[var(--mref-hairline)] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] mref-muted">
+          <div>
+            &copy; {new Date().getFullYear()} SIPRAM &middot; Hak Cipta Dilindungi Undang-Undang.
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="hover:mref-ink transition-colors cursor-pointer">Privasi</span>
+            <span className="hover:mref-ink transition-colors cursor-pointer">Ketentuan Layanan</span>
+            <span className="hover:mref-ink transition-colors cursor-pointer">Bantuan</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

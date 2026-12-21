@@ -5,12 +5,17 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gift,
+  KeyRound,
+  Loader2,
   Monitor,
   Newspaper,
   Pencil,
   Plus,
   QrCode,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Tablet,
@@ -48,7 +53,6 @@ import {
 import { todayISODate } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { deleteMemberAccount, saveMemberAccount } from '../../utils/memberAuthSync';
-import { buildPublicMemberFormUrl } from '../../utils/publicRouteUtils';
 import { KelolaPengaturanSection } from '../kelola/KelolaPengaturanSection';
 import { KelolaUserSection } from '../kelola/KelolaUserSection';
 import { Modal } from '../Modal';
@@ -252,10 +256,6 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       ? `${window.location.origin}/?app=organisasi`
       : '/?app=organisasi';
 
-  const publicRegisterUrl = useMemo(() => {
-    return buildPublicMemberFormUrl(data.pengaturanAgenda.publicFormBaseUrl);
-  }, [data.pengaturanAgenda.publicFormBaseUrl]);
-
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const handleCopyLink = async (url: string, key: string, successMessage: string) => {
     try {
@@ -346,10 +346,6 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   const handleSaveAccountEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAccount) return;
-    if (!permissions.canEdit) {
-      onNotify('Akun Anda tidak memiliki izin mengubah akun anggota.', 'error');
-      return;
-    }
     setSavingAccountEdit(true);
     try {
       const updatedProfile: MemberAccountProfile = {
@@ -378,6 +374,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           noTelepon: updatedProfile.noTelepon,
         });
       }
+      setMemberAccounts((prev) =>
+        prev.map((acc) => (acc.uid === updatedProfile.uid ? updatedProfile : acc))
+      );
       onNotify(`Akun ${updatedProfile.nama} berhasil diperbarui.`, 'success');
       setEditingAccount(null);
     } catch (err) {
@@ -387,16 +386,39 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     }
   };
 
-  // === Delete Account Modal ===
+  // === Delete Account Helper & Modal ===
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState<MemberAccountProfile | null>(
     null
   );
 
+  const handleDeleteMemberByUid = async (uid: string) => {
+    if (authToken) {
+      const res = await fetch('/api/auth/admin-delete-member', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ uid }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Gagal menghapus akun dari server.');
+      }
+    } else {
+      await deleteMemberAccount(uid);
+    }
+    setMemberAccounts((prev) => prev.filter((acc) => acc.uid !== uid));
+  };
+
   const handleDeleteAccount = async () => {
     if (!confirmDeleteAccount) return;
     try {
-      await deleteMemberAccount(confirmDeleteAccount.uid);
-      onNotify(`Akun ${confirmDeleteAccount.email} dihapus dari Aplikasi Anggota.`, 'info');
+      await handleDeleteMemberByUid(confirmDeleteAccount.uid);
+      onNotify(
+        `Akun ${confirmDeleteAccount.email} dihapus permanen dan siap dibuat ulang jika diperlukan.`,
+        'info'
+      );
       setConfirmDeleteAccount(null);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menghapus akun.', 'error');
@@ -413,15 +435,12 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
     loginUrl: string;
     emailSent: boolean;
     emailError?: string;
+    titleOverride?: string;
   } | null>(null);
 
   const handleResendCredentials = async (acc: MemberAccountProfile) => {
     if (!authToken) {
       onNotify('Sesi admin diperlukan untuk mengirim ulang akun.', 'error');
-      return;
-    }
-    if (!permissions.canEdit) {
-      onNotify('Akun Anda tidak memiliki izin mengelola akun anggota.', 'error');
       return;
     }
     setResendingUid(acc.uid);
@@ -445,12 +464,14 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           pangkalan: acc.pangkalan,
           noTelepon: acc.noTelepon,
           alamatLengkap: acc.alamatLengkap,
+          accountRole: acc.accountRole === 'ambalan' ? 'ambalan' : 'anggota',
           appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
           resetIfExists: true,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        account?: MemberAccountProfile;
         credentials?: { username: string; password: string; loginUrl: string };
         emailSent?: boolean;
         emailError?: string;
@@ -459,6 +480,14 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       if (!res.ok || !json.ok || !json.credentials) {
         onNotify(json.error || 'Gagal membuat ulang akun default.', 'error');
         return;
+      }
+      if (json.account) {
+        setMemberAccounts((prev) => {
+          const exists = prev.some((item) => item.uid === json.account!.uid);
+          return exists
+            ? prev.map((item) => (item.uid === json.account!.uid ? json.account! : item))
+            : [json.account!, ...prev];
+        });
       }
       setProvisionedCredsModal({
         nama: acc.nama,
@@ -484,6 +513,392 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       onNotify('Koneksi ke server akun anggota gagal.', 'error');
     } finally {
       setResendingUid(null);
+    }
+  };
+
+  // === Admin Create / Re-create Member Account Modal ===
+  const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
+  const [selectedExistingAnggotaId, setSelectedExistingAnggotaId] = useState<string>('');
+  const [createMemberNama, setCreateMemberNama] = useState('');
+  const [createMemberEmail, setCreateMemberEmail] = useState('');
+  const [createMemberUsername, setCreateMemberUsername] = useState('');
+  const [createMemberPassword, setCreateMemberPassword] = useState('');
+  const [showCreateMemberPassword, setShowCreateMemberPassword] = useState(false);
+  const [createMemberNta, setCreateMemberNta] = useState('');
+  const [createMemberPhone, setCreateMemberPhone] = useState('');
+  const [createMemberGender, setCreateMemberGender] = useState<GenderCode>('Pa');
+  const [createMemberGolongan, setCreateMemberGolongan] = useState<
+    'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+  >('Penegak');
+  const [createMemberTingkatan, setCreateMemberTingkatan] = useState<
+    'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
+  >('Calon');
+  const [createMemberAmbalan, setCreateMemberAmbalan] = useState('');
+  const [createMemberPangkalan, setCreateMemberPangkalan] = useState('');
+  const [createMemberResetIfExists, setCreateMemberResetIfExists] = useState(true);
+  const [createMemberSendEmail, setCreateMemberSendEmail] = useState(true);
+  const [savingCreateMember, setSavingCreateMember] = useState(false);
+
+  const generateRandomPasswordString = () => {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghjkmnpqrstuvwxyz';
+    const digits = '23456789';
+    const all = upper + lower + digits;
+    const randomIndex = (max: number) => {
+      if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] % max;
+      }
+      return Math.floor(Math.random() * max);
+    };
+    const chars: string[] = [
+      upper[randomIndex(upper.length)],
+      upper[randomIndex(upper.length)],
+      lower[randomIndex(lower.length)],
+      lower[randomIndex(lower.length)],
+      digits[randomIndex(digits.length)],
+      digits[randomIndex(digits.length)],
+    ];
+    while (chars.length < 10) {
+      chars.push(all[randomIndex(all.length)]);
+    }
+    for (let i = chars.length - 1; i > 0; i -= 1) {
+      const j = randomIndex(i + 1);
+      const tmp = chars[i];
+      chars[i] = chars[j];
+      chars[j] = tmp;
+    }
+    return chars.join('');
+  };
+
+  const generateRandomUsernameFromName = (name: string) => {
+    const base =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 18) || 'anggota';
+    const num = Math.floor(100 + Math.random() * 900);
+    return `${base}.${num}`;
+  };
+
+  const openCreateMemberModal = () => {
+    setSelectedExistingAnggotaId('');
+    setCreateMemberNama('');
+    setCreateMemberEmail('');
+    setCreateMemberUsername('');
+    setCreateMemberPassword('');
+    setShowCreateMemberPassword(false);
+    setCreateMemberNta('');
+    setCreateMemberPhone('');
+    setCreateMemberGender('Pa');
+    setCreateMemberGolongan('Penegak');
+    setCreateMemberTingkatan('Calon');
+    setCreateMemberAmbalan(organisasiOptions[0] || '');
+    setCreateMemberPangkalan(data.pengaturanAgenda.namaGugusDepan || '');
+    setCreateMemberResetIfExists(true);
+    setCreateMemberSendEmail(true);
+    setIsCreateMemberOpen(true);
+  };
+
+  const handleSelectExistingAnggotaForAccount = (idStr: string) => {
+    setSelectedExistingAnggotaId(idStr);
+    const idNum = Number(idStr);
+    const found = data.anggota.find((a) => a.id === idNum);
+    if (!found) return;
+    setCreateMemberNama(found.nama || '');
+    setCreateMemberEmail(found.email || '');
+    setCreateMemberNta(found.nta || '');
+    setCreateMemberPhone(found.noTelepon || '');
+    setCreateMemberGender(found.gender === 'Pi' ? 'Pi' : 'Pa');
+    setCreateMemberGolongan(found.golongan || 'Penegak');
+    setCreateMemberTingkatan(found.tingkatan || 'Calon');
+    setCreateMemberAmbalan(found.ambalan || organisasiOptions[0] || '');
+    setCreateMemberPangkalan(found.pangkalan || data.pengaturanAgenda.namaGugusDepan || '');
+  };
+
+  const handleSubmitCreateMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authToken) {
+      onNotify('Sesi admin diperlukan untuk membuat akun anggota.', 'error');
+      return;
+    }
+    const cleanNama = createMemberNama.trim();
+    const cleanEmail = createMemberEmail.trim().toLowerCase();
+    const cleanUsername = createMemberUsername.trim();
+    const cleanPassword = createMemberPassword;
+
+    if (cleanNama.length < 2) {
+      onNotify('Nama lengkap anggota minimal 2 karakter.', 'error');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.endsWith('.local')) {
+      onNotify('Masukkan alamat email anggota yang valid.', 'error');
+      return;
+    }
+    if (cleanUsername && !/^[a-zA-Z0-9._-]{3,40}$/.test(cleanUsername)) {
+      onNotify(
+        'Username harus 3–40 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
+        'error'
+      );
+      return;
+    }
+    if (cleanPassword && (cleanPassword.length < 6 || cleanPassword.length > 128)) {
+      onNotify('Kata sandi harus terdiri dari 6–128 karakter.', 'error');
+      return;
+    }
+
+    setSavingCreateMember(true);
+    try {
+      const selectedAnggotaId = selectedExistingAnggotaId
+        ? Number(selectedExistingAnggotaId)
+        : undefined;
+      const res = await fetch('/api/auth/admin-provision-member', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          ...(selectedAnggotaId && Number.isFinite(selectedAnggotaId)
+            ? { anggotaId: selectedAnggotaId }
+            : {}),
+          nama: cleanNama,
+          email: cleanEmail,
+          ...(cleanUsername ? { username: cleanUsername } : {}),
+          ...(cleanPassword ? { password: cleanPassword } : {}),
+          nta: createMemberNta.trim() || '-',
+          noTelepon: createMemberPhone.trim(),
+          gender: createMemberGender,
+          golongan: createMemberGolongan,
+          tingkatan: createMemberTingkatan,
+          ambalan: createMemberAmbalan.trim() || organisasiOptions[0] || 'DKR Selaawi',
+          pangkalan: createMemberPangkalan.trim(),
+          accountRole: 'anggota',
+          resetIfExists: createMemberResetIfExists,
+          sendEmail: createMemberSendEmail,
+          appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        account?: MemberAccountProfile;
+        credentials?: { username: string; password: string; loginUrl: string };
+        emailSent?: boolean;
+        emailError?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.credentials) {
+        onNotify(json.error || 'Gagal membuat akun anggota.', 'error');
+        return;
+      }
+      if (json.account) {
+        setMemberAccounts((prev) => {
+          const exists = prev.some((item) => item.uid === json.account!.uid);
+          return exists
+            ? prev.map((item) => (item.uid === json.account!.uid ? json.account! : item))
+            : [json.account!, ...prev];
+        });
+      }
+      setIsCreateMemberOpen(false);
+      setProvisionedCredsModal({
+        nama: cleanNama,
+        email: cleanEmail,
+        username: json.credentials.username,
+        password: json.credentials.password,
+        loginUrl: json.credentials.loginUrl,
+        emailSent: Boolean(json.emailSent),
+        emailError: json.emailError,
+        titleOverride: 'Akun Anggota Berhasil Dibuat',
+      });
+      onNotify(
+        json.emailSent
+          ? `Akun ${cleanNama} berhasil dibuat & dikirim ke ${cleanEmail}.`
+          : `Akun ${cleanNama} berhasil dibuat. Salin kredensial untuk dibagikan.`,
+        'success'
+      );
+    } catch {
+      onNotify('Gagal terhubung ke server saat membuat akun anggota.', 'error');
+    } finally {
+      setSavingCreateMember(false);
+    }
+  };
+
+  // === Admin Change Credentials Modal (Username, Email & Password — Anggota & Organisasi) ===
+  const [passwordTargetAccount, setPasswordTargetAccount] = useState<MemberAccountProfile | null>(
+    null
+  );
+  const [newUsernameInput, setNewUsernameInput] = useState('');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [sendPasswordEmail, setSendPasswordEmail] = useState(false);
+  const [savingPasswordChange, setSavingPasswordChange] = useState(false);
+
+  const openChangePasswordModal = (acc: MemberAccountProfile) => {
+    setPasswordTargetAccount(acc);
+    setNewUsernameInput(acc.username || '');
+    setNewEmailInput(acc.email || '');
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    setShowNewPassword(false);
+    setSendPasswordEmail(Boolean(acc.email && !acc.email.endsWith('.local')));
+  };
+
+  const handleGenerateQuickPassword = () => {
+    const generated = generateRandomPasswordString();
+    setNewPasswordInput(generated);
+    setConfirmPasswordInput(generated);
+    setShowNewPassword(true);
+  };
+
+  const handleGenerateQuickUsername = () => {
+    if (!passwordTargetAccount) return;
+    const baseName =
+      passwordTargetAccount.accountRole === 'ambalan'
+        ? passwordTargetAccount.ambalan || passwordTargetAccount.nama
+        : passwordTargetAccount.nama;
+    setNewUsernameInput(generateRandomUsernameFromName(baseName));
+  };
+
+  const handleSubmitPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordTargetAccount) return;
+    if (!authToken) {
+      onNotify('Sesi admin diperlukan untuk mengubah kredensial akun.', 'error');
+      return;
+    }
+
+    const cleanUsername = newUsernameInput.trim();
+    const cleanEmail = newEmailInput.trim().toLowerCase();
+    const isGoogleOnly = passwordTargetAccount.authProvider === 'google';
+
+    if (cleanUsername && !/^[a-zA-Z0-9._-]{3,40}$/.test(cleanUsername)) {
+      onNotify(
+        'Username harus 3–40 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
+        'error'
+      );
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.endsWith('.local')) {
+      onNotify('Format alamat email akun tidak valid.', 'error');
+      return;
+    }
+    if (isGoogleOnly && !newPasswordInput) {
+      onNotify(
+        'Akun ini belum memiliki kata sandi sistem. Masukkan kata sandi baru (minimal 6 karakter).',
+        'error'
+      );
+      return;
+    }
+    if (newPasswordInput && (newPasswordInput.length < 6 || newPasswordInput.length > 128)) {
+      onNotify('Kata sandi baru harus terdiri dari 6–128 karakter.', 'error');
+      return;
+    }
+    if ((newPasswordInput || confirmPasswordInput) && newPasswordInput !== confirmPasswordInput) {
+      onNotify('Konfirmasi kata sandi baru tidak cocok.', 'error');
+      return;
+    }
+
+    setSavingPasswordChange(true);
+    try {
+      const res = await fetch('/api/auth/admin-update-member-credentials', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          uid: passwordTargetAccount.uid,
+          email: passwordTargetAccount.email,
+          newEmail:
+            cleanEmail !== (passwordTargetAccount.email || '').trim().toLowerCase()
+              ? cleanEmail
+              : undefined,
+          newUsername: cleanUsername || undefined,
+          ...(newPasswordInput ? { newPassword: newPasswordInput } : {}),
+          sendEmail: Boolean(newPasswordInput && sendPasswordEmail),
+          appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        uid?: string;
+        username?: string;
+        email?: string;
+        accountRole?: 'anggota' | 'ambalan';
+        passwordUpdated?: boolean;
+        emailSent?: boolean;
+        emailError?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.ok) {
+        onNotify(json.error || 'Gagal memperbarui kredensial akun.', 'error');
+        return;
+      }
+
+      const resolvedUsername = json.username || cleanUsername || passwordTargetAccount.username;
+      const resolvedEmail = json.email || cleanEmail || passwordTargetAccount.email;
+      const targetName =
+        passwordTargetAccount.accountRole === 'ambalan'
+          ? passwordTargetAccount.ambalan || passwordTargetAccount.nama
+          : passwordTargetAccount.nama;
+
+      setMemberAccounts((prev) =>
+        prev.map((acc) =>
+          acc.uid === passwordTargetAccount.uid
+            ? {
+                ...acc,
+                ...(resolvedUsername ? { username: resolvedUsername } : {}),
+                ...(resolvedEmail ? { email: resolvedEmail } : {}),
+                ...(newPasswordInput ? { authProvider: 'credentials' } : {}),
+                updatedAt: new Date().toISOString(),
+              }
+            : acc
+        )
+      );
+
+      if (
+        passwordTargetAccount.accountRole !== 'ambalan' &&
+        passwordTargetAccount.anggotaId &&
+        resolvedEmail &&
+        resolvedEmail !== passwordTargetAccount.email
+      ) {
+        onUpdateAnggota(passwordTargetAccount.anggotaId, { email: resolvedEmail });
+      }
+
+      const loginUrl =
+        passwordTargetAccount.accountRole === 'ambalan' ? orgAppUrl : memberAppUrl;
+
+      if (newPasswordInput) {
+        setProvisionedCredsModal({
+          nama: targetName,
+          email: resolvedEmail,
+          username: resolvedUsername || '-',
+          password: newPasswordInput,
+          loginUrl,
+          emailSent: Boolean(json.emailSent),
+          emailError: json.emailError,
+          titleOverride: 'Kredensial Login Akun Diperbarui',
+        });
+      }
+
+      onNotify(
+        newPasswordInput
+          ? json.emailSent
+            ? `Username, email & kata sandi ${targetName} diperbarui dan dikirim ke ${resolvedEmail}.`
+            : `Username, email & kata sandi baru untuk ${targetName} berhasil disimpan.`
+          : `Username & email untuk ${targetName} berhasil diperbarui.`,
+        'success'
+      );
+      setPasswordTargetAccount(null);
+    } catch {
+      onNotify('Gagal terhubung ke server saat memperbarui kredensial akun.', 'error');
+    } finally {
+      setSavingPasswordChange(false);
     }
   };
 
@@ -906,19 +1321,23 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       {activeTab === 'kelola-user' && (
         <KelolaUserSection
           memberAccounts={memberAccounts}
+          organisasiList={data.organisasi}
           leaderboardByUid={leaderboardByUid}
           accountsLoading={accountsLoading}
           permissions={permissions}
-          memberAppUrl={memberAppUrl}
-          publicRegisterUrl={publicRegisterUrl}
-          copiedKey={copiedKey}
+          hasFullAdminAccess={true}
+          authToken={authToken}
+          themeMode={themeMode}
+          orgAppUrl={orgAppUrl}
           resendingUid={resendingUid}
-          onCopyLink={(url, key, msg) => void handleCopyLink(url, key, msg)}
-          onOpenQrModal={() => setIsQrModalOpen(true)}
+          onCreateMemberAccount={openCreateMemberModal}
           onEditAccount={openEditAccount}
+          onChangePassword={openChangePasswordModal}
           onResendCredentials={(acc) => void handleResendCredentials(acc)}
           onOpenBonus={openBonusModal}
           onDeleteAccount={setConfirmDeleteAccount}
+          onDeleteOrgAccount={handleDeleteMemberByUid}
+          onNotify={onNotify}
         />
       )}
 
@@ -938,7 +1357,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
           organisasiList={data.organisasi}
           orgAccounts={orgAccounts}
           accountsLoading={accountsLoading}
-          onDeleteOrgAccount={deleteMemberAccount}
+          onDeleteOrgAccount={handleDeleteMemberByUid}
           onOpenQrModal={() => setIsQrModalOpen(true)}
           onSavePengaturan={onUpdatePengaturan}
           onNotify={onNotify}
@@ -1404,21 +1823,40 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setEditingAccount(null)}
-              className="px-4 py-2 rounded-xl border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={savingAccountEdit}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
-            >
-              {savingAccountEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            {editingAccount ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = editingAccount;
+                  setEditingAccount(null);
+                  openChangePasswordModal(target);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#800020]/50 bg-[#800020]/15 text-xs font-bold text-rose-200 hover:bg-[#800020]/25 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Atur Username, Email &amp; Sandi</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingAccount(null)}
+                className="px-4 py-2 rounded-xl border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingAccountEdit}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {savingAccountEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </button>
+            </div>
           </div>
         </form>
       </Modal>
@@ -1578,9 +2016,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
         isOpen={Boolean(provisionedCredsModal)}
         onClose={() => setProvisionedCredsModal(null)}
         title={
-          provisionedCredsModal?.emailSent
-            ? 'Akun Berhasil Dikirim ke Email'
-            : 'Akun Default Anggota Diperbarui'
+          provisionedCredsModal?.titleOverride
+            ? provisionedCredsModal.titleOverride
+            : provisionedCredsModal?.emailSent
+              ? 'Akun Berhasil Dikirim ke Email'
+              : 'Akun Default Anggota Diperbarui'
         }
         subtitle={provisionedCredsModal?.nama}
         maxWidthClass="max-w-md"
@@ -1596,19 +2036,25 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             >
               {provisionedCredsModal.emailSent ? (
                 <>
-                  Username &amp; password default baru telah otomatis dikirim ke{' '}
+                  Username &amp; kata sandi telah dikirim ke{' '}
                   <strong className="text-white">{provisionedCredsModal.email}</strong>.
                 </>
               ) : (
                 <>
-                  <strong>Pengiriman email belum aktif:</strong>{' '}
-                  {provisionedCredsModal.emailError || 'Layanan email server belum dikonfigurasi.'}{' '}
-                  Salin kredensial di bawah untuk dibagikan manual ke anggota.
+                  <strong>Info Pengiriman:</strong>{' '}
+                  {provisionedCredsModal.emailError || 'Pengiriman email otomatis tidak aktif atau dinonaktifkan.'}{' '}
+                  Salin kredensial di bawah untuk dibagikan ke pengguna.
                 </>
               )}
             </div>
 
             <div className="rounded-xl border border-[#4E2231] bg-[#16070C] p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#B894A1]">Email</span>
+                <span className="font-mono font-semibold text-[#E5CDD5]">
+                  {provisionedCredsModal.email}
+                </span>
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[#B894A1]">Username</span>
                 <span className="font-mono font-bold text-white">
@@ -1616,7 +2062,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#B894A1]">Password Default</span>
+                <span className="text-[#B894A1]">Kata Sandi</span>
                 <span className="font-mono font-bold text-rose-300">
                   {provisionedCredsModal.password}
                 </span>
@@ -1628,9 +2074,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
                 type="button"
                 onClick={() =>
                   void handleCopyLink(
-                    `Akun SIPRAM ${provisionedCredsModal.nama}\nUsername: ${provisionedCredsModal.username}\nPassword Default: ${provisionedCredsModal.password}\nMasuk Aplikasi: ${provisionedCredsModal.loginUrl}`,
+                    `Akun SIPRAM ${provisionedCredsModal.nama}\nEmail: ${provisionedCredsModal.email}\nUsername: ${provisionedCredsModal.username}\nKata Sandi: ${provisionedCredsModal.password}\nMasuk Aplikasi: ${provisionedCredsModal.loginUrl}`,
                     'provisioned-creds',
-                    'Username & password default disalin ke clipboard.'
+                    'Username, email & kata sandi disalin ke clipboard.'
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4E2231] bg-[#220A12] text-xs font-semibold text-white cursor-pointer"
@@ -1647,6 +2093,468 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
               </button>
             </div>
           </div>
+        )}
+      </Modal>
+
+      {/* =========================================================
+          MODAL: BUAT / BUAT ULANG AKUN ANGGOTA
+         ========================================================= */}
+      <Modal
+        isOpen={isCreateMemberOpen}
+        onClose={() => setIsCreateMemberOpen(false)}
+        title="Buat / Buat Ulang Akun Anggota"
+        subtitle="Admin dapat membuat akun baru atau membuat ulang akun anggota yang lupa login"
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={(e) => void handleSubmitCreateMember(e)} className="space-y-4">
+          {data.anggota.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">
+                Ambil Data dari Anggota Terdaftar (Opsional)
+              </label>
+              <select
+                value={selectedExistingAnggotaId}
+                onChange={(e) => handleSelectExistingAnggotaForAccount(e.target.value)}
+                className={modalInputClass}
+              >
+                <option value="">-- Isi manual atau pilih anggota --</option>
+                {data.anggota.map((ag) => (
+                  <option key={ag.id} value={String(ag.id)}>
+                    {ag.nama} ({ag.nta || '-'} · {ag.ambalan || '-'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block text-xs font-medium text-[#E5CDD5]">
+                Nama Lengkap <span className="text-rose-400">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={createMemberNama}
+                onChange={(e) => setCreateMemberNama(e.target.value)}
+                placeholder="Nama lengkap anggota"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block text-xs font-medium text-[#E5CDD5]">
+                Email Akun <span className="text-rose-400">*</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={createMemberEmail}
+                onChange={(e) => setCreateMemberEmail(e.target.value)}
+                placeholder="email.anggota@gmail.com"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#E5CDD5]">
+                  Username (Opsional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCreateMemberUsername(
+                      generateRandomUsernameFromName(createMemberNama || 'anggota')
+                    )
+                  }
+                  className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 cursor-pointer"
+                >
+                  Acak
+                </button>
+              </div>
+              <input
+                type="text"
+                value={createMemberUsername}
+                onChange={(e) => setCreateMemberUsername(e.target.value)}
+                placeholder="Otomatis jika dikosongkan"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#E5CDD5]">
+                  Kata Sandi (Opsional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateMemberPassword(generateRandomPasswordString());
+                    setShowCreateMemberPassword(true);
+                  }}
+                  className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 cursor-pointer"
+                >
+                  Sandi Acak
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showCreateMemberPassword ? 'text' : 'password'}
+                  value={createMemberPassword}
+                  onChange={(e) => setCreateMemberPassword(e.target.value)}
+                  placeholder="Otomatis jika dikosongkan"
+                  className={`${modalInputClass} pr-10`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCreateMemberPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white cursor-pointer"
+                  aria-label={showCreateMemberPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                >
+                  {showCreateMemberPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">NTA</label>
+              <input
+                type="text"
+                value={createMemberNta}
+                onChange={(e) => setCreateMemberNta(e.target.value)}
+                placeholder="09.01.xxx"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">No. WhatsApp / HP</label>
+              <input
+                type="text"
+                value={createMemberPhone}
+                onChange={(e) => setCreateMemberPhone(e.target.value)}
+                placeholder="08xxxxxxxxxx"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">Jenis Kelamin</label>
+              <select
+                value={createMemberGender}
+                onChange={(e) => setCreateMemberGender(e.target.value as GenderCode)}
+                className={modalInputClass}
+              >
+                <option value="Pa">Putra (Laki-laki)</option>
+                <option value="Pi">Putri (Perempuan)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">Golongan</label>
+              <select
+                value={createMemberGolongan}
+                onChange={(e) =>
+                  setCreateMemberGolongan(
+                    e.target.value as 'Siaga' | 'Penggalang' | 'Penegak' | 'Pandega'
+                  )
+                }
+                className={modalInputClass}
+              >
+                <option value="Siaga">Siaga</option>
+                <option value="Penggalang">Penggalang</option>
+                <option value="Penegak">Penegak</option>
+                <option value="Pandega">Pandega</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">Tingkatan</label>
+              <select
+                value={createMemberTingkatan}
+                onChange={(e) =>
+                  setCreateMemberTingkatan(
+                    e.target.value as 'Calon' | 'Bantara' | 'Laksana' | 'Garuda' | '-'
+                  )
+                }
+                className={modalInputClass}
+              >
+                <option value="Calon">Calon</option>
+                <option value="Bantara">Bantara</option>
+                <option value="Laksana">Laksana</option>
+                <option value="Garuda">Garuda</option>
+                <option value="-">-</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">Ambalan</label>
+              <input
+                type="text"
+                value={createMemberAmbalan}
+                onChange={(e) => setCreateMemberAmbalan(e.target.value)}
+                list="kelola-create-ambalan-options"
+                className={modalInputClass}
+              />
+              <datalist id="kelola-create-ambalan-options">
+                {organisasiOptions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block text-xs font-medium text-[#E5CDD5]">
+                Pangkalan / Gugus Depan
+              </label>
+              <input
+                type="text"
+                value={createMemberPangkalan}
+                onChange={(e) => setCreateMemberPangkalan(e.target.value)}
+                className={modalInputClass}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-start gap-2 text-xs text-[#DFC7CF] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createMemberResetIfExists}
+                onChange={(e) => setCreateMemberResetIfExists(e.target.checked)}
+                className="mt-0.5 rounded border-[#4E2231] accent-[#800020]"
+              />
+              <span>
+                Buat ulang kredensial apabila email tersebut sudah pernah terdaftar sebelumnya
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-xs text-[#DFC7CF] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createMemberSendEmail}
+                onChange={(e) => setCreateMemberSendEmail(e.target.checked)}
+                className="mt-0.5 rounded border-[#4E2231] accent-[#800020]"
+              />
+              <span>Kirim detail username &amp; kata sandi ke email anggota</span>
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateMemberOpen(false)}
+              className="px-4 py-2 rounded-full border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={savingCreateMember}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+            >
+              {savingCreateMember ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5" />
+              )}
+              <span>{savingCreateMember ? 'Membuat Akun...' : 'Buat Akun Anggota'}</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* =========================================================
+          MODAL: ATUR USERNAME, EMAIL & KATA SANDI (ANGGOTA & ORGANISASI)
+         ========================================================= */}
+      <Modal
+        isOpen={Boolean(passwordTargetAccount)}
+        onClose={() => setPasswordTargetAccount(null)}
+        title="Atur Username, Email & Kata Sandi"
+        subtitle={
+          passwordTargetAccount
+            ? `${
+                passwordTargetAccount.accountRole === 'ambalan'
+                  ? 'Akun Aplikasi Organisasi'
+                  : 'Akun Aplikasi Anggota'
+              } · ${
+                passwordTargetAccount.accountRole === 'ambalan'
+                  ? passwordTargetAccount.ambalan || passwordTargetAccount.nama
+                  : passwordTargetAccount.nama
+              }`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        {passwordTargetAccount && (
+          <form onSubmit={(e) => void handleSubmitPasswordChange(e)} className="space-y-4">
+            <div className="rounded-xl border border-[#4E2231] bg-[#16070C] p-3.5 space-y-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#B894A1]">Nama / Satuan</span>
+                <span className="font-semibold text-white text-right truncate max-w-[220px]">
+                  {passwordTargetAccount.accountRole === 'ambalan'
+                    ? passwordTargetAccount.ambalan || passwordTargetAccount.nama
+                    : passwordTargetAccount.nama}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#B894A1]">Kategori</span>
+                <span className="font-semibold text-rose-300">
+                  {passwordTargetAccount.accountRole === 'ambalan'
+                    ? 'Aplikasi Organisasi'
+                    : 'Aplikasi Anggota'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#E5CDD5]">
+                  Username Login
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGenerateQuickUsername}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-300 hover:text-rose-200 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Buat Username Acak</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newUsernameInput}
+                onChange={(e) => setNewUsernameInput(e.target.value)}
+                placeholder="Isi username login (min. 3 karakter)"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#E5CDD5]">
+                Email Akun <span className="text-rose-400">*</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={newEmailInput}
+                onChange={(e) => setNewEmailInput(e.target.value)}
+                placeholder="email@domain.com"
+                className={modalInputClass}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#E5CDD5]">
+                  Kata Sandi Baru{' '}
+                  {passwordTargetAccount.authProvider === 'google' ? (
+                    <span className="text-rose-400">*</span>
+                  ) : (
+                    <span className="text-[#9C7683] font-normal">(Opsional)</span>
+                  )}
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGenerateQuickPassword}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-300 hover:text-rose-200 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Buat Sandi Acak</span>
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required={passwordTargetAccount.authProvider === 'google'}
+                  minLength={newPasswordInput ? 6 : undefined}
+                  maxLength={128}
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder={
+                    passwordTargetAccount.authProvider === 'google'
+                      ? 'Minimal 6 karakter'
+                      : 'Kosongkan jika tidak ingin mengubah kata sandi'
+                  }
+                  className={`${modalInputClass} pr-10`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white cursor-pointer"
+                  aria-label={showNewPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {(newPasswordInput || passwordTargetAccount.authProvider === 'google') && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-[#E5CDD5]">
+                  Konfirmasi Kata Sandi Baru <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required={Boolean(newPasswordInput || passwordTargetAccount.authProvider === 'google')}
+                  minLength={6}
+                  maxLength={128}
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  placeholder="Ulangi kata sandi baru"
+                  className={modalInputClass}
+                />
+              </div>
+            )}
+
+            {newEmailInput && !newEmailInput.trim().toLowerCase().endsWith('.local') && newPasswordInput && (
+              <label className="inline-flex items-start gap-2 text-xs text-[#DFC7CF] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendPasswordEmail}
+                  onChange={(e) => setSendPasswordEmail(e.target.checked)}
+                  className="mt-0.5 rounded border-[#4E2231] accent-[#800020]"
+                />
+                <span>
+                  Kirim detail username &amp; kata sandi baru ke email{' '}
+                  <strong className="text-white">{newEmailInput.trim().toLowerCase()}</strong>
+                </span>
+              </label>
+            )}
+
+            {passwordTargetAccount.authProvider === 'google' && (
+              <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 leading-relaxed">
+                Akun ini sebelumnya masuk via Google. Menetapkan kata sandi akan mengaktifkan login
+                menggunakan username/email &amp; kata sandi baru.
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPasswordTargetAccount(null)}
+                className="px-4 py-2 rounded-full border border-[#4E2231] text-xs font-semibold text-[#DFC7CF] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingPasswordChange}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {savingPasswordChange ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <KeyRound className="w-3.5 h-3.5" />
+                )}
+                <span>{savingPasswordChange ? 'Menyimpan...' : 'Simpan Kredensial'}</span>
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
     </div>

@@ -7,6 +7,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -20,9 +21,12 @@ interface KelolaAkunOrganisasiCardProps {
   orgAccounts: MemberAccountProfile[];
   accountsLoading: boolean;
   permissions: UserPermissions;
+  hasFullAdminAccess?: boolean;
   authToken?: string;
   orgAppUrl: string;
   themeMode?: 'dark' | 'light';
+  onChangePassword?: (acc: MemberAccountProfile) => void;
+  onEditAccount?: (acc: MemberAccountProfile) => void;
   onDeleteOrgAccount: (uid: string) => Promise<void>;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
@@ -44,12 +48,18 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
   orgAccounts,
   accountsLoading,
   permissions,
+  hasFullAdminAccess = true,
   authToken,
   orgAppUrl,
   themeMode = 'light',
+  onChangePassword,
+  onEditAccount,
   onDeleteOrgAccount,
   onNotify,
 }) => {
+  const canCreateOrg = hasFullAdminAccess || permissions.canCreate || permissions.canEdit;
+  const canEditOrg = hasFullAdminAccess || permissions.canEdit;
+  const canDeleteOrg = hasFullAdminAccess || permissions.canDelete;
   const [search, setSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<MemberAccountProfile | null>(null);
@@ -183,7 +193,7 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
       onNotify('Sesi admin diperlukan untuk membuat akun organisasi.', 'error');
       return;
     }
-    if (!permissions.canCreate && !permissions.canEdit) {
+    if (!canCreateOrg && !canEditOrg) {
       onNotify('Akun Anda tidak memiliki izin mengelola akun organisasi.', 'error');
       return;
     }
@@ -300,7 +310,7 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
                 onClick={() =>
                   void copyText(orgAppUrl, 'org-url', 'Tautan login Aplikasi Organisasi disalin.')
                 }
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
               >
                 {copiedKey === 'org-url' ? (
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -311,12 +321,12 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
               </button>
               <button
                 type="button"
-                disabled={!permissions.canCreate && !permissions.canEdit}
+                disabled={!canCreateOrg}
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Buat Akun</span>
+                <span>Buat Akun Organisasi</span>
               </button>
             </div>
           </div>
@@ -405,23 +415,36 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
-                      {permissions.canEdit && (
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
+                      {canEditOrg && (
                         <button
                           type="button"
-                          onClick={() => openResetModal(acc)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                          onClick={() =>
+                            onChangePassword ? onChangePassword(acc) : openResetModal(acc)
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer ${secondaryBtnCls}`}
                         >
-                          <KeyRound className="w-3 h-3 news-accent" />
-                          <span>Reset Sandi</span>
+                          <KeyRound className="w-3.5 h-3.5 news-accent" />
+                          <span>Atur Login</span>
                         </button>
                       )}
-                      {permissions.canDelete && (
+                      {canEditOrg && (
+                        <button
+                          type="button"
+                          onClick={() => (onEditAccount ? onEditAccount(acc) : openResetModal(acc))}
+                          title="Edit Akun Organisasi"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+                      {canDeleteOrg && (
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(acc)}
                           aria-label={`Hapus akun ${acc.ambalan || acc.nama}`}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer ${
                             isLight
                               ? 'bg-rose-500/[0.08] text-rose-600 hover:bg-rose-500/[0.15]'
                               : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
@@ -508,10 +531,9 @@ export const KelolaAkunOrganisasiCard: React.FC<KelolaAkunOrganisasiCardProps> =
                 type="email"
                 required
                 value={email}
-                readOnly={Boolean(editingTarget)}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ambalan@contoh.com"
-                className={`${modalInputCls} ${editingTarget ? 'opacity-70 cursor-not-allowed' : ''}`}
+                className={modalInputCls}
               />
             </div>
 

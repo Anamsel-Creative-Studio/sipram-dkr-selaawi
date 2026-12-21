@@ -3,6 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
+  getApp as getAdminApp,
+  getApps as getAdminApps,
+  initializeApp as initializeAdminApp,
+} from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import {
   collection,
   deleteDoc,
   doc,
@@ -1211,7 +1217,7 @@ async function findMemberCredentialByEmail(
 }
 
 async function isUsernameTakenAnywhere(usernameLower: string, excludeMemberUid?: string): Promise<boolean> {
-  const [staffSnap, memberSnap] = await Promise.all([
+  const [staffSnap, memberSnap, accountSnap] = await Promise.all([
     getDocs(
       query(collection(firestore, USERS_COLLECTION), where('usernameLower', '==', usernameLower), limit(1))
     ),
@@ -1222,12 +1228,61 @@ async function isUsernameTakenAnywhere(usernameLower: string, excludeMemberUid?:
         limit(1)
       )
     ),
+    getDocs(
+      query(
+        collection(firestore, MEMBER_ACCOUNTS_COLLECTION),
+        where('username', '==', usernameLower),
+        limit(1)
+      )
+    ),
   ]);
 
   if (!staffSnap.empty) return true;
   if (!memberSnap.empty) {
     const existing = memberSnap.docs[0].data() as StoredMemberCredentialRecord;
     if (!excludeMemberUid || existing.uid !== excludeMemberUid) {
+      return true;
+    }
+  }
+  if (!accountSnap.empty) {
+    const existingAcc = accountSnap.docs[0].data() as MemberAccountDoc;
+    if (!excludeMemberUid || existingAcc.uid !== excludeMemberUid) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function isEmailTakenByOtherMember(
+  emailLower: string,
+  excludeMemberUid?: string
+): Promise<boolean> {
+  const [credSnap, accSnap] = await Promise.all([
+    getDocs(
+      query(
+        collection(firestore, MEMBER_CREDENTIALS_COLLECTION),
+        where('emailLower', '==', emailLower),
+        limit(5)
+      )
+    ),
+    getDocs(
+      query(
+        collection(firestore, MEMBER_ACCOUNTS_COLLECTION),
+        where('email', '==', emailLower),
+        limit(5)
+      )
+    ),
+  ]);
+
+  for (const d of credSnap.docs) {
+    const rec = d.data() as StoredMemberCredentialRecord;
+    if (!excludeMemberUid || rec.uid !== excludeMemberUid) {
+      return true;
+    }
+  }
+  for (const d of accSnap.docs) {
+    const rec = d.data() as MemberAccountDoc;
+    if (!excludeMemberUid || rec.uid !== excludeMemberUid) {
       return true;
     }
   }
@@ -1382,6 +1437,103 @@ async function requireAdminUtama(
     allowedMenus: access.allowedMenus,
     role: user.role,
   };
+}
+
+function getFirebaseAdminAuthForVerify() {
+  const projectId = firebaseServerConfig.projectId;
+  if (!projectId || projectId === 'remixed-project-id') {
+    return null;
+  }
+  const adminApp =
+    getAdminApps().length > 0 ? getAdminApp() : initializeAdminApp({ projectId });
+  return getAdminAuth(adminApp);
+}
+
+async function resolveAdminSession(req: AuthRequestLike): Promise<SessionPayload | null> {
+  const token = extractBearerToken(req);
+  if (!token) return null;
+
+  const hmacSession = verifySessionToken(token);
+  if (hmacSession) {
+    if (hmacSession.isEnvAdmin) {
+      return hmacSession;
+    }
+    const user = await findUserById(hmacSession.uid);
+    if (!user) return null;
+    const access = resolveUserAccess(user);
+    return {
+      ...hmacSession,
+      accountType: access.accountType,
+      permissions: access.permissions,
+      allowedMenus: access.allowedMenus,
+      role: user.role,
+    };
+  }
+
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    (token === 'local-admin-token-aistudio-preview' || token === 'local-admin-token-admin123')
+  ) {
+    return {
+      uid: 'aistudio-preview-admin',
+      sub: 'Administrator',
+      email: 'admin.dkrselaawi@gmail.com',
+      role: 'Admin Utama',
+      accountType: 'admin_utama',
+      permissions: { canCreate: true, canEdit: true, canDelete: true },
+      allowedMenus: [...ALL_MANAGED_MENUS],
+      jti: 'aistudio-preview',
+      exp: Date.now() + 3600_000,
+      isEnvAdmin: true,
+    };
+  }
+
+  try {
+    const adminAuth = getFirebaseAdminAuthForVerify();
+    if (!adminAuth) return null;
+    const decoded = await adminAuth.verifyIdToken(token);
+    const decodedEmail = (decoded.email || '').trim().toLowerCase();
+    const isOwnerEmail = decodedEmail === 'admin.dkrselaawi@gmail.com';
+    const allowedUids = [
+      process.env.VITE_UID_ORANG_1,
+      process.env.VITE_UID_ORANG_2,
+      process.env.ADMIN_UIDS,
+    ]
+      .flatMap((v) => (typeof v === 'string' ? v.split(',') : []))
+      .map((v) => v.trim())
+      .filter((uid) => Boolean(uid) && uid !== 'UID_ORANG_1' && uid !== 'UID_ORANG_2');
+
+    if (allowedUids.length > 0) {
+      if (!isOwnerEmail && !allowedUids.includes(decoded.uid)) {
+        return null;
+      }
+    } else if (!isOwnerEmail) {
+      const settingsData = await readPengaturanSettingsForEmail();
+      const settingsAdminEmail = settingsData.emailAdmin?.trim().toLowerCase() || '';
+      const isSettingsAdmin = Boolean(settingsAdminEmail && decodedEmail === settingsAdminEmail);
+      if (!isSettingsAdmin) {
+        const memberSnap = await getDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, decoded.uid));
+        if (memberSnap.exists()) {
+          return null;
+        }
+      }
+    }
+
+    return {
+      uid: decoded.uid,
+      sub: (typeof decoded.name === 'string' && decoded.name.trim()) || decodedEmail || 'Admin Utama',
+      email: decodedEmail,
+      role: 'Admin Utama',
+      accountType: 'admin_utama',
+      permissions: { canCreate: true, canEdit: true, canDelete: true },
+      allowedMenus: [...ALL_MANAGED_MENUS],
+      jti: decoded.uid,
+      exp: typeof decoded.exp === 'number' ? decoded.exp * 1000 : Date.now() + 3600_000,
+      isEnvAdmin: true,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function handleAuthAction(
@@ -2043,8 +2195,7 @@ export async function handleAuthAction(
     }
 
     if (action === 'admin-provision-member' && method === 'POST') {
-      const token = extractBearerToken(req);
-      const session = token ? verifySessionToken(token) : null;
+      const session = await resolveAdminSession(req);
       if (!session) {
         res.status(401).json({ error: 'Sesi admin tidak valid atau telah berakhir.' });
         return;
@@ -2052,14 +2203,15 @@ export async function handleAuthAction(
       if (
         session.accountType !== 'admin_utama' &&
         !session.permissions.canCreate &&
-        !session.permissions.canEdit
+        !session.permissions.canEdit &&
+        !session.allowedMenus.includes('kelola-aplikasi')
       ) {
         res.status(403).json({ error: 'Anda tidak memiliki izin membuat atau mengirim akun anggota.' });
         return;
       }
-      if (!checkRateLimit(`admin-provision:${session.uid}:${clientIp}`, 40, 10 * 60 * 1000)) {
+      if (!checkRateLimit(`admin-provision:${session.uid}:${clientIp}`, 60, 10 * 60 * 1000)) {
         res.status(429).json({
-          error: 'Terlalu banyak permintaan pengiriman akun anggota. Tunggu sebentar lalu coba lagi.',
+          error: 'Terlalu banyak permintaan pengelolaan akun anggota. Tunggu sebentar lalu coba lagi.',
         });
         return;
       }
@@ -2090,14 +2242,31 @@ export async function handleAuthAction(
           ? Math.trunc(body.anggotaId)
           : undefined;
       const targetUidInput = typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
+      const requestedUsername =
+        typeof body.username === 'string' ? body.username.trim().slice(0, 40) : '';
+      const requestedPassword =
+        typeof body.password === 'string' ? body.password : '';
+      const accountRole = body.accountRole === 'ambalan' ? 'ambalan' : 'anggota';
       const resetIfExists = body.resetIfExists === true;
+      const shouldSendEmail = body.sendEmail !== false;
 
       if (cleanNama.length < 2) {
         res.status(400).json({ error: 'Nama lengkap anggota wajib diisi.' });
         return;
       }
       if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
-        res.status(400).json({ error: 'Alamat email anggota tidak valid untuk pengiriman akun.' });
+        res.status(400).json({ error: 'Alamat email anggota tidak valid.' });
+        return;
+      }
+      if (requestedUsername && !isValidUsername(requestedUsername)) {
+        res.status(400).json({
+          error:
+            'Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (3–40 karakter).',
+        });
+        return;
+      }
+      if (requestedPassword && (requestedPassword.length < 6 || requestedPassword.length > 128)) {
+        res.status(400).json({ error: 'Kata sandi harus terdiri dari 6–128 karakter.' });
         return;
       }
 
@@ -2110,12 +2279,11 @@ export async function handleAuthAction(
       }
 
       if (existingCred && !resetIfExists) {
-        res.status(200).json({
-          ok: true,
+        res.status(409).json({
+          ok: false,
           alreadyExisted: true,
           username: existingCred.username,
-          emailSent: false,
-          emailError: 'Akun untuk email ini sudah terdaftar. Gunakan opsi Reset & Kirim Ulang untuk membuat password default baru.',
+          error: `Email ${emailLower} sudah terdaftar (username: ${existingCred.username}). Gunakan fitur Atur Login / Buat Ulang jika ingin memperbarui akun tersebut.`,
         });
         return;
       }
@@ -2123,15 +2291,37 @@ export async function handleAuthAction(
       const nowIso = new Date().toISOString();
       const settingsData = await readPengaturanSettingsForEmail();
       const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
-      const loginUrl = `${safeOrigin}/?app=anggota`;
-      const downloadUrl = `${safeOrigin}/?app=anggota&unduh=aplikasi`;
+      const loginUrl =
+        accountRole === 'ambalan' ? `${safeOrigin}/?app=organisasi` : `${safeOrigin}/?app=anggota`;
+      const downloadUrl =
+        accountRole === 'ambalan'
+          ? `${safeOrigin}/?app=organisasi`
+          : `${safeOrigin}/?app=anggota&unduh=aplikasi`;
       const cleanNta = rawNta || existingCred?.nta || '-';
 
       const uid = existingCred ? existingCred.uid : targetUidInput || `mbr_${crypto.randomUUID()}`;
-      const username = existingCred
-        ? existingCred.username
-        : await generateUniqueMemberUsername(cleanNama, emailLower);
-      const plainPassword = generateSecureMemberPassword();
+
+      if (await isEmailTakenByOtherMember(emailLower, uid)) {
+        res.status(409).json({
+          error: `Email "${emailLower}" sudah digunakan oleh akun lain.`,
+        });
+        return;
+      }
+
+      let username = existingCred ? existingCred.username : '';
+      if (requestedUsername) {
+        if (await isUsernameTakenAnywhere(requestedUsername.toLowerCase(), uid)) {
+          res.status(409).json({
+            error: `Username "${requestedUsername}" sudah digunakan akun lain. Pilih username berbeda.`,
+          });
+          return;
+        }
+        username = requestedUsername;
+      } else if (!username) {
+        username = await generateUniqueMemberUsername(cleanNama, emailLower);
+      }
+
+      const plainPassword = requestedPassword || generateSecureMemberPassword();
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = hashPasswordScrypt(plainPassword, salt);
 
@@ -2177,6 +2367,7 @@ export async function handleAuthAction(
         registeredAt: prevAcc.registeredAt || nowIso,
         updatedAt: nowIso,
         authProvider: 'credentials',
+        accountRole: prevAcc.accountRole || accountRole,
       });
 
       await Promise.all([
@@ -2184,25 +2375,31 @@ export async function handleAuthAction(
         setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), accountDoc, { merge: true }),
       ]);
 
-      const mailDelivery = await deliverMemberWelcomeEmail({
-        toEmail: emailLower,
-        nama: cleanNama,
-        nta: cleanNta,
-        golongan: accountDoc.golongan,
-        tingkatan: accountDoc.tingkatan,
-        ambalan: accountDoc.ambalan,
-        pangkalan: accountDoc.pangkalan,
-        username,
-        password: plainPassword,
-        loginUrl,
-        downloadUrl,
-        settingsData,
-      });
+      let mailDelivery: { emailSent: boolean; emailProvider?: 'resend' | 'smtp' | 'gas'; emailError?: string } = {
+        emailSent: false,
+      };
+      if (shouldSendEmail) {
+        mailDelivery = await deliverMemberWelcomeEmail({
+          toEmail: emailLower,
+          nama: cleanNama,
+          nta: cleanNta,
+          golongan: accountDoc.golongan,
+          tingkatan: accountDoc.tingkatan,
+          ambalan: accountDoc.ambalan,
+          pangkalan: accountDoc.pangkalan,
+          username,
+          password: plainPassword,
+          loginUrl,
+          downloadUrl,
+          settingsData,
+        });
+      }
 
       res.status(200).json({
         ok: true,
         created: !existingCred,
         reset: Boolean(existingCred),
+        account: accountDoc,
         credentials: {
           username,
           password: plainPassword,
@@ -2217,26 +2414,7 @@ export async function handleAuthAction(
     }
 
     if (action === 'admin-provision-org' && method === 'POST') {
-      const token = extractBearerToken(req);
-      let session = token ? verifySessionToken(token) : null;
-      if (
-        !session &&
-        process.env.NODE_ENV !== 'production' &&
-        token === 'local-admin-token-aistudio-preview'
-      ) {
-        session = {
-          uid: 'aistudio-preview-admin',
-          sub: 'Administrator',
-          email: 'admin.dkrselaawi@gmail.com',
-          role: 'Admin Utama',
-          accountType: 'admin_utama',
-          permissions: { canCreate: true, canEdit: true, canDelete: true },
-          allowedMenus: [...ALL_MANAGED_MENUS],
-          jti: 'aistudio-preview',
-          exp: Date.now() + 3600_000,
-          isEnvAdmin: true,
-        };
-      }
+      const session = await resolveAdminSession(req);
       if (!session) {
         res.status(401).json({ error: 'Sesi admin tidak valid atau telah berakhir.' });
         return;
@@ -2244,14 +2422,15 @@ export async function handleAuthAction(
       if (
         session.accountType !== 'admin_utama' &&
         !session.permissions.canCreate &&
-        !session.permissions.canEdit
+        !session.permissions.canEdit &&
+        !session.allowedMenus.includes('kelola-aplikasi')
       ) {
         res.status(403).json({
           error: 'Anda tidak memiliki izin membuat atau mengelola akun organisasi.',
         });
         return;
       }
-      if (!checkRateLimit(`admin-provision-org:${session.uid}:${clientIp}`, 40, 10 * 60 * 1000)) {
+      if (!checkRateLimit(`admin-provision-org:${session.uid}:${clientIp}`, 60, 10 * 60 * 1000)) {
         res.status(429).json({
           error: 'Terlalu banyak permintaan pembuatan akun organisasi. Tunggu sebentar lalu coba lagi.',
         });
@@ -2271,12 +2450,13 @@ export async function handleAuthAction(
       const cleanPhone =
         typeof body.noTelepon === 'string' ? body.noTelepon.trim().slice(0, 40) : '';
       const requestedUsername =
-        typeof body.username === 'string' ? body.username.trim().slice(0, 32) : '';
+        typeof body.username === 'string' ? body.username.trim().slice(0, 40) : '';
       const requestedPassword =
         typeof body.password === 'string' ? body.password : '';
       const targetUidInput =
         typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
       const resetIfExists = body.resetIfExists === true;
+      const shouldSendEmail = body.sendEmail !== false;
 
       if (cleanAmbalan.length < 2) {
         res.status(400).json({ error: 'Nama satuan / organisasi wajib diisi.' });
@@ -2289,12 +2469,12 @@ export async function handleAuthAction(
       if (requestedUsername && !isValidUsername(requestedUsername)) {
         res.status(400).json({
           error:
-            'Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (3–32 karakter).',
+            'Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (3–40 karakter).',
         });
         return;
       }
-      if (requestedPassword && requestedPassword.length < 6) {
-        res.status(400).json({ error: 'Kata sandi minimal terdiri dari 6 karakter.' });
+      if (requestedPassword && (requestedPassword.length < 6 || requestedPassword.length > 128)) {
+        res.status(400).json({ error: 'Kata sandi harus terdiri dari 6–128 karakter.' });
         return;
       }
 
@@ -2302,7 +2482,7 @@ export async function handleAuthAction(
       if (targetUidInput) {
         existingCred = await findMemberCredentialById(targetUidInput);
       }
-      if (!existingCred) {
+      if (!existingCred && !targetUidInput) {
         existingCred = await findMemberCredentialByEmail(emailLower);
       }
 
@@ -2311,7 +2491,7 @@ export async function handleAuthAction(
           ok: false,
           alreadyExisted: true,
           username: existingCred.username,
-          error: `Email ${emailLower} sudah terdaftar (username: ${existingCred.username}). Gunakan fitur Reset Password pada daftar akun jika ingin memperbarui kata sandi.`,
+          error: `Email ${emailLower} sudah terdaftar (username: ${existingCred.username}). Gunakan fitur Atur Login pada daftar akun jika ingin memperbarui akun.`,
         });
         return;
       }
@@ -2320,10 +2500,17 @@ export async function handleAuthAction(
         ? existingCred.uid
         : targetUidInput || `org_${crypto.randomUUID()}`;
 
+      if (await isEmailTakenByOtherMember(emailLower, uid)) {
+        res.status(409).json({
+          error: `Email "${emailLower}" sudah digunakan oleh akun lain.`,
+        });
+        return;
+      }
+
       let username = existingCred ? existingCred.username : '';
       if (requestedUsername) {
         const lowerReq = requestedUsername.toLowerCase();
-        if (await isUsernameTakenAnywhere(lowerReq, existingCred?.uid)) {
+        if (await isUsernameTakenAnywhere(lowerReq, uid)) {
           res.status(409).json({
             error: `Username "${requestedUsername}" sudah digunakan akun lain. Pilih username berbeda.`,
           });
@@ -2390,20 +2577,25 @@ export async function handleAuthAction(
         setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), accountDoc, { merge: true }),
       ]);
 
-      const mailDelivery = await deliverMemberWelcomeEmail({
-        toEmail: emailLower,
-        nama: cleanNama,
-        nta: 'ORG',
-        golongan: 'Organisasi / Ambalan',
-        tingkatan: '-',
-        ambalan: cleanAmbalan,
-        pangkalan: accountDoc.pangkalan,
-        username,
-        password: plainPassword,
-        loginUrl,
-        downloadUrl,
-        settingsData,
-      });
+      let mailDelivery: { emailSent: boolean; emailProvider?: 'resend' | 'smtp' | 'gas'; emailError?: string } = {
+        emailSent: false,
+      };
+      if (shouldSendEmail) {
+        mailDelivery = await deliverMemberWelcomeEmail({
+          toEmail: emailLower,
+          nama: cleanNama,
+          nta: 'ORG',
+          golongan: 'Organisasi / Ambalan',
+          tingkatan: '-',
+          ambalan: cleanAmbalan,
+          pangkalan: accountDoc.pangkalan,
+          username,
+          password: plainPassword,
+          loginUrl,
+          downloadUrl,
+          settingsData,
+        });
+      }
 
       res.status(200).json({
         ok: true,
@@ -2419,6 +2611,297 @@ export async function handleAuthAction(
         ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
         ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),
       });
+      return;
+    }
+
+    if (
+      (action === 'admin-update-member-password' || action === 'admin-update-member-credentials') &&
+      method === 'POST'
+    ) {
+      const session = await resolveAdminSession(req);
+      if (!session) {
+        res.status(401).json({ error: 'Sesi admin tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (
+        session.accountType !== 'admin_utama' &&
+        !session.permissions.canEdit &&
+        !session.allowedMenus.includes('kelola-aplikasi')
+      ) {
+        res.status(403).json({
+          error: 'Anda tidak memiliki izin mengubah kredensial akun.',
+        });
+        return;
+      }
+      if (!checkRateLimit(`admin-pwd:${session.uid}:${clientIp}`, 60, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak permintaan perubahan kredensial. Tunggu sebentar lalu coba lagi.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const targetUidInput = typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
+      const rawEmailLookup = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const requestedNewEmail =
+        typeof body.newEmail === 'string' ? body.newEmail.trim().toLowerCase() : '';
+      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+      const requestedUsername =
+        typeof body.newUsername === 'string' ? body.newUsername.trim().slice(0, 40) : '';
+      const requestedRole =
+        body.accountRole === 'ambalan'
+          ? 'ambalan'
+          : body.accountRole === 'anggota'
+            ? 'anggota'
+            : undefined;
+      const sendEmail = body.sendEmail === true;
+
+      if (!targetUidInput && !rawEmailLookup) {
+        res.status(400).json({ error: 'ID akun atau email target wajib disertakan.' });
+        return;
+      }
+      if (newPassword && (newPassword.length < 6 || newPassword.length > 128)) {
+        res.status(400).json({ error: 'Kata sandi baru harus terdiri dari 6–128 karakter.' });
+        return;
+      }
+      if (requestedUsername && !isValidUsername(requestedUsername)) {
+        res.status(400).json({
+          error:
+            'Username harus 3–40 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
+        });
+        return;
+      }
+      if (requestedNewEmail && (!isValidEmail(requestedNewEmail) || requestedNewEmail.endsWith('.local'))) {
+        res.status(400).json({ error: 'Format alamat email baru tidak valid.' });
+        return;
+      }
+
+      let existingCred: StoredMemberCredentialRecord | null = null;
+      if (targetUidInput) {
+        existingCred = await findMemberCredentialById(targetUidInput);
+      }
+      if (!existingCred && rawEmailLookup) {
+        existingCred = await findMemberCredentialByEmail(rawEmailLookup);
+      }
+
+      const lookupUid = existingCred?.uid || targetUidInput;
+      const accSnap = lookupUid
+        ? await getDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, lookupUid))
+        : null;
+      const prevAcc =
+        accSnap && accSnap.exists() ? (accSnap.data() as Partial<MemberAccountDoc>) : null;
+
+      if (!existingCred && !prevAcc) {
+        res.status(404).json({ error: 'Akun anggota/organisasi tidak ditemukan.' });
+        return;
+      }
+
+      if (!existingCred && !newPassword) {
+        res.status(400).json({
+          error:
+            'Akun ini belum memiliki kata sandi sistem. Masukkan kata sandi baru (minimal 6 karakter).',
+        });
+        return;
+      }
+
+      const uid = existingCred?.uid || prevAcc?.uid || lookupUid;
+      const resolvedEmail = (
+        requestedNewEmail ||
+        existingCred?.email ||
+        prevAcc?.email ||
+        rawEmailLookup ||
+        ''
+      )
+        .trim()
+        .toLowerCase();
+
+      if (!resolvedEmail || !isValidEmail(resolvedEmail) || resolvedEmail.endsWith('.local')) {
+        res.status(400).json({ error: 'Alamat email akun wajib valid.' });
+        return;
+      }
+
+      if (await isEmailTakenByOtherMember(resolvedEmail, uid)) {
+        res.status(409).json({
+          error: `Email "${resolvedEmail}" sudah digunakan oleh akun lain. Gunakan email berbeda.`,
+        });
+        return;
+      }
+
+      const resolvedNama = (prevAcc?.nama || existingCred?.nama || 'Pengguna SIPRAM').trim();
+
+      let username = existingCred?.username || '';
+      if (requestedUsername) {
+        const lowerReq = requestedUsername.toLowerCase();
+        if (await isUsernameTakenAnywhere(lowerReq, uid)) {
+          res.status(409).json({
+            error: `Username "${requestedUsername}" sudah digunakan akun lain. Pilih username berbeda.`,
+          });
+          return;
+        }
+        username = requestedUsername;
+      } else if (username) {
+        // Keep existing credential username
+      } else if (
+        prevAcc?.username &&
+        isValidUsername(prevAcc.username) &&
+        !(await isUsernameTakenAnywhere(prevAcc.username.toLowerCase(), uid))
+      ) {
+        username = prevAcc.username;
+      } else {
+        username = await generateUniqueMemberUsername(resolvedNama, resolvedEmail || uid);
+      }
+
+      const nowIso = new Date().toISOString();
+      const salt = newPassword ? crypto.randomBytes(16).toString('hex') : existingCred!.salt;
+      const hash = newPassword ? hashPasswordScrypt(newPassword, salt) : existingCred!.hash;
+      const resolvedRole =
+        requestedRole || (prevAcc?.accountRole === 'ambalan' ? 'ambalan' : 'anggota');
+      const isOrgAccount = resolvedRole === 'ambalan';
+      const resolvedAnggotaId =
+        existingCred?.anggotaId ?? prevAcc?.anggotaId ?? Date.now();
+      const resolvedNta = prevAcc?.nta || existingCred?.nta || (isOrgAccount ? 'ORG' : '-');
+
+      const credDoc: StoredMemberCredentialRecord = {
+        uid,
+        anggotaId: resolvedAnggotaId,
+        nta: resolvedNta,
+        username,
+        usernameLower: username.toLowerCase(),
+        email: resolvedEmail,
+        emailLower: resolvedEmail,
+        nama: resolvedNama,
+        salt,
+        hash,
+        createdAt: existingCred?.createdAt || prevAcc?.registeredAt || nowIso,
+        updatedAt: nowIso,
+      };
+
+      const accountDoc: MemberAccountDoc = sanitizeFirestoreDocServer({
+        ...prevAcc,
+        uid,
+        username,
+        email: resolvedEmail,
+        nama: resolvedNama,
+        nta: resolvedNta,
+        anggotaId: resolvedAnggotaId,
+        gender: prevAcc?.gender || 'Pa',
+        golongan: prevAcc?.golongan || 'Penegak',
+        tingkatan: prevAcc?.tingkatan || (isOrgAccount ? '-' : 'Calon'),
+        ambalan: prevAcc?.ambalan || 'DKR Selaawi',
+        registeredAt: prevAcc?.registeredAt || nowIso,
+        updatedAt: nowIso,
+        authProvider: newPassword ? 'credentials' : prevAcc?.authProvider || 'credentials',
+        accountRole: resolvedRole,
+      });
+
+      const writeTasks: Promise<unknown>[] = [
+        setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), credDoc),
+        setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), accountDoc, { merge: true }),
+      ];
+
+      if (!isOrgAccount && prevAcc?.anggotaId && requestedNewEmail) {
+        const anggotaRef = doc(firestore, ANGGOTA_COLLECTION, String(prevAcc.anggotaId));
+        const anggotaSnap = await getDoc(anggotaRef);
+        if (anggotaSnap.exists()) {
+          writeTasks.push(setDoc(anggotaRef, { email: resolvedEmail }, { merge: true }));
+        }
+      }
+
+      await Promise.all(writeTasks);
+
+      let emailSent = false;
+      let emailProvider: 'resend' | 'smtp' | 'gas' | undefined;
+      let emailError: string | undefined;
+
+      if (sendEmail && isValidEmail(resolvedEmail) && !resolvedEmail.endsWith('.local')) {
+        if (!newPassword) {
+          emailError =
+            'Username/email diperbarui tanpa mengubah kata sandi, sehingga email berisi kata sandi tidak dikirim.';
+        } else {
+          const settingsData = await readPengaturanSettingsForEmail();
+          const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
+          const loginUrl = isOrgAccount
+            ? `${safeOrigin}/?app=organisasi`
+            : `${safeOrigin}/?app=anggota`;
+          const downloadUrl = isOrgAccount
+            ? `${safeOrigin}/?app=organisasi`
+            : `${safeOrigin}/?app=anggota&unduh=aplikasi`;
+
+          const mailDelivery = await deliverMemberWelcomeEmail({
+            toEmail: resolvedEmail,
+            nama: resolvedNama,
+            nta: resolvedNta,
+            golongan: isOrgAccount ? 'Organisasi / Ambalan' : accountDoc.golongan,
+            tingkatan: isOrgAccount ? '-' : accountDoc.tingkatan,
+            ambalan: accountDoc.ambalan,
+            pangkalan: accountDoc.pangkalan,
+            username,
+            password: newPassword,
+            loginUrl,
+            downloadUrl,
+            settingsData,
+          });
+          emailSent = mailDelivery.emailSent;
+          emailProvider = mailDelivery.emailProvider;
+          emailError = mailDelivery.emailError;
+        }
+      }
+
+      res.status(200).json({
+        ok: true,
+        uid,
+        username,
+        email: resolvedEmail,
+        accountRole: resolvedRole,
+        passwordUpdated: Boolean(newPassword),
+        emailSent,
+        ...(emailProvider ? { emailProvider } : {}),
+        ...(emailError ? { emailError } : {}),
+      });
+      return;
+    }
+
+    if (action === 'admin-delete-member' && method === 'POST') {
+      const session = await resolveAdminSession(req);
+      if (!session) {
+        res.status(401).json({ error: 'Sesi admin tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (
+        session.accountType !== 'admin_utama' &&
+        !session.permissions.canDelete &&
+        !session.allowedMenus.includes('kelola-aplikasi')
+      ) {
+        res.status(403).json({
+          error: 'Anda tidak memiliki izin menghapus akun pengguna.',
+        });
+        return;
+      }
+      if (!checkRateLimit(`admin-del:${session.uid}:${clientIp}`, 60, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak permintaan penghapusan akun. Tunggu sebentar lalu coba lagi.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const uid = typeof body.uid === 'string' ? body.uid.trim().slice(0, 120) : '';
+      if (!uid) {
+        res.status(400).json({ error: 'ID akun wajib disertakan.' });
+        return;
+      }
+
+      const bioSnap = await getDocs(
+        query(collection(firestore, MEMBER_BIOMETRICS_COLLECTION), where('uid', '==', uid), limit(25))
+      );
+
+      await Promise.all([
+        deleteDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid)),
+        deleteDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid)),
+        ...bioSnap.docs.map((d) => deleteDoc(doc(firestore, MEMBER_BIOMETRICS_COLLECTION, d.id))),
+      ]);
+
+      res.status(200).json({ ok: true, uid });
       return;
     }
 

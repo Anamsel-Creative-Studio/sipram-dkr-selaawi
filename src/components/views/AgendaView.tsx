@@ -525,7 +525,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [isEditingPublicFormDomain, setIsEditingPublicFormDomain] = useState(false);
   const [publicFormDomainDraft, setPublicFormDomainDraft] = useState('');
   const [settingsTab, setSettingsTab] = useState<
-    'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+    'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
   >('umum');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [mobileSettingsDetailOpen, setMobileSettingsDetailOpen] = useState(false);
@@ -1463,11 +1463,20 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       .filter((g) => g.items.length > 0);
 
     const activeCategory =
-      settingsCategories.find((c) => c.id === settingsTab) || settingsCategories[0];
+      settingsTab === 'akun'
+        ? {
+            id: 'akun' as const,
+            group: 'Akun' as const,
+            label: 'Akun Saya',
+            subtitle: 'Informasi admin pengelola dan keamanan masuk.',
+            icon: ShieldCheck,
+            trailing: null,
+          }
+        : settingsCategories.find((c) => c.id === settingsTab) || settingsCategories[0];
     const ActiveCategoryIcon = activeCategory.icon;
 
     const selectSettingsCategory = (
-      id: 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+      id: 'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
     ) => {
       setSettingsTab(id);
       setMobileSettingsDetailOpen(true);
@@ -1582,29 +1591,52 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             </div>
 
             {/* Account Identity Card (Apple Account Style) */}
-            <button
-              type="button"
-              onClick={() => selectSettingsCategory('akses')}
-              className={`w-full rounded-[20px] p-3 flex items-center gap-3 text-left transition-colors cursor-pointer ${groupSurface} ${rowHoverCls}`}
-            >
-              <div
-                className={`w-11 h-11 rounded-[14px] flex items-center justify-center p-1.5 shrink-0 overflow-hidden ${
-                  isLightMode ? 'bg-[#9b0923]/[0.08]' : 'bg-[#9b0923]/25'
-                }`}
-              >
-                <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[14px] font-bold news-ink truncate">
-                  {authUser?.username || settings.namaAdmin || 'Admin Utama'}
-                </div>
-                <div className="text-[11.5px] news-muted truncate">
-                  {settings.namaGugusDepan || 'SIPRAM'} ·{' '}
-                  {isAdminUtama ? 'Admin Utama' : 'Pengelola'}
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 news-muted shrink-0 opacity-60" />
-            </button>
+            {(() => {
+              const isAkunActive = settingsTab === 'akun';
+              return (
+                <button
+                  type="button"
+                  onClick={() => selectSettingsCategory('akun')}
+                  className={`w-full rounded-[20px] p-3 flex items-center gap-3 text-left transition-all cursor-pointer ${
+                    isAkunActive ? activeNavCls : `${groupSurface} ${rowHoverCls}`
+                  }`}
+                >
+                  <div
+                    className={`w-11 h-11 rounded-full flex items-center justify-center p-1.5 shrink-0 overflow-hidden ${
+                      isAkunActive
+                        ? 'bg-white/20'
+                        : isLightMode
+                          ? 'bg-[#9b0923]/[0.08]'
+                          : 'bg-[#9b0923]/25'
+                    }`}
+                  >
+                    <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`text-[14px] font-bold truncate ${
+                        isAkunActive ? 'text-white' : 'news-ink'
+                      }`}
+                    >
+                      {authUser?.username || settings.namaAdmin || 'Admin Utama'}
+                    </div>
+                    <div
+                      className={`text-[11.5px] truncate ${
+                        isAkunActive ? 'text-white/80' : 'news-muted'
+                      }`}
+                    >
+                      {settings.namaGugusDepan || 'SIPRAM'} ·{' '}
+                      {isAdminUtama ? 'Admin Utama' : 'Pengelola'}
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 ${
+                      isAkunActive ? 'text-white/80' : 'news-muted opacity-60'
+                    }`}
+                  />
+                </button>
+              );
+            })()}
 
             {/* Grouped Navigation List */}
             {categoryGroups.length === 0 ? (
@@ -1703,6 +1735,250 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 <p className="text-xs news-muted truncate">{activeCategory.subtitle}</p>
               </div>
             </div>
+
+            {/* TAB 0: AKUN SAYA (AppleOS Account Hub) */}
+            {settingsTab === 'akun' && (
+              <div className="space-y-5 max-w-3xl">
+                <div className={`rounded-[20px] p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${groupSurface}`}>
+                  <div
+                    className={`w-16 h-16 rounded-full flex items-center justify-center p-2.5 shrink-0 overflow-hidden ${
+                      isLightMode ? 'bg-[#9b0923]/[0.08]' : 'bg-[#9b0923]/25'
+                    }`}
+                  >
+                    <RamyaLogo alt="SIPRAM" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[17px] font-bold tracking-tight news-ink truncate">
+                      {authUser?.username || settings.namaAdmin || 'Admin Utama'}
+                    </div>
+                    <div className="text-xs news-muted truncate mt-0.5">
+                      {authUser?.email || settings.emailAdmin || 'Akun Pengelola SIPRAM'}
+                    </div>
+                    <div className="text-[11.5px] news-muted mt-1">
+                      {settings.namaGugusDepan || 'SIPRAM'} ·{' '}
+                      {isAdminUtama
+                        ? 'Admin Utama (Akses Penuh)'
+                        : `${authUser ? ACCOUNT_TYPE_LABELS[authUser.accountType] : 'Pengelola'}`}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className={sectionTitleCls}>Informasi &amp; Akses Cepat</div>
+                  <div className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}>
+                    <button
+                      type="button"
+                      onClick={() => selectSettingsCategory('umum')}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium news-ink">
+                            Identitas Gugus Depan &amp; Admin
+                          </div>
+                          <div className="text-[11.5px] news-muted truncate">
+                            {settings.namaGugusDepan || 'SIPRAM'} · {settings.namaAdmin || 'Pembina'}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 news-muted opacity-60 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => selectSettingsCategory('akses')}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium news-ink">
+                            Pengguna &amp; Hak Akses
+                          </div>
+                          <div className="text-[11.5px] news-muted truncate">
+                            Kelola akun pengelola data dan izin menu
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {managedUsers.length > 0 && (
+                          <span className="text-[11.5px] news-muted tabular-nums">
+                            {managedUsers.length} akun
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 news-muted opacity-60" />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {authUser && onUpdateAuthAccount && (
+                  <div>
+                    <div className={sectionTitleCls}>Akun Masuk &amp; Keamanan Saya</div>
+                    <div
+                      className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
+                    >
+                      <div className="px-4 py-3 flex items-center gap-3">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium news-ink">
+                            {authUser.username}
+                          </div>
+                          <div className="text-[11.5px] news-muted">
+                            {isAdminUtama
+                              ? 'Ubah username, email, atau kata sandi masuk dashboard SIPRAM.'
+                              : 'Ubah kata sandi akun Pengelola Data Anda.'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {authUser.isEnvAdmin ? (
+                        <div className="px-4 py-3.5 text-xs news-muted leading-relaxed">
+                          Anda sedang masuk menggunakan kredensial Environment Variables (
+                          <code className="font-mono news-ink-secondary">ADMIN_USERNAME</code> /{' '}
+                          <code className="font-mono news-ink-secondary">ADMIN_PASSCODE</code>).
+                          Anda dapat membuat akun Admin Utama atau Pengelola Data pada menu Pengguna &amp; Akses.
+                        </div>
+                      ) : (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!currentPassword) {
+                              onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
+                              return;
+                            }
+                            if (newPassword && newPassword.length < 6) {
+                              onNotify('Kata sandi baru minimal 6 karakter.', 'error');
+                              return;
+                            }
+                            if (newPassword && newPassword !== confirmNewPassword) {
+                              onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
+                              return;
+                            }
+                            setSavingAccount(true);
+                            const res = await onUpdateAuthAccount({
+                              currentPassword,
+                              newUsername: isAdminUtama
+                                ? accountUsername.trim() || undefined
+                                : undefined,
+                              newEmail: isAdminUtama ? accountEmail.trim() || undefined : undefined,
+                              newPassword: newPassword || undefined,
+                            });
+                            setSavingAccount(false);
+                            if (res.ok) {
+                              setCurrentPassword('');
+                              setNewPassword('');
+                              setConfirmNewPassword('');
+                              onNotify('Kredensial akun berhasil diperbarui.', 'success');
+                            } else {
+                              onNotify(
+                                res.error || 'Gagal memperbarui kredensial akun.',
+                                'error'
+                              );
+                            }
+                          }}
+                          className={`divide-y ${dividerCls}`}
+                        >
+                          {isAdminUtama && (
+                            <>
+                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                                  Username Baru
+                                </label>
+                                <input
+                                  type="text"
+                                  value={accountUsername}
+                                  onChange={(e) => setAccountUsername(e.target.value)}
+                                  placeholder={authUser.username}
+                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                                />
+                              </div>
+                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                                  Email Baru
+                                </label>
+                                <input
+                                  type="email"
+                                  value={accountEmail}
+                                  onChange={(e) => setAccountEmail(e.target.value)}
+                                  placeholder={authUser.email}
+                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                                />
+                              </div>
+                            </>
+                          )}
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Kata Sandi Baru
+                            </label>
+                            <input
+                              type="password"
+                              required={!isAdminUtama}
+                              value={newPassword}
+                              onChange={(e) => setNewPassword(e.target.value)}
+                              placeholder={
+                                isAdminUtama
+                                  ? 'Opsional — kosongkan bila tetap'
+                                  : 'Minimal 6 karakter'
+                              }
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Konfirmasi Sandi Baru
+                            </label>
+                            <input
+                              type="password"
+                              required={!isAdminUtama}
+                              value={confirmNewPassword}
+                              onChange={(e) => setConfirmNewPassword(e.target.value)}
+                              placeholder="Ulangi kata sandi baru"
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
+                              Kata Sandi Saat Ini
+                            </label>
+                            <input
+                              required
+                              type="password"
+                              value={currentPassword}
+                              onChange={(e) => setCurrentPassword(e.target.value)}
+                              placeholder="Wajib untuk konfirmasi"
+                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
+                            />
+                          </div>
+                          <div className="px-4 py-3 flex justify-end">
+                            <button
+                              type="submit"
+                              disabled={savingAccount}
+                              className="px-4 py-2 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition-all"
+                            >
+                              {savingAccount ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* TAB 1: UMUM */}
             {settingsTab === 'umum' && (
@@ -2116,7 +2392,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                       onNotify('Gagal menyalin link ke clipboard.', 'error');
                                     }
                                   }}
-                                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${secondaryBtnCls}`}
+                                  className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${secondaryBtnCls}`}
                                 >
                                   {copiedPublicFormUrl ? (
                                     <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -2141,7 +2417,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={handleSavePublicFormDomain}
-                                      className="px-4 py-2 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                                      className="px-4 py-2 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all cursor-pointer"
                                     >
                                       Simpan
                                     </button>
@@ -2171,7 +2447,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={onOpenPublicMemberForm}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Pratinjau</span>
@@ -2181,7 +2457,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 href={publicMemberFormUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-medium whitespace-nowrap transition-colors ${secondaryBtnCls}`}
+                                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${secondaryBtnCls}`}
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Buka</span>
@@ -2192,7 +2468,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           <div className="shrink-0 flex flex-col items-center gap-2 self-center md:self-auto">
                             <div
                               ref={publicFormQrRef}
-                              className="rounded-xl bg-white p-2 shadow-sm"
+                              className="rounded-[16px] bg-white p-2.5 shadow-sm"
                             >
                               <QRCodeSVG
                                 value={publicMemberFormUrl}
@@ -2206,7 +2482,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDownloadPublicFormQr(publicMemberFormUrl)}
-                              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${secondaryBtnCls}`}
+                              className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${secondaryBtnCls}`}
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span>Unduh QR</span>
@@ -2229,11 +2505,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 {authUser && (
                   <div>
                     <div className={sectionTitleCls}>Akun Aktif</div>
-                    <div className={`rounded-[20px] overflow-hidden ${groupSurface}`}>
+                    <div className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}>
                       <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${crimsonIconCls}`}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${crimsonIconCls}`}
                           >
                             {isAdminUtama ? (
                               <ShieldCheck className="w-4.5 h-4.5" />
@@ -2275,6 +2551,21 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           </span>
                         </div>
                       </div>
+                      {onUpdateAuthAccount && (
+                        <button
+                          type="button"
+                          onClick={() => selectSettingsCategory('akun')}
+                          className={`w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${rowHoverCls}`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <KeyRound className="w-3.5 h-3.5 news-accent shrink-0" />
+                            <span className="text-[12.5px] font-medium news-ink">
+                              Ubah Username, Email &amp; Kata Sandi Saya
+                            </span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 news-muted opacity-60 shrink-0" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2292,7 +2583,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           disabled={loadingUsers}
                           title="Muat ulang daftar akun"
                           aria-label="Muat ulang daftar akun"
-                          className={`p-1.5 rounded-lg transition-colors disabled:opacity-50 cursor-pointer ${secondaryBtnCls}`}
+                          className={`p-2 rounded-full transition-colors disabled:opacity-50 cursor-pointer ${secondaryBtnCls}`}
                         >
                           <RefreshCw
                             className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`}
@@ -2304,7 +2595,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             resetCreateUserForm();
                             setCreateUserModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-all"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-all"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
                           <span>Buat Akun</span>
@@ -2401,7 +2692,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => openEditManagedUserModal(u)}
-                                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
+                                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer ${secondaryBtnCls}`}
                                     >
                                       <Pencil className="w-3 h-3 news-accent" />
                                       <span>Atur Akses</span>
@@ -2413,14 +2704,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                             type="button"
                                             disabled={savingManagedUser}
                                             onClick={() => void handleDeleteManagedUser(u.id)}
-                                            className="px-2.5 py-1.5 rounded-[10px] bg-rose-700 hover:bg-rose-600 text-white text-[11.5px] font-semibold cursor-pointer"
+                                            className="px-3 py-1.5 rounded-full bg-rose-700 hover:bg-rose-600 text-white text-[11.5px] font-semibold cursor-pointer"
                                           >
                                             Hapus
                                           </button>
                                           <button
                                             type="button"
                                             onClick={() => setConfirmDeleteUserId(null)}
-                                            className={`px-2 py-1.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer ${secondaryBtnCls}`}
+                                            className={`px-3 py-1.5 rounded-full text-[11.5px] font-medium cursor-pointer ${secondaryBtnCls}`}
                                           >
                                             Batal
                                           </button>
@@ -2431,7 +2722,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                           onClick={() => setConfirmDeleteUserId(u.id)}
                                           title={`Hapus akun ${u.username}`}
                                           aria-label={`Hapus akun ${u.username}`}
-                                          className={`p-1.5 rounded-[10px] transition-colors cursor-pointer ${
+                                          className={`p-2 rounded-full transition-colors cursor-pointer ${
                                             isLightMode
                                               ? 'bg-rose-500/[0.08] text-rose-600 hover:bg-rose-500/[0.15]'
                                               : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
@@ -2499,8 +2790,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       <form onSubmit={handleCreateManagedUser} className="space-y-4 text-sm">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                              Username <span className="text-rose-400">*</span>
+                            <label className="block text-xs font-medium news-muted mb-1">
+                              Username <span className="text-rose-500">*</span>
                             </label>
                             <input
                               required
@@ -2508,12 +2799,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               value={newUserUsername}
                               onChange={(e) => setNewUserUsername(e.target.value)}
                               placeholder="Contoh: pengelola_admin"
-                              className={inputClass}
+                              className={filledInputCls}
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                              Email <span className="text-rose-400">*</span>
+                            <label className="block text-xs font-medium news-muted mb-1">
+                              Email <span className="text-rose-500">*</span>
                             </label>
                             <input
                               required
@@ -2521,14 +2812,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               value={newUserEmail}
                               onChange={(e) => setNewUserEmail(e.target.value)}
                               placeholder="pengguna@gugusdepan.id"
-                              className={inputClass}
+                              className={filledInputCls}
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                            <label className="block text-xs font-medium news-muted mb-1">
                               Tipe Akun
                             </label>
                             <select
@@ -2539,7 +2830,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 setNewUserRole(ACCOUNT_TYPE_LABELS[val]);
                                 setNewUserMenus(getDefaultMenusForRole(val));
                               }}
-                              className={inputClass}
+                              className={filledInputCls}
                             >
                               <option value="pengelola_administrasi">
                                 Pengelola Data Administrasi
@@ -2549,7 +2840,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             </select>
                           </div>
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                            <label className="block text-xs font-medium news-muted mb-1">
                               Label Peran / Jabatan
                             </label>
                             <input
@@ -2557,14 +2848,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               value={newUserRole}
                               onChange={(e) => setNewUserRole(e.target.value)}
                               placeholder="Pengelola Data Administrasi"
-                              className={inputClass}
+                              className={filledInputCls}
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
-                            Kata Sandi Awal <span className="text-rose-400">*</span>
+                          <label className="block text-xs font-medium news-muted mb-1">
+                            Kata Sandi Awal <span className="text-rose-500">*</span>
                           </label>
                           <div className="relative">
                             <input
@@ -2574,12 +2865,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               value={newUserPassword}
                               onChange={(e) => setNewUserPassword(e.target.value)}
                               placeholder="Minimal 6 karakter"
-                              className={`${inputClass} pr-10`}
+                              className={`${filledInputCls} pr-10`}
                             />
                             <button
                               type="button"
                               onClick={() => setShowNewUserPass((prev) => !prev)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9C7683] hover:text-white"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 news-muted hover:news-ink cursor-pointer"
                               aria-label={showNewUserPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
                             >
                               {showNewUserPass ? (
@@ -2593,30 +2884,30 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
                         {newUserType !== 'admin_utama' ? (
                           <div className="space-y-3">
-                            <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
+                            <div className={`rounded-[20px] p-3.5 space-y-2 ${groupSurface}`}>
                               <div>
-                                <div className="text-xs font-semibold text-white">
+                                <div className="text-xs font-semibold news-ink">
                                   Pilihan Menu yang Ditampilkan untuk Pengguna
                                 </div>
-                                <p className="text-[11px] text-[#B894A1] mt-0.5">
+                                <p className="text-[11px] news-muted mt-0.5">
                                   Menu yang dicentang akan tampil beserta seluruh submenunya. Menu
                                   yang tidak dicentang otomatis disembunyikan.
                                 </p>
                               </div>
 
-                              <div className="space-y-2 pt-1">
+                              <div className={`rounded-[16px] overflow-hidden divide-y ${dividerCls}`}>
                                 {MANAGED_MENU_OPTIONS.map((opt) => {
                                   const checked = newUserMenus.includes(opt.id);
                                   return (
                                     <label
                                       key={opt.id}
-                                      className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
+                                      className={`flex items-center justify-between gap-3 cursor-pointer px-3 py-2.5 transition-colors ${rowHoverCls}`}
                                     >
                                       <div className="min-w-0">
-                                        <div className="text-xs font-medium text-[#FAF2F5]">
+                                        <div className="text-xs font-medium news-ink">
                                           {opt.label}
                                         </div>
-                                        <div className="text-[11px] text-[#9C7683] truncate">
+                                        <div className="text-[11px] news-muted truncate">
                                           {opt.submenusSummary}
                                         </div>
                                       </div>
@@ -2634,16 +2925,16 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
-                              <div className="text-xs font-semibold text-white">
+                            <div className={`rounded-[20px] p-3.5 space-y-2.5 ${groupSurface}`}>
+                              <div className="text-xs font-semibold news-ink">
                                 Izin Operasi Data
                               </div>
                               <label className="flex items-center justify-between gap-3 cursor-pointer">
                                 <div>
-                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                  <div className="text-xs font-medium news-ink">
                                     Izinkan Tambah Data Baru
                                   </div>
-                                  <div className="text-[11px] text-[#9C7683]">
+                                  <div className="text-[11px] news-muted">
                                     Dapat menambahkan entri pada menu yang diizinkan
                                   </div>
                                 </div>
@@ -2658,10 +2949,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               </label>
                               <label className="flex items-center justify-between gap-3 cursor-pointer">
                                 <div>
-                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                  <div className="text-xs font-medium news-ink">
                                     Izinkan Edit Data
                                   </div>
-                                  <div className="text-[11px] text-[#9C7683]">
+                                  <div className="text-[11px] news-muted">
                                     Dapat mengubah data pada menu yang diizinkan
                                   </div>
                                 </div>
@@ -2676,10 +2967,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               </label>
                               <label className="flex items-center justify-between gap-3 cursor-pointer">
                                 <div>
-                                  <div className="text-xs font-medium text-[#FAF2F5]">
+                                  <div className="text-xs font-medium news-ink">
                                     Izinkan Hapus Data
                                   </div>
-                                  <div className="text-[11px] text-[#9C7683]">
+                                  <div className="text-[11px] news-muted">
                                     Jika nonaktif, tombol Hapus pada semua tabel data dinonaktifkan
                                   </div>
                                 </div>
@@ -2695,7 +2986,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                          <div className="rounded-[16px] bg-emerald-500/10 p-3.5 text-xs text-emerald-600 dark:text-emerald-200">
                             Akun <strong>Admin Utama</strong> memiliki akses penuh atas seluruh
                             menu, data, pengaturan sistem, dan pengelolaan akun pengguna lainnya.
                           </div>
@@ -2705,14 +2996,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setCreateUserModalOpen(false)}
-                            className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
+                            className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${secondaryBtnCls}`}
                           >
                             Batal
                           </button>
                           <button
                             type="submit"
                             disabled={savingManagedUser}
-                            className="px-4 py-2 rounded-lg bg-[#9b0923] hover:bg-[#b4102e] disabled:opacity-60 text-white font-semibold"
+                            className="px-4 py-2 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
                           >
                             {savingManagedUser ? 'Menyimpan...' : 'Buat Akun'}
                           </button>
@@ -2731,7 +3022,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         <form onSubmit={handleUpdateManagedUser} className="space-y-4 text-sm">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              <label className="block text-xs font-medium news-muted mb-1">
                                 Email Akun
                               </label>
                               <input
@@ -2739,24 +3030,24 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 type="email"
                                 value={editUserEmail}
                                 onChange={(e) => setEditUserEmail(e.target.value)}
-                                className={inputClass}
+                                className={filledInputCls}
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                              <label className="block text-xs font-medium news-muted mb-1">
                                 Label Peran / Jabatan
                               </label>
                               <input
                                 type="text"
                                 value={editUserRole}
                                 onChange={(e) => setEditUserRole(e.target.value)}
-                                className={inputClass}
+                                className={filledInputCls}
                               />
                             </div>
                           </div>
 
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                            <label className="block text-xs font-medium news-muted mb-1">
                               Tipe Akun
                             </label>
                             <select
@@ -2772,7 +3063,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 setEditUserRole(ACCOUNT_TYPE_LABELS[val]);
                                 setEditUserMenus(getDefaultMenusForRole(val));
                               }}
-                              className={inputClass}
+                              className={filledInputCls}
                             >
                               <option value="pengelola_administrasi">
                                 Pengelola Data Administrasi
@@ -2787,29 +3078,29 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
                           {editUserType !== 'admin_utama' && (
                             <div className="space-y-3">
-                              <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-2.5">
+                              <div className={`rounded-[20px] p-3.5 space-y-2 ${groupSurface}`}>
                                 <div>
-                                  <div className="text-xs font-semibold text-white">
+                                  <div className="text-xs font-semibold news-ink">
                                     Menu yang Ditampilkan untuk Pengguna
                                   </div>
-                                  <p className="text-[11px] text-[#B894A1] mt-0.5">
+                                  <p className="text-[11px] news-muted mt-0.5">
                                     Menu yang tidak dipilih otomatis disembunyikan bagi akun ini.
                                   </p>
                                 </div>
 
-                                <div className="space-y-2 pt-1">
+                                <div className={`rounded-[16px] overflow-hidden divide-y ${dividerCls}`}>
                                   {MANAGED_MENU_OPTIONS.map((opt) => {
                                     const checked = editUserMenus.includes(opt.id);
                                     return (
                                       <label
                                         key={opt.id}
-                                        className="flex items-center justify-between gap-3 cursor-pointer rounded-lg border border-[#2D101B] bg-[#1A070D] px-3 py-2 hover:border-[#4E2231] transition-colors"
+                                        className={`flex items-center justify-between gap-3 cursor-pointer px-3 py-2.5 transition-colors ${rowHoverCls}`}
                                       >
                                         <div className="min-w-0">
-                                          <div className="text-xs font-medium text-[#FAF2F5]">
+                                          <div className="text-xs font-medium news-ink">
                                             {opt.label}
                                           </div>
-                                          <div className="text-[11px] text-[#9C7683] truncate">
+                                          <div className="text-[11px] news-muted truncate">
                                             {opt.submenusSummary}
                                           </div>
                                         </div>
@@ -2829,12 +3120,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 </div>
                               </div>
 
-                              <div className="rounded-[20px] border border-[#3D1A26] bg-[#14050A] p-4 space-y-3">
-                                <div className="text-xs font-semibold text-white">
+                              <div className={`rounded-[20px] p-3.5 space-y-3 ${groupSurface}`}>
+                                <div className="text-xs font-semibold news-ink">
                                   Izin Operasi Data
                                 </div>
                                 <label className="flex items-center justify-between gap-3 cursor-pointer">
-                                  <span className="text-xs text-[#FAF2F5]">
+                                  <span className="text-xs news-ink">
                                     Izinkan Tambah Data Baru
                                   </span>
                                   <input
@@ -2850,7 +3141,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                   />
                                 </label>
                                 <label className="flex items-center justify-between gap-3 cursor-pointer">
-                                  <span className="text-xs text-[#FAF2F5]">Izinkan Edit Data</span>
+                                  <span className="text-xs news-ink">Izinkan Edit Data</span>
                                   <input
                                     type="checkbox"
                                     checked={editUserPerms.canEdit}
@@ -2861,7 +3152,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                   />
                                 </label>
                                 <label className="flex items-center justify-between gap-3 cursor-pointer">
-                                  <span className="text-xs text-[#FAF2F5]">Izinkan Hapus Data</span>
+                                  <span className="text-xs news-ink">Izinkan Hapus Data</span>
                                   <input
                                     type="checkbox"
                                     checked={editUserPerms.canDelete}
@@ -2879,7 +3170,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                           )}
 
                           <div>
-                            <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                            <label className="block text-xs font-medium news-muted mb-1">
                               Atur Ulang Kata Sandi (Opsional)
                             </label>
                             <input
@@ -2888,7 +3179,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               value={editUserNewPassword}
                               onChange={(e) => setEditUserNewPassword(e.target.value)}
                               placeholder="Kosongkan jika tidak mengubah kata sandi"
-                              className={inputClass}
+                              className={filledInputCls}
                             />
                           </div>
 
@@ -2896,14 +3187,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditingManagedUser(null)}
-                              className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
+                              className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${secondaryBtnCls}`}
                             >
                               Batal
                             </button>
                             <button
                               type="submit"
                               disabled={savingManagedUser}
-                              className="px-4 py-2 rounded-lg bg-[#9b0923] hover:bg-[#b4102e] disabled:opacity-60 text-white font-semibold"
+                              className="px-4 py-2 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
                             >
                               {savingManagedUser ? 'Menyimpan...' : 'Simpan Perubahan'}
                             </button>
@@ -2911,165 +3202,6 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         </form>
                       )}
                     </Modal>
-                  </div>
-                )}
-
-                {/* Akun Masuk & Keamanan Saya */}
-                {authUser && onUpdateAuthAccount && (
-                  <div>
-                    <div className={sectionTitleCls}>Akun Masuk &amp; Keamanan Saya</div>
-                    <div
-                      className={`rounded-[20px] overflow-hidden divide-y ${groupSurface} ${dividerCls}`}
-                    >
-                      <div className="px-4 py-3 flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${crimsonIconCls}`}
-                        >
-                          <KeyRound className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-medium news-ink">
-                            {authUser.username}
-                          </div>
-                          <div className="text-[11.5px] news-muted">
-                            {isAdminUtama
-                              ? 'Ubah username, email, atau kata sandi masuk dashboard SIPRAM.'
-                              : 'Ubah kata sandi akun Pengelola Data Anda.'}
-                          </div>
-                        </div>
-                      </div>
-
-                      {authUser.isEnvAdmin ? (
-                        <div className="px-4 py-3.5 text-xs news-muted leading-relaxed">
-                          Anda sedang masuk menggunakan kredensial Environment Variables (
-                          <code className="font-mono news-ink-secondary">ADMIN_USERNAME</code> /{' '}
-                          <code className="font-mono news-ink-secondary">ADMIN_PASSCODE</code>).
-                          Anda dapat membuat akun Admin Utama atau Pengelola Data pada daftar di
-                          atas.
-                        </div>
-                      ) : (
-                        <form
-                          onSubmit={async (e) => {
-                            e.preventDefault();
-                            if (!currentPassword) {
-                              onNotify('Masukkan kata sandi saat ini untuk konfirmasi.', 'error');
-                              return;
-                            }
-                            if (newPassword && newPassword.length < 6) {
-                              onNotify('Kata sandi baru minimal 6 karakter.', 'error');
-                              return;
-                            }
-                            if (newPassword && newPassword !== confirmNewPassword) {
-                              onNotify('Konfirmasi kata sandi baru belum cocok.', 'error');
-                              return;
-                            }
-                            setSavingAccount(true);
-                            const res = await onUpdateAuthAccount({
-                              currentPassword,
-                              newUsername: isAdminUtama
-                                ? accountUsername.trim() || undefined
-                                : undefined,
-                              newEmail: isAdminUtama ? accountEmail.trim() || undefined : undefined,
-                              newPassword: newPassword || undefined,
-                            });
-                            setSavingAccount(false);
-                            if (res.ok) {
-                              setCurrentPassword('');
-                              setNewPassword('');
-                              setConfirmNewPassword('');
-                              onNotify('Kredensial akun berhasil diperbarui.', 'success');
-                            } else {
-                              onNotify(
-                                res.error || 'Gagal memperbarui kredensial akun.',
-                                'error'
-                              );
-                            }
-                          }}
-                          className={`divide-y ${dividerCls}`}
-                        >
-                          {isAdminUtama && (
-                            <>
-                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
-                                  Username Baru
-                                </label>
-                                <input
-                                  type="text"
-                                  value={accountUsername}
-                                  onChange={(e) => setAccountUsername(e.target.value)}
-                                  placeholder={authUser.username}
-                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
-                                />
-                              </div>
-                              <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                                <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
-                                  Email Baru
-                                </label>
-                                <input
-                                  type="email"
-                                  value={accountEmail}
-                                  onChange={(e) => setAccountEmail(e.target.value)}
-                                  placeholder={authUser.email}
-                                  className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
-                                />
-                              </div>
-                            </>
-                          )}
-                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
-                              Kata Sandi Baru
-                            </label>
-                            <input
-                              type="password"
-                              required={!isAdminUtama}
-                              value={newPassword}
-                              onChange={(e) => setNewPassword(e.target.value)}
-                              placeholder={
-                                isAdminUtama
-                                  ? 'Opsional — kosongkan bila tetap'
-                                  : 'Minimal 6 karakter'
-                              }
-                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
-                            />
-                          </div>
-                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
-                              Konfirmasi Sandi Baru
-                            </label>
-                            <input
-                              type="password"
-                              required={!isAdminUtama}
-                              value={confirmNewPassword}
-                              onChange={(e) => setConfirmNewPassword(e.target.value)}
-                              placeholder="Ulangi kata sandi baru"
-                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
-                            />
-                          </div>
-                          <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-                            <label className="text-[13px] font-medium news-ink sm:w-44 shrink-0">
-                              Kata Sandi Saat Ini
-                            </label>
-                            <input
-                              required
-                              type="password"
-                              value={currentPassword}
-                              onChange={(e) => setCurrentPassword(e.target.value)}
-                              placeholder="Wajib untuk konfirmasi"
-                              className={`flex-1 sm:text-right py-1 ${inlineInputCls}`}
-                            />
-                          </div>
-                          <div className="px-4 py-3 flex justify-end">
-                            <button
-                              type="submit"
-                              disabled={savingAccount}
-                              className="px-4 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition-all"
-                            >
-                              {savingAccount ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
-                            </button>
-                          </div>
-                        </form>
-                      )}
-                    </div>
                   </div>
                 )}
               </div>
@@ -3109,7 +3241,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         type="button"
                         disabled={isSyncing}
                         onClick={() => onSyncGas('')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#9b0923] to-[#630922] hover:from-[#b4102e] hover:to-[#800020] disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                         <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
@@ -3259,14 +3391,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                   setConfirmResetSeed(false);
                                   onResetSeed();
                                 }}
-                                className="px-3.5 py-1.5 rounded-[10px] bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                                className="px-4 py-1.5 rounded-full bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
                               >
                                 Konfirmasi Reset
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmResetSeed(false)}
-                                className={`px-3 py-1.5 rounded-[10px] text-xs font-medium whitespace-nowrap cursor-pointer ${secondaryBtnCls}`}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer ${secondaryBtnCls}`}
                               >
                                 Batal
                               </button>
@@ -3275,7 +3407,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmResetSeed(true)}
-                              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                                 isLightMode
                                   ? 'bg-rose-500/[0.08] text-rose-600 hover:bg-rose-500/[0.15]'
                                   : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'

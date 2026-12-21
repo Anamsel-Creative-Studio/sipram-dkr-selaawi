@@ -1901,6 +1901,16 @@ export default function App() {
           onDeleteAgenda={deleteAgenda}
           onAddAnggota={addAnggota}
           onUpdateAnggota={updateAnggota}
+          onUpdateOrganisasi={updateOrganisasi}
+          memberAuthToken={memberAuthToken}
+          onUpdateMemberAuthAccount={memberAuthToken ? handleUpdateMemberAuthAccount : undefined}
+          onProfileSaved={(profile) => {
+            if (memberAuthToken || profile.authProvider === 'credentials') {
+              setCredentialMemberProfile(profile);
+            } else {
+              setMemberProfile(profile);
+            }
+          }}
           onUpdatePartisipanKarier={updatePartisipanKarier}
           onUpdatePeminjamanInventaris={updatePeminjamanInventaris}
           onCheckInByCode={checkInByTicketCode}
