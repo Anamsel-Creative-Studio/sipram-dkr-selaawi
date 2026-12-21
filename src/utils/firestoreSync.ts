@@ -363,7 +363,8 @@ export async function savePengaturanToFirestore(
  * Fetches all collections once from Firestore (used for manual Sync / refresh).
  */
 export async function fetchAllFromFirestoreOnce(
-  fallbackSettings: PengaturanAgenda
+  fallbackSettings: PengaturanAgenda,
+  fallbackData?: SipramukaData
 ): Promise<SipramukaData> {
   try {
     const results = await Promise.all(
@@ -378,7 +379,7 @@ export async function fetchAllFromFirestoreOnce(
             code: colErr?.code,
             message: colErr?.message,
           });
-          return [colKey, []] as const;
+          return [colKey, fallbackData ? fallbackData[colKey] : []] as const;
         }
       })
     );
@@ -413,6 +414,13 @@ export async function fetchAllFromFirestoreOnce(
       code: err?.code,
       message: err?.message,
     });
+    if (fallbackData) {
+      return {
+        ...fallbackData,
+        pengaturanAgenda: fallbackSettings,
+        lastSyncedAt: fallbackData.lastSyncedAt || new Date().toISOString(),
+      };
+    }
     return {
       pengurus: [],
       pembina: [],

@@ -4,7 +4,6 @@ import { doc, getDoc } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
-  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -18,7 +17,6 @@ import {
   MapPin,
   Moon,
   Phone,
-  ShieldCheck,
   Sun,
   Trash2,
   Upload,
@@ -860,51 +858,6 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
               Lengkapi data diri dan satuan kepramukaan Anda dengan benar untuk tercatat dalam
               database keanggotaan serta pembuatan Kartu Tanda Anggota (KTA) DKR Selaawi.
             </p>
-          </div>
-
-          <div className="space-y-3.5 pt-2">
-            <div className="flex items-start gap-3.5">
-              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
-                <Camera className="w-4 h-4 text-rose-400" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">Siapkan Pas Foto</div>
-                <p className="text-xs text-[#B894A1] mt-0.5 leading-relaxed">
-                  Foto jelas format JPG/PNG/WEBP, maks. 3 MB. Background dihapus otomatis untuk
-                  KTA.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3.5">
-              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
-                <Mail className="w-4 h-4 text-rose-400" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">Email Aktif Wajib Diisi</div>
-                <p className="text-xs text-[#B894A1] mt-0.5 leading-relaxed">
-                  Ucapan selamat menjadi anggota, username &amp; kata sandi masuk, serta tautan
-                  unduh aplikasi SIPRAM otomatis dikirim ke email Anda.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3.5">
-              <div className="flex items-center justify-center text-[#DFC7CF] shrink-0">
-                <ShieldCheck className="w-4 h-4 text-rose-400" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">Data Terlindungi</div>
-                <p className="text-xs text-[#B894A1] mt-0.5 leading-relaxed">
-                  Data anggota tersimpan langsung dan aman di sistem keanggotaan SIPRAM.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-2 flex items-center gap-2 text-xs text-[#9C7683]">
-            <Lock className="w-3.5 h-3.5 shrink-0" />
-            <span>Formulir resmi DKR Selaawi · Tersinkronisasi real-time</span>
           </div>
         </aside>
 

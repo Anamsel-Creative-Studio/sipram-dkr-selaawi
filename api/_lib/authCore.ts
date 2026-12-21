@@ -3,12 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
-  getApp as getAdminApp,
-  getApps as getAdminApps,
-  initializeApp as initializeAdminApp,
-} from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import {
   collection,
   deleteDoc,
   doc,
@@ -20,7 +14,6 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import nodemailer from 'nodemailer';
 import { buildMemberWelcomeEmail } from './emailCore.js';
 
 const readServerEnv = (value?: string): string =>
@@ -825,7 +818,13 @@ export async function sendTransactionalEmail(options: {
       resolvedFromHeader = envFromRaw || `${cleanDisplayName} <${smtpUser}>`;
     }
 
-    const transporter = nodemailer.createTransport({
+    const nodemailerMod = await import('nodemailer');
+    const createTransport =
+      nodemailerMod.createTransport ?? nodemailerMod.default?.createTransport;
+    if (!createTransport) {
+      throw new Error('Nodemailer tidak tersedia pada runtime server.');
+    }
+    const transporter = createTransport({
       host: smtpHost,
       port: smtpPort,
       secure: smtpSecure,
@@ -1480,11 +1479,13 @@ async function requireAdminUtama(
   };
 }
 
-function getFirebaseAdminAuthForVerify() {
+async function getFirebaseAdminAuthForVerify() {
   const projectId = firebaseServerConfig.projectId;
   if (!projectId || projectId === 'remixed-project-id') {
     return null;
   }
+  const [{ getApp: getAdminApp, getApps: getAdminApps, initializeApp: initializeAdminApp }, { getAuth: getAdminAuth }] =
+    await Promise.all([import('firebase-admin/app'), import('firebase-admin/auth')]);
   const adminApp =
     getAdminApps().length > 0 ? getAdminApp() : initializeAdminApp({ projectId });
   return getAdminAuth(adminApp);
@@ -1530,7 +1531,7 @@ async function resolveAdminSession(req: AuthRequestLike): Promise<SessionPayload
   }
 
   try {
-    const adminAuth = getFirebaseAdminAuthForVerify();
+    const adminAuth = await getFirebaseAdminAuthForVerify();
     if (!adminAuth) return null;
     const decoded = await adminAuth.verifyIdToken(token);
     const decodedEmail = (decoded.email || '').trim().toLowerCase();

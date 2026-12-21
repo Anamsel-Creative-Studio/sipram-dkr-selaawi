@@ -514,12 +514,11 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
             code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline');
 
           if (isPermissionError || isOfflineError) {
-            try {
-              localStorage.setItem('sipramuka_firestore_disabled', 'true');
-            } catch {}
-            const offline = readOfflineCache() || INITIAL_SEED_DATA;
-            setData(offline);
-            unsubscribers.forEach((u) => u());
+            setFirestoreError(
+              isOfflineError
+                ? 'Koneksi database cloud sedang terganggu. Menampilkan cache lokal sementara.'
+                : 'Akses database cloud dibatasi oleh aturan keamanan.'
+            );
             setIsInitialLoading(false);
             return;
           }
@@ -2541,10 +2540,13 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
       setIsSyncing(true);
       try {
         if (!targetUrl) {
-          const fresh = await fetchAllFromFirestoreOnce(dataRef.current.pengaturanAgenda);
+          const fresh = await fetchAllFromFirestoreOnce(
+            dataRef.current.pengaturanAgenda,
+            dataRef.current
+          );
           setData(fresh);
           setFirestoreError(null);
-          addToast('Data berhasil disinkronkan dengan Cloud Firestore.', 'success');
+          addToast('Data berhasil disinkronkan dengan database cloud.', 'success');
           return;
         }
 

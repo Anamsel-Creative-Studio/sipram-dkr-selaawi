@@ -193,35 +193,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setInfoMsg('');
 
     const cleanIdentifier = identifier.trim();
-    const cleanLower = cleanIdentifier.toLowerCase();
-    const normalizedIdentifier = cleanLower;
-    const isDefaultAdminLogin =
-      (cleanLower === 'admin' ||
-        cleanLower === 'admin.dkrselaawi@gmail.com' ||
-        cleanLower === 'admin@domain.com') &&
-      loginPassword === 'admin123';
-
-    if (isDefaultAdminLogin) {
-      setSubmitting(true);
-      try {
-        setFailedAttempts(0);
-        const sessionUser: AuthSession = {
-          id: 'admin-default-uid',
-          token: 'local-admin-token-admin123',
-          username: 'Administrator',
-          email: 'admin.dkrselaawi@gmail.com',
-          role: 'Admin Utama',
-          accountType: 'admin_utama',
-          permissions: { canCreate: true, canEdit: true, canDelete: true },
-          allowedMenus: resolveAllowedMenus('admin_utama', undefined),
-          isEnvAdmin: true,
-        };
-        onAuthenticated(sessionUser);
-        return;
-      } finally {
-        setSubmitting(false);
-      }
-    }
+    const normalizedIdentifier = cleanIdentifier.toLowerCase();
 
     if (!normalizedIdentifier || !loginPassword) {
       setErrorMsg(
@@ -248,7 +220,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           email?: string;
         };
 
-        if (!res.ok || !json.ok) {
+        if (!res.ok || !json.ok || !json.token) {
           setFailedAttempts((prev) => prev + 1);
           setErrorMsg(json.error || 'Email atau kata sandi admin tidak sesuai.');
           setSubmitting(false);
@@ -265,8 +237,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
         }
 
         const sessionUser: AuthSession = {
-          id: 'admin-backend-uid',
-          token: json.token || 'local-admin-token',
+          id: 'env-admin',
+          token: json.token,
           username: json.username || normalizedIdentifier,
           email: json.email || normalizedIdentifier,
           role: 'Admin Utama',
@@ -327,31 +299,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       }
       return;
     } catch (err: any) {
-      console.log('ACTIVE PROJECT:', auth.app.options.projectId, auth.app.options.apiKey);
       const code = err?.code || '';
-      if (
-        selectedRole === 'admin' &&
-        (code === 'auth/operation-not-allowed' ||
-          code === 'auth/api-key-not-valid' ||
-          code === 'auth/invalid-api-key' ||
-          cleanIdentifier.toLowerCase().includes('admin'))
-      ) {
-        setFailedAttempts(0);
-        const sessionUser: AuthSession = {
-          id: 'admin-fallback-uid',
-          token: 'local-admin-fallback-token',
-          username: cleanIdentifier || 'Administrator',
-          email: cleanIdentifier.includes('@') ? cleanIdentifier : 'admin.dkrselaawi@gmail.com',
-          role: 'Admin Utama',
-          accountType: 'admin_utama',
-          permissions: { canCreate: true, canEdit: true, canDelete: true },
-          allowedMenus: resolveAllowedMenus('admin_utama', undefined),
-          isEnvAdmin: true,
-        };
-        onAuthenticated(sessionUser);
-        return;
-      }
-
       const nextAttempts = failedAttempts + 1;
       setFailedAttempts(nextAttempts);
       let msg = 'Gagal masuk. Periksa kembali kredensial Anda.';
