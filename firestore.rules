@@ -1,8 +1,230 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions (SIPRAM Security Baseline)
+    // ===============================================================
+    function isValidDocId(docId) {
+      return docId is string
+        && docId.size() > 0
+        && docId.size() <= 160
+        && docId.matches('^[a-zA-Z0-9_.:@\\-]+$');
+    }
+
+    function hasValidMapPayload() {
+      return request.resource.data is map
+        && request.resource.data.keys().size() > 0
+        && request.resource.data.keys().size() <= 80;
+    }
+
+    function isValidAuditCreate(docId) {
+      let data = request.resource.data;
+      return isValidDocId(docId)
+        && hasValidMapPayload()
+        && data.keys().hasAll(['id', 'timestamp', 'actor', 'action', 'entity', 'summary'])
+        && data.id is number
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.actor is string && data.actor.size() > 0 && data.actor.size() <= 160
+        && data.action in ['create', 'update', 'delete', 'verify', 'checkin', 'settings', 'backup', 'reset']
+        && data.entity is string && data.entity.size() > 0 && data.entity.size() <= 80
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 500;
+    }
+
+    function isValidChunkWrite(docId) {
+      let data = request.resource.data;
+      return isValidDocId(docId)
+        && hasValidMapPayload()
+        && data.keys().hasAll(['index', 'chunk'])
+        && data.index is number
+        && data.chunk is string
+        && data.chunk.size() <= 700000;
+    }
+
+    function isValidOperationalWrite(docId) {
+      return isValidDocId(docId)
+        && hasValidMapPayload();
+    }
+
+    // Connection health check document
+    match /test/connection {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Pengaturan global aplikasi
+    match /pengaturan/{docId} {
+      allow read: if docId == 'default';
+      allow write: if docId == 'default' && hasValidMapPayload();
+    }
+
+    // Log Audit: Append-only (riwayat tidak boleh diubah atau dihapus)
+    match /auditLogs/{docId} {
+      allow read: if true;
+      allow create: if isValidAuditCreate(docId);
+      allow update, delete: if false;
+    }
+
+    // Potongan Lampiran PDF (tervalidasi ukuran dan struktur)
+    match /suratLampiranChunks/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidChunkWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /dokumenLampiranChunks/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidChunkWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    // Koleksi Operasional Terstruktur
+    match /pengurus/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /pembina/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /organisasi/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /pasbaraAngkatan/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /anggota/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /partisipanKarier/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /diklat/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /inventaris/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /kategoriInventaris/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /peminjamanInventaris/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /agenda/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /pesertaAgenda/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /berita/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /suratMenyurat/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /dokumenKegiatan/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /notulensiRapat/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /iuranAnggota/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /anggaranKegiatan/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /transaksiKeuangan/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /rencanaKegiatan/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /pengajuanAnggota/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /memberAccounts/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /memberCredentials/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    match /authUsers/{docId} {
+      allow read: if isValidDocId(docId);
+      allow create, update: if isValidOperationalWrite(docId);
+      allow delete: if isValidDocId(docId);
+    }
+
+    // Default deny untuk path lain yang tidak terdaftar
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

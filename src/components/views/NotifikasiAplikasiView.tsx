@@ -1,22 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  BellRing,
   CalendarDays,
   CheckCheck,
   ChevronRight,
   Clock,
   MapPin,
   Megaphone,
+  Send,
   Users,
 } from 'lucide-react';
-import { AccountType, ManagedMenuId, SipramukaData } from '../../types/sipramuka';
+import {
+  AccountType,
+  ManagedMenuId,
+  PengaturanAgenda,
+  SipramukaData,
+} from '../../types/sipramuka';
 import { canAccessMenu } from '../../utils/accessControl';
 import {
+  getBrowserNotificationPermission,
   loadSeenAgendaIds,
   loadSeenAnnouncement,
   NOTIFICATIONS_UPDATED_EVENT,
+  requestBrowserNotificationPermission,
   saveSeenAgendaIds,
   saveSeenAnnouncement,
+  triggerLocalPushNotification,
 } from '../../utils/memberNotifications';
 
 type NotifFilter = 'semua' | 'belum-dibaca' | 'agenda' | 'pengumuman';
@@ -28,6 +38,8 @@ interface NotifikasiAplikasiViewProps {
   onBack: () => void;
   onOpenAgenda: (agendaId: number) => void;
   onOpenAnnouncementSettings: () => void;
+  onNotify?: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onUpdatePengaturan?: (updates: Partial<PengaturanAgenda>) => void;
 }
 
 export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
@@ -37,10 +49,18 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
   onBack,
   onOpenAgenda,
   onOpenAnnouncementSettings,
+  onNotify,
+  onUpdatePengaturan,
 }) => {
   const [filter, setFilter] = useState<NotifFilter>('semua');
   const [seenAgendaIds, setSeenAgendaIds] = useState<number[]>(() => loadSeenAgendaIds());
   const [seenAnnouncement, setSeenAnnouncement] = useState<string>(() => loadSeenAnnouncement());
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getBrowserNotificationPermission()
+  );
+  const [broadcastInput, setBroadcastInput] = useState(
+    data.pengaturanAgenda.memberAppPengumuman || ''
+  );
 
   useEffect(() => {
     const syncReadState = () => {
@@ -129,8 +149,168 @@ export const NotifikasiAplikasiView: React.FC<NotifikasiAplikasiViewProps> = ({
     return 'bg-[#331520] text-[#B894A1] border-[#4E2231]';
   };
 
+  const upcomingSoonAgendas = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return sortedAgendas.filter((ev) => {
+      if (!ev.tanggal || ev.status === 'Selesai') return false;
+      const parsed = new Date(ev.tanggal);
+      if (Number.isNaN(parsed.getTime())) return false;
+      parsed.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((parsed.getTime() - today.getTime()) / 86400000);
+      return diffDays >= 0 && diffDays <= 2;
+    });
+  }, [sortedAgendas]);
+
+  const handleEnableBrowserNotif = async () => {
+    const result = await requestBrowserNotificationPermission();
+    setNotifPerm(result);
+    if (result === 'granted') {
+      await triggerLocalPushNotification(
+        'Notifikasi SIPRAM Aktif',
+        'Pengingat agenda H-1 dan pengumuman portal siap dikirim melalui perangkat ini.',
+        'sipram-perm-ok',
+        '/?app=anggota'
+      );
+      onNotify?.('Izin notifikasi perangkat berhasil diaktifkan.', 'success');
+    } else if (result === 'denied') {
+      onNotify?.('Izin notifikasi ditolak di browser. Aktifkan lewat pengaturan situs.', 'error');
+    } else {
+      onNotify?.('Browser ini belum mendukung Web Push Notification.', 'info');
+    }
+  };
+
+  const handleSendReminderPush = async (evId: number, nama: string, tanggal: string, lokasi: string) => {
+    let currentPerm = notifPerm;
+    if (currentPerm === 'default') {
+      currentPerm = await requestBrowserNotificationPermission();
+      setNotifPerm(currentPerm);
+    }
+    const sent = await triggerLocalPushNotification(
+      `Pengingat Agenda: ${nama}`,
+      `Jadwal ${tanggal} di ${lokasi}. Pastikan seluruh anggota & panitia hadir tepat waktu.`,
+      `sipram-agenda-h1-${evId}`,
+      '/?app=anggota'
+    );
+    if (sent) {
+      onNotify?.(`Push pengingat untuk "${nama}" terkirim.`, 'success');
+    } else {
+      onNotify?.('Aktifkan izin notifikasi browser terlebih dahulu untuk mengirim push.', 'info');
+    }
+  };
+
+  const handleBroadcastSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = broadcastInput.trim();
+    if (!clean) {
+      onNotify?.('Isi pesan broadcast terlebih dahulu.', 'error');
+      return;
+    }
+    onUpdatePengaturan?.({ memberAppPengumuman: clean });
+    if (notifPerm === 'default') {
+      const nextPerm = await requestBrowserNotificationPermission();
+      setNotifPerm(nextPerm);
+    }
+    await triggerLocalPushNotification(
+      'Pengumuman Resmi SIPRAM',
+      clean,
+      'sipram-broadcast',
+      '/?app=anggota'
+    );
+    onNotify?.('Pengumuman portal diperbarui & push notifikasi disiarkan.', 'success');
+  };
+
   return (
     <div className="space-y-5">
+      {/* Broadcast & H-1 Push Reminder Center */}
+      <div className="rounded-[20px] border border-[#3D1A26] bg-[#1F0B12] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#800020]/30 border border-rose-500/30 flex items-center justify-center text-rose-300 shrink-0">
+              <BellRing className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Pusat Broadcast & Pengingat Push (H-1)
+              </h3>
+              <p className="text-xs text-[#B894A1]">
+                Status Izin Browser:{' '}
+                <span className="font-semibold text-white">
+                  {notifPerm === 'granted'
+                    ? 'Aktif (Service Worker Siap)'
+                    : notifPerm === 'denied'
+                      ? 'Diblokir Browser'
+                      : notifPerm === 'unsupported'
+                        ? 'Tidak Didukung'
+                        : 'Belum Diaktifkan'}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={handleEnableBrowserNotif}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[#800020] hover:bg-[#9b0923] text-white transition-colors cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>Aktifkan Izin Notifikasi</span>
+            </button>
+          )}
+        </div>
+
+        {onUpdatePengaturan && (
+          <form onSubmit={handleBroadcastSubmit} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={broadcastInput}
+              onChange={(e) => setBroadcastInput(e.target.value)}
+              placeholder="Tulis pengumuman cepat untuk disiarkan ke Portal Anggota & Organisasi..."
+              className="flex-1 rounded-xl border border-[#4E2231] bg-[#14060B] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-[#8D6573] focus:outline-none focus:border-rose-400"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#800020] hover:bg-[#9b0923] text-white text-xs font-bold shrink-0 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Siarkan Broadcast</span>
+            </button>
+          </form>
+        )}
+
+        {upcomingSoonAgendas.length > 0 && (
+          <div className="space-y-2 pt-1 border-t border-[#3D1A26]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+              Agenda Dekat H-0 s.d H-2 ({upcomingSoonAgendas.length})
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {upcomingSoonAgendas.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-xl bg-[#16070C] border border-[#3D1A26] px-3 py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">{ev.nama}</div>
+                    <div className="text-[11px] text-[#B894A1] tabular-nums truncate">
+                      {ev.tanggal} · {ev.lokasi}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSendReminderPush(ev.id, ev.nama, ev.tanggal, ev.lokasi)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2C101A] hover:bg-[#800020] border border-[#4E2231] text-[11px] font-bold text-white shrink-0 cursor-pointer"
+                  >
+                    <BellRing className="w-3 h-3" />
+                    <span>Kirim Pengingat</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div className="flex items-center gap-2 overflow-x-auto">

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
+  Building2,
   Calendar,
   Check,
   CheckCircle2,
@@ -12,6 +14,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   HardDrive,
   Info,
   KeyRound,
@@ -46,11 +49,14 @@ import {
   ManagedMenuId,
   ManagedUserRecord,
   MenuId,
+  Organisasi,
   PengaturanAgenda,
   PesertaAgenda,
+  RencanaKegiatan,
   SipramukaData,
   SubmenuId,
   UserPermissions,
+  VisibilitasAgenda,
 } from '../../types/sipramuka';
 import {
   ACCOUNT_TYPE_LABELS,
@@ -59,6 +65,11 @@ import {
   getDefaultMenusForRole,
   resolveAllowedMenus,
 } from '../../utils/accessControl';
+import {
+  getAgendaTargetOrganizations,
+  getAgendaVisibilityMeta,
+  resolveAgendaVisibility,
+} from '../../utils/agendaVisibility';
 import { copyJSONToClipboard, downloadJSON } from '../../utils/exportUtils';
 import {
   buildPublicMemberFormUrl,
@@ -66,10 +77,14 @@ import {
   normalizeBaseOrigin,
   VERCEL_PRODUCTION_URL,
 } from '../../utils/publicRouteUtils';
+import { MENU_STRUCTURE } from '../../data/seedData';
 import { Modal } from '../Modal';
 import { RamyaLogo } from '../RamyaLogo';
 import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
+import { AppGuideBookPanel } from './AppGuideBookPanel';
+import { AuditLogPanel } from './AuditLogPanel';
 import { CheckInQrPanel } from './CheckInQrPanel';
+import { RencanaVerifikasiPanel } from './RencanaVerifikasiPanel';
 
 export interface AuthAccountSummary {
   id?: string;
@@ -104,13 +119,27 @@ interface AgendaViewProps {
   onAddAgenda: (payload: Omit<Agenda, 'id'>) => void;
   onUpdateAgenda: (id: number, updates: Partial<Agenda>) => void;
   onDeleteAgenda: (id: number) => void;
+  onUpdateRencanaKegiatan?: (id: number, updates: Partial<RencanaKegiatan>) => void;
   onAddPeserta: (
     payload: Omit<PesertaAgenda, 'id' | 'kodeTiket' | 'checkin' | 'waktuCheckin'> & {
       kodeTiket?: string;
     }
   ) => void;
+  onAddTamuAgenda?: (payload: {
+    nama: string;
+    nta?: string;
+    acara: string;
+    kategoriPeserta: 'Pembina' | 'Tamu';
+    jabatanTamu?: string;
+    instansiTamu?: string;
+    sessionName?: string;
+  }) => PesertaAgenda;
   onDeletePeserta: (id: number) => void;
-  onCheckInByCode: (kodeOrNta: string) => CheckInResult;
+  onCheckInByCode: (
+    kodeOrNta: string,
+    targetAgendaName?: string,
+    sessionName?: string
+  ) => CheckInResult;
   onUndoCheckIn: (id: number) => void;
   onOpenKtaPopup?: (rawCode: string, scannedAt?: string) => void;
   onOpenPublicMemberForm?: () => void;
@@ -248,12 +277,14 @@ function normalizeValidEmail(email?: string): string | null {
 
 interface AgendaFormModalContentProps {
   editingAcara: Agenda | null;
+  organisasiList: Organisasi[];
   onCancel: () => void;
   onSave: (payload: Omit<Agenda, 'id'>) => void;
 }
 
 const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
   editingAcara,
+  organisasiList,
   onCancel,
   onSave,
 }) => {
@@ -267,6 +298,14 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
   const [tingkatKegiatan, setTingkatKegiatan] = useState<'Kwartir' | 'Ambalan'>(
     editingAcara?.tingkatKegiatan === 'Ambalan' ? 'Ambalan' : 'Kwartir'
   );
+  const [visibilitas, setVisibilitas] = useState<VisibilitasAgenda>(() =>
+    editingAcara ? resolveAgendaVisibility(editingAcara) : 'semua'
+  );
+  const [organisasiTarget, setOrganisasiTarget] = useState<string[]>(() =>
+    editingAcara ? getAgendaTargetOrganizations(editingAcara) : []
+  );
+  const [manualOrgInput, setManualOrgInput] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [tanggalMulai, setTanggalMulai] = useState(parsedDates.start);
   const [tanggalSelesai, setTanggalSelesai] = useState(parsedDates.end);
   const [jamMulai, setJamMulai] = useState(parsedTimes.start);
@@ -274,9 +313,69 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
   const [lokasi, setLokasi] = useState(editingAcara?.lokasi ?? '');
   const [kuota, setKuota] = useState(editingAcara?.kuota ?? 100);
   const [catatan, setCatatan] = useState(editingAcara?.catatan ?? '');
+  const [sesiText, setSesiText] = useState(() => (editingAcara?.sesiDaftar || []).join(', '));
+
+  const availableOrgOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ nama: string; jenis?: string }> = [];
+    for (const org of organisasiList) {
+      const name = String(org?.nama || '').trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      list.push({ nama: name, jenis: org.jenis });
+    }
+    for (const existing of organisasiTarget) {
+      const name = existing.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      list.push({ nama: name });
+    }
+    return list;
+  }, [organisasiList, organisasiTarget]);
+
+  const toggleOrgTarget = (orgName: string) => {
+    const targetKey = orgName.trim().toLowerCase();
+    setFormError(null);
+    setOrganisasiTarget((prev) => {
+      const exists = prev.some((item) => item.trim().toLowerCase() === targetKey);
+      if (exists) {
+        return prev.filter((item) => item.trim().toLowerCase() !== targetKey);
+      }
+      return [...prev, orgName.trim()];
+    });
+  };
+
+  const handleAddManualOrg = () => {
+    const trimmed = manualOrgInput.trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (!organisasiTarget.some((item) => item.trim().toLowerCase() === key)) {
+      setOrganisasiTarget((prev) => [...prev, trimmed]);
+    }
+    setManualOrgInput('');
+    setFormError(null);
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const cleanedTargets: string[] = [];
+    const seen = new Set<string>();
+    for (const item of organisasiTarget) {
+      const trimmed = item.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      cleanedTargets.push(trimmed);
+    }
+
+    if (visibilitas === 'organisasi' && cleanedTargets.length === 0) {
+      setFormError('Pilih minimal satu organisasi target untuk agenda internal organisasi.');
+      return;
+    }
+
+    setFormError(null);
     const formattedDate =
       formatISODatesToIndonesian(tanggalMulai, tanggalSelesai) ||
       editingAcara?.tanggal ||
@@ -296,9 +395,48 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
       terdaftar: editingAcara?.terdaftar ?? 0,
       tingkatKegiatan,
       status,
+      visibilitas,
+      organisasiTarget: visibilitas === 'organisasi' ? cleanedTargets : [],
+      ambalanPenyelenggara:
+        visibilitas === 'organisasi'
+          ? editingAcara?.ambalanPenyelenggara ||
+            (tingkatKegiatan === 'Ambalan' && cleanedTargets.length === 1
+              ? cleanedTargets[0]
+              : '')
+          : editingAcara?.ambalanPenyelenggara || '',
       catatan: catatan.trim() || undefined,
+      sesiDaftar: sesiText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
     });
   };
+
+  const visibilityOptions: Array<{
+    value: VisibilitasAgenda;
+    title: string;
+    desc: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      value: 'semua',
+      title: 'Publik (Semua Orang)',
+      desc: 'Tampil di Website, non-anggota, Anggota & semua Organisasi.',
+      icon: <Globe className="w-4 h-4 shrink-0" />,
+    },
+    {
+      value: 'anggota',
+      title: 'Khusus Anggota Terdaftar',
+      desc: 'Hanya anggota Pramuka terverifikasi, Organisasi & Admin.',
+      icon: <Users className="w-4 h-4 shrink-0" />,
+    },
+    {
+      value: 'organisasi',
+      title: 'Khusus Organisasi Tertentu',
+      desc: 'Hanya anggota organisasi terpilih & Admin yang dapat melihat.',
+      icon: <Building2 className="w-4 h-4 shrink-0" />,
+    },
+  ];
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-sm">
@@ -340,6 +478,141 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
             <option value="Ambalan">Tingkat Ambalan (Pangkalan — +20/+35 Poin)</option>
           </select>
         </div>
+      </div>
+
+      {/* Pengaturan Visibilitas / Hak Akses Lihat Agenda */}
+      <div className="rounded-xl border border-[#4E2231] bg-[#16070C]/80 p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-xs font-semibold text-white flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-rose-300 shrink-0" />
+            <span>Siapa yang Bisa Melihat Agenda Ini?</span>
+          </label>
+          <span className="text-[10px] font-medium text-[#B894A1]">
+            Admin selalu dapat melihat semua agenda
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {visibilityOptions.map((opt) => {
+            const active = visibilitas === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setVisibilitas(opt.value);
+                  setFormError(null);
+                }}
+                className={`text-left rounded-xl p-2.5 border transition-all cursor-pointer ${
+                  active
+                    ? 'border-rose-400 bg-rose-950/60 text-white ring-1 ring-rose-400/50'
+                    : 'border-[#3D1A26] bg-[#1F0B12] text-[#DFC7CF] hover:border-[#6A3045]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
+                  <span className={active ? 'text-rose-300' : 'text-[#B894A1]'}>{opt.icon}</span>
+                  <span className="leading-tight">{opt.title}</span>
+                </div>
+                <p className="mt-1 text-[10.5px] leading-snug text-[#B894A1]">{opt.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {visibilitas === 'organisasi' && (
+          <div className="pt-2 border-t border-[#331520] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#E5CDD5]">
+                Pilih Organisasi / Ambalan yang Diizinkan ({organisasiTarget.length} dipilih)
+              </span>
+              {availableOrgOptions.length > 1 && (
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrganisasiTarget(availableOrgOptions.map((o) => o.nama));
+                      setFormError(null);
+                    }}
+                    className="text-rose-300 hover:underline font-medium cursor-pointer"
+                  >
+                    Pilih Semua
+                  </button>
+                  {organisasiTarget.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setOrganisasiTarget([])}
+                      className="text-[#B894A1] hover:text-white cursor-pointer"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {availableOrgOptions.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                {availableOrgOptions.map((org) => {
+                  const checked = organisasiTarget.some(
+                    (item) => item.trim().toLowerCase() === org.nama.toLowerCase()
+                  );
+                  return (
+                    <label
+                      key={org.nama}
+                      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 border text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? 'border-rose-400/70 bg-rose-950/50 text-white'
+                          : 'border-[#3D1A26] bg-[#1F0B12] text-[#DFC7CF] hover:bg-[#2A1019]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleOrgTarget(org.nama)}
+                        className="rounded accent-rose-500 shrink-0"
+                      />
+                      <span className="truncate font-medium">{org.nama}</span>
+                      {org.jenis && (
+                        <span className="ml-auto text-[10px] text-[#B894A1] shrink-0">
+                          {org.jenis}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={manualOrgInput}
+                onChange={(e) => setManualOrgInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddManualOrg();
+                  }
+                }}
+                placeholder="Tambah nama organisasi manual (opsional)..."
+                className={`${inputClass} text-xs py-1.5`}
+              />
+              <button
+                type="button"
+                onClick={handleAddManualOrg}
+                className="px-3 py-1.5 rounded-lg border border-[#4E2231] bg-[#2C101A] hover:bg-[#3A1623] text-xs font-semibold text-white shrink-0 cursor-pointer"
+              >
+                Tambah
+              </button>
+            </div>
+          </div>
+        )}
+
+        {formError && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+            {formError}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -421,6 +694,19 @@ const AgendaFormModalContent: React.FC<AgendaFormModalContentProps> = ({
       </div>
 
       <div>
+        <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+          Sesi Presensi Multi-Sesi / Perkemahan (Opsional, pisahkan dengan koma)
+        </label>
+        <input
+          type="text"
+          value={sesiText}
+          onChange={(e) => setSesiText(e.target.value)}
+          placeholder="Contoh: Registrasi Awal, Upacara Pembukaan, Api Unggun, Kepulangan"
+          className={inputClass}
+        />
+      </div>
+
+      <div>
         <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Catatan</label>
         <textarea
           rows={3}
@@ -474,7 +760,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   onAddAgenda,
   onUpdateAgenda,
   onDeleteAgenda,
+  onUpdateRencanaKegiatan,
   onAddPeserta,
+  onAddTamuAgenda,
   onDeletePeserta,
   onCheckInByCode,
   onUndoCheckIn,
@@ -520,12 +808,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [acaraModalOpen, setAcaraModalOpen] = useState(false);
   const [editingAcara, setEditingAcara] = useState<Agenda | null>(null);
   const [pesertaModalOpen, setPesertaModalOpen] = useState(false);
+  const [tamuModalOpen, setTamuModalOpen] = useState(false);
   const [confirmResetSeed, setConfirmResetSeed] = useState(false);
   const [copiedPublicFormUrl, setCopiedPublicFormUrl] = useState(false);
   const [isEditingPublicFormDomain, setIsEditingPublicFormDomain] = useState(false);
   const [publicFormDomainDraft, setPublicFormDomainDraft] = useState('');
   const [settingsTab, setSettingsTab] = useState<
-    'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+    'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'panduan' | 'tentang'
   >('umum');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [mobileSettingsDetailOpen, setMobileSettingsDetailOpen] = useState(false);
@@ -890,14 +1179,26 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           </div>
 
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setPesertaModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Peserta</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onAddTamuAgenda && (
+                <button
+                  type="button"
+                  onClick={() => setTamuModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Buku Tamu / Pembina</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPesertaModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Peserta</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -915,24 +1216,54 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   <tr className="bg-[#16070C] border-b border-[#3D1A26] text-xs font-semibold text-[#B894A1]">
                     <th className="py-3 px-4">Nama Peserta</th>
                     <th className="py-3 px-4">NTA</th>
-                    <th className="py-3 px-4">Organisasi</th>
-                    <th className="py-3 px-4">Kegiatan</th>
+                    <th className="py-3 px-4">Organisasi / Tamu</th>
+                    <th className="py-3 px-4">Kegiatan &amp; Sesi</th>
                     <th className="py-3 px-4">Kehadiran</th>
                     <th className="py-3 px-4">Waktu</th>
                     <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#331520]">
-                  {filteredPeserta.map((p) => (
+                  {filteredPeserta.map((p) => {
+                    const sesiEntries = Object.entries(p.sesiCheckin || {});
+                    return (
                     <tr key={p.id} className="hover:bg-[#2A1019] transition-colors">
                       <td className="py-3 px-4 font-semibold text-white whitespace-nowrap">
-                        {p.nama}
+                        <div className="flex items-center gap-1.5">
+                          <span>{p.nama}</span>
+                          {p.kategoriPeserta && p.kategoriPeserta !== 'Anggota' && (
+                            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                              {p.kategoriPeserta}
+                            </span>
+                          )}
+                        </div>
+                        {p.jabatanTamu && (
+                          <div className="text-[11px] font-normal text-[#B894A1]">
+                            {p.jabatanTamu}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-[#B894A1] tabular-nums whitespace-nowrap">
                         {p.nta}
                       </td>
-                      <td className="py-3 px-4 text-[#DFC7CF] whitespace-nowrap">{p.sangga}</td>
-                      <td className="py-3 px-4 text-xs text-[#B894A1]">{p.acara}</td>
+                      <td className="py-3 px-4 text-[#DFC7CF] whitespace-nowrap">
+                        {p.instansiTamu || p.sangga}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#B894A1]">
+                        <div>{p.acara}</div>
+                        {sesiEntries.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {sesiEntries.map(([sesi, jam]) => (
+                              <span
+                                key={sesi}
+                                className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-mono tabular-nums"
+                              >
+                                {sesi}: {jam}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {p.checkin ? (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
@@ -982,7 +1313,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1073,6 +1405,130 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             </div>
           </form>
         </Modal>
+
+        {onAddTamuAgenda && (
+          <Modal
+            isOpen={tamuModalOpen}
+            title="Buku Tamu Pembina / Tamu Undangan"
+            subtitle="Catat kehadiran Pembina, Pelatih, atau Tamu Undangan di luar daftar anggota"
+            onClose={() => setTamuModalOpen(false)}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                onAddTamuAgenda({
+                  nama: String(fd.get('nama') || '').trim(),
+                  nta: String(fd.get('nta') || '').trim() || undefined,
+                  acara: String(fd.get('acara') || ''),
+                  kategoriPeserta:
+                    (fd.get('kategoriPeserta') as 'Pembina' | 'Tamu') || 'Pembina',
+                  jabatanTamu: String(fd.get('jabatanTamu') || '').trim() || undefined,
+                  instansiTamu: String(fd.get('instansiTamu') || '').trim() || undefined,
+                  sessionName: String(fd.get('sessionName') || '').trim() || undefined,
+                });
+                setTamuModalOpen(false);
+              }}
+              className="space-y-4 text-sm"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                    Kategori Tamu
+                  </label>
+                  <select name="kategoriPeserta" defaultValue="Pembina" className={inputClass}>
+                    <option value="Pembina">Pembina / Pelatih</option>
+                    <option value="Tamu">Tamu Undangan / Kwarran</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                    NTA (Opsional)
+                  </label>
+                  <input
+                    name="nta"
+                    placeholder="Kosongkan jika tamu umum"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                  Nama Lengkap *
+                </label>
+                <input
+                  required
+                  name="nama"
+                  placeholder="Nama Pembina / Tamu"
+                  className={inputClass}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">Jabatan</label>
+                  <input
+                    name="jabatanTamu"
+                    placeholder="Contoh: Pembina Gudep / Ketua Kwarran"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                    Asal Pangkalan / Instansi
+                  </label>
+                  <input
+                    name="instansiTamu"
+                    placeholder="Contoh: SMAN 1 / Kwarran Selaawi"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                    Agenda Kegiatan
+                  </label>
+                  <select
+                    name="acara"
+                    defaultValue={data.agenda[0]?.nama ?? ''}
+                    className={inputClass}
+                  >
+                    {data.agenda.map((a) => (
+                      <option key={a.id} value={a.nama}>
+                        {a.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#E5CDD5] mb-1">
+                    Sesi Kehadiran (Opsional)
+                  </label>
+                  <input
+                    name="sessionName"
+                    placeholder="Contoh: Upacara Pembukaan"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTamuModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-[#4E2231] text-[#DFC7CF] hover:bg-[#2C101A] font-medium"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] text-white font-semibold"
+                >
+                  Catat Hadir
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
       </div>
     );
   }
@@ -1081,6 +1537,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     return (
       <CheckInQrPanel
         namaGugusDepan={data.pengaturanAgenda.namaGugusDepan}
+        agendaList={data.agenda}
         initialResult={initialCheckInResult}
         onCheckInByCode={onCheckInByCode}
         onUndoCheckIn={onUndoCheckIn}
@@ -1434,6 +1891,24 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         ],
       },
       {
+        id: 'panduan' as const,
+        group: 'Data & Info' as const,
+        label: 'Buku Panduan',
+        subtitle: 'Presentasi & panduan interaktif seluruh WebApp (otomatis update).',
+        icon: BookOpen,
+        trailing: `${MENU_STRUCTURE.length + 4} Bab`,
+        keywords: [
+          'panduan',
+          'buku',
+          'presentasi',
+          'manual',
+          'dokumentasi',
+          'fitur',
+          'alur',
+          'bantuan',
+        ],
+      },
+      {
         id: 'tentang' as const,
         group: 'Data & Info' as const,
         label: 'Tentang',
@@ -1476,7 +1951,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     const ActiveCategoryIcon = activeCategory.icon;
 
     const selectSettingsCategory = (
-      id: 'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'tentang'
+      id: 'akun' | 'umum' | 'tampilan' | 'formulir' | 'akses' | 'data' | 'panduan' | 'tentang'
     ) => {
       setSettingsTab(id);
       setMobileSettingsDetailOpen(true);
@@ -3204,6 +3679,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     </Modal>
                   </div>
                 )}
+
+                <AuditLogPanel
+                  logs={data.auditLogs ?? []}
+                  isLightMode={isLightMode}
+                  onNotify={onNotify}
+                />
               </div>
             )}
 
@@ -3425,6 +3906,16 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </div>
             )}
 
+            {/* TAB 5B: BUKU PANDUAN INTERAKTIF (Otomatis Update) */}
+            {settingsTab === 'panduan' && (
+              <AppGuideBookPanel
+                data={data}
+                isLightMode={isLightMode}
+                onNavigate={onNavigate}
+                onNotify={onNotify}
+              />
+            )}
+
             {/* TAB 6: TENTANG (Clean AppleOS General > About) */}
             {settingsTab === 'tentang' && (
               <div className="space-y-5 max-w-3xl">
@@ -3599,6 +4090,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         {data.agenda.map((ev) => {
           const pct = ev.kuota > 0 ? Math.min(100, Math.round((ev.terdaftar / ev.kuota) * 100)) : 0;
           const isHighlighted = highlightedAgendaId === ev.id;
+          const visMeta = getAgendaVisibilityMeta(ev);
           return (
             <div
               key={ev.id}
@@ -3613,8 +4105,29 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-amber-400">{ev.status}</div>
-                  <h3 className="font-semibold text-white mt-1">{ev.nama}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-amber-400">{ev.status}</span>
+                    <span
+                      title={visMeta.label}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                        visMeta.visibility === 'semua'
+                          ? 'border-emerald-500/30 bg-emerald-950/40 text-emerald-300'
+                          : visMeta.visibility === 'anggota'
+                            ? 'border-sky-500/30 bg-sky-950/40 text-sky-300'
+                            : 'border-rose-500/30 bg-rose-950/50 text-rose-300'
+                      }`}
+                    >
+                      {visMeta.visibility === 'semua' ? (
+                        <Globe className="w-3 h-3 shrink-0" />
+                      ) : visMeta.visibility === 'anggota' ? (
+                        <Users className="w-3 h-3 shrink-0" />
+                      ) : (
+                        <Lock className="w-3 h-3 shrink-0" />
+                      )}
+                      <span className="truncate max-w-[200px]">{visMeta.shortLabel}</span>
+                    </span>
+                  </div>
+                  <h3 className="font-semibold text-white mt-1.5">{ev.nama}</h3>
                   <div className="mt-1.5 space-y-1 text-xs text-[#B894A1]">
                     <p className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-rose-300 shrink-0" />
@@ -3624,6 +4137,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       </span>
                     </p>
                     <p className="text-[#DFC7CF]">{ev.lokasi}</p>
+                    {visMeta.visibility === 'organisasi' && visMeta.targets.length > 0 && (
+                      <p className="text-[11px] text-rose-200/90">
+                        Akses Internal: {visMeta.targets.join(', ')}
+                      </p>
+                    )}
                     {ev.catatan && (
                       <p className="text-[11px] text-[#9C7683] italic pt-0.5">{ev.catatan}</p>
                     )}
@@ -3693,6 +4211,16 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         })}
       </div>
 
+      {/* Verifikasi Rencana Kegiatan & Bukti Pelaksanaan Organisasi */}
+      <RencanaVerifikasiPanel
+        rencanaList={data.rencanaKegiatan || []}
+        agendaList={data.agenda || []}
+        verifierName={adminSenderName}
+        canEdit={canEdit}
+        onUpdateRencana={onUpdateRencanaKegiatan}
+        onNotify={onNotify}
+      />
+
       {/* Modal Buat / Edit Agenda */}
       <Modal
         isOpen={acaraModalOpen}
@@ -3704,6 +4232,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           <AgendaFormModalContent
             key={editingAcara ? `edit-agenda-${editingAcara.id}` : 'create-agenda'}
             editingAcara={editingAcara}
+            organisasiList={data.organisasi || []}
             onCancel={() => setAcaraModalOpen(false)}
             onSave={(payload) => {
               if (editingAcara) {

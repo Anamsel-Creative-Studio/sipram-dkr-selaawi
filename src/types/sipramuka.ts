@@ -46,6 +46,7 @@ export type SubmenuId =
   | 'kas-organisasi'
   | 'aplikasi-anggota'
   | 'aplikasi-organisasi'
+  | 'website-aplikasi'
   | 'kelola-user'
   | 'pengaturan-aplikasi'
   | 'berita-aplikasi'
@@ -229,6 +230,13 @@ export interface Anggota {
 
 export type KategoriKarier = 'SKU / SKK' | 'Pramuka Garuda' | 'Tanda Jasa';
 
+export interface SkuButirReview {
+  penguji: string;
+  tanggal: string;
+  status: 'Lulus' | 'Perbaikan';
+  catatan?: string;
+}
+
 export interface PartisipanKarier {
   id: number;
   nama: string;
@@ -243,6 +251,8 @@ export interface PartisipanKarier {
   catatan?: string;
   ambalan?: string;
   butirSelesai?: string[];
+  butirTerverifikasi?: string[];
+  butirPenguji?: Record<string, SkuButirReview>;
   status: 'Berjalan' | 'Uji SKU Tahap 2' | 'Lolos Verifikasi' | 'Selesai';
 }
 
@@ -402,8 +412,13 @@ export interface PeminjamanInventaris {
   kondisiKembali?: KondisiAset;
   petugasSerah?: string;
   catatan?: string;
+  agendaId?: number;
+  agendaNama?: string;
+  rencanaId?: number;
   status: StatusPeminjamanInventaris;
 }
+
+export type VisibilitasAgenda = 'semua' | 'anggota' | 'organisasi';
 
 export interface Agenda {
   id: number;
@@ -419,7 +434,47 @@ export interface Agenda {
   pendaftaranDitutup?: boolean;
   tingkatKegiatan?: 'Ambalan' | 'Kwartir';
   ambalanPenyelenggara?: string;
+  visibilitas?: VisibilitasAgenda;
+  organisasiTarget?: string[];
+  sesiDaftar?: string[];
   status: 'Pendaftaran Dibuka' | 'Akan Datang' | 'Berlangsung' | 'Selesai';
+}
+
+export type KategoriRencanaKegiatan = 'organisasi' | 'partisipasi';
+
+export type StatusRencanaKegiatan =
+  | 'Direncanakan'
+  | 'Berjalan'
+  | 'Menunggu Verifikasi'
+  | 'Terverifikasi'
+  | 'Ditolak';
+
+export interface RencanaKegiatan {
+  id: number;
+  kategori: KategoriRencanaKegiatan;
+  organisasiNama: string;
+  tahunRencana: number;
+  judul: string;
+  deskripsi?: string;
+  tanggalRencana: string;
+  tanggalSelesai?: string;
+  lokasi?: string;
+  targetPeserta?: number;
+  anggaranEstimasi?: number;
+  agendaId?: number;
+  status: StatusRencanaKegiatan;
+  buktiFotoUrl?: string;
+  buktiKeterangan?: string;
+  buktiTanggalPelaksanaan?: string;
+  buktiJumlahHadir?: number;
+  buktiTautan?: string;
+  buktiSubmittedAt?: string;
+  catatanVerifikasi?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  poinDiberikan?: number;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PesertaAgenda {
@@ -431,6 +486,10 @@ export interface PesertaAgenda {
   sangga: string;
   checkin: boolean;
   waktuCheckin: string;
+  sesiCheckin?: Record<string, string>;
+  kategoriPeserta?: 'Anggota' | 'Pembina' | 'Tamu';
+  jabatanTamu?: string;
+  instansiTamu?: string;
   statusKehadiran?: 'Hadir' | 'Izin' | 'Belum Hadir';
   keteranganIzin?: string;
 }
@@ -445,6 +504,7 @@ export interface CheckInResult {
   organisasi?: string;
   jabatan?: string;
   acara?: string;
+  sessionName?: string;
   foto?: string;
   ktaFotoAdjust?: KtaFotoAdjust;
   kodeTiket?: string;
@@ -634,6 +694,27 @@ export interface MemberAccountProfile {
   recentActivities?: MemberActivityLogEntry[];
 }
 
+export type AuditLogAction =
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'verify'
+  | 'checkin'
+  | 'settings'
+  | 'backup'
+  | 'reset';
+
+export interface AuditLogEntry {
+  id: number;
+  timestamp: string;
+  actor: string;
+  actorRole: string;
+  action: AuditLogAction;
+  entity: string;
+  targetId?: string;
+  summary: string;
+}
+
 export interface SipramukaData {
   pengurus: Pengurus[];
   pembina: Pembina[];
@@ -654,6 +735,8 @@ export interface SipramukaData {
   iuranAnggota: IuranAnggota[];
   anggaranKegiatan: AnggaranKegiatan[];
   transaksiKeuangan: TransaksiKeuangan[];
+  rencanaKegiatan?: RencanaKegiatan[];
+  auditLogs?: AuditLogEntry[];
   pengaturanAgenda: PengaturanAgenda;
   lastSyncedAt: string;
 }

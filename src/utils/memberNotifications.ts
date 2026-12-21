@@ -136,28 +136,33 @@ export const markPushKeySentToday = (dedupeKey: string): void => {
 export const triggerLocalPushNotification = async (
   title: string,
   body: string,
-  tag?: string
+  tag?: string,
+  targetUrl = '/?app=anggota'
 ): Promise<boolean> => {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
+  const options: NotificationOptions = {
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: tag || 'sipram-notif',
+    data: { url: targetUrl },
+  };
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
+      let reg = await navigator.serviceWorker.getRegistration();
+      if (!reg && navigator.serviceWorker.ready) {
+        reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), 800)),
+        ]);
+      }
       if (reg && 'showNotification' in reg) {
-        await reg.showNotification(title, {
-          body,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
-          tag: tag || 'sipram-notif',
-        });
+        await reg.showNotification(title, options);
         return true;
       }
     }
-    new Notification(title, {
-      body,
-      icon: '/icon-192.png',
-      tag: tag || 'sipram-notif',
-    });
+    new Notification(title, options);
     return true;
   } catch {
     return false;

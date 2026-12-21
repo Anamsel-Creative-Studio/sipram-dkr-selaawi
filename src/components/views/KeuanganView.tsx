@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   Download,
+  FileText,
   Landmark,
   Pencil,
   Plus,
@@ -32,6 +33,7 @@ import {
 } from '../../types/sipramuka';
 import { downloadCSV, todayISODate } from '../../utils/exportUtils';
 import { Modal } from '../Modal';
+import { OfficialReportModal } from '../OfficialReportModal';
 
 interface KeuanganViewProps {
   activeSubmenu: SubmenuId;
@@ -197,6 +199,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
     label: string;
     onConfirm: () => void;
   } | null>(null);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // ==================== TAB 1: IURAN ANGGOTA STATE ====================
   const currentYearStr = String(new Date().getFullYear());
@@ -1472,6 +1475,15 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => setReportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-[#E5CDD5] transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-amber-300" />
+                <span>Laporan Keuangan (PDF)</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleExportTransaksiCsv}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-[#E5CDD5] transition-colors"
               >
@@ -2200,6 +2212,14 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
           </div>
         )}
       </Modal>
+
+      <OfficialReportModal
+        isOpen={reportModalOpen}
+        initialTemplate="keuangan"
+        data={data}
+        onClose={() => setReportModalOpen(false)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

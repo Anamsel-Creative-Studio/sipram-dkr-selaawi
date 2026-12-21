@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "Pengurus": {
+      "title": "Pengurus",
+      "description": "Data pengurus dewan kerja atau gugus depan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "nta": { "type": "string" },
+        "nama": { "type": "string" },
+        "jabatan": { "type": "string" },
+        "unit": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "nta", "nama"]
+    },
+    "Pembina": {
+      "title": "Pembina",
+      "description": "Data pembina pramuka.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "nta": { "type": "string" },
+        "nama": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "nta", "nama"]
+    },
+    "Organisasi": {
+      "title": "Organisasi",
+      "description": "Data ambalan, racana, saka, sako, atau unit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "kode": { "type": "string" },
+        "nama": { "type": "string" },
+        "jenis": { "type": "string" },
+        "pangkalan": { "type": "string" }
+      },
+      "required": ["id", "nama", "jenis"]
+    },
+    "Anggota": {
+      "title": "Anggota",
+      "description": "Data anggota pramuka terdaftar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "nta": { "type": "string" },
+        "nama": { "type": "string" },
+        "gender": { "type": "string" },
+        "golongan": { "type": "string" },
+        "tingkatan": { "type": "string" },
+        "ambalan": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "nta", "nama"]
+    },
+    "PartisipanKarier": {
+      "title": "PartisipanKarier",
+      "description": "Catatan uji SKU, TKK, Pramuka Garuda, dan tanda jasa.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "nama": { "type": "string" },
+        "nta": { "type": "string" },
+        "program": { "type": "string" },
+        "status": { "type": "string" },
+        "butirSelesai": { "type": "array" },
+        "butirTerverifikasi": { "type": "array" }
+      },
+      "required": ["id", "nama", "nta", "program", "status"]
+    },
+    "Agenda": {
+      "title": "Agenda",
+      "description": "Kegiatan dan acara pramuka beserta visibilitas dan sesi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "nama": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "lokasi": { "type": "string" },
+        "visibilitas": { "type": "string" },
+        "sesiDaftar": { "type": "array" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "nama", "tanggal", "status"]
+    },
+    "PesertaAgenda": {
+      "title": "PesertaAgenda",
+      "description": "Peserta, tiket QR, check-in multi-sesi, serta buku tamu pembina/tamu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "kodeTiket": { "type": "string" },
+        "nama": { "type": "string" },
+        "nta": { "type": "string" },
+        "acara": { "type": "string" },
+        "checkin": { "type": "boolean" },
+        "sesiCheckin": { "type": "object" },
+        "kategoriPeserta": { "type": "string" }
+      },
+      "required": ["id", "kodeTiket", "nama", "acara"]
+    },
+    "RencanaKegiatan": {
+      "title": "RencanaKegiatan",
+      "description": "Rencana kegiatan tahunan organisasi dan rencana partisipasi agenda beserta bukti verifikasi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "kategori": { "type": "string" },
+        "organisasiNama": { "type": "string" },
+        "tahunRencana": { "type": "number" },
+        "judul": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "kategori", "organisasiNama", "judul", "status"]
+    },
+    "PeminjamanInventaris": {
+      "title": "PeminjamanInventaris",
+      "description": "Peminjaman aset dan perlengkapan sanggar yang dapat terhubung ke agenda.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "kodePeminjaman": { "type": "string" },
+        "inventarisId": { "type": "number" },
+        "namaPeminjam": { "type": "string" },
+        "agendaId": { "type": "number" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "kodePeminjaman", "inventarisId", "namaPeminjam", "status"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Log audit append-only untuk mencatat riwayat perubahan penting pada sistem.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "timestamp": { "type": "string" },
+        "actor": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "entity": { "type": "string" },
+        "summary": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "actor", "action", "entity", "summary"]
+    }
+  },
+  "firestore": {
+    "/pengurus/{docId}": { "schema": "Pengurus", "description": "Koleksi pengurus" },
+    "/pembina/{docId}": { "schema": "Pembina", "description": "Koleksi pembina" },
+    "/organisasi/{docId}": { "schema": "Organisasi", "description": "Koleksi satuan organisasi" },
+    "/pasbaraAngkatan/{docId}": { "schema": "Organisasi", "description": "Koleksi angkatan Pasbara" },
+    "/anggota/{docId}": { "schema": "Anggota", "description": "Koleksi anggota pramuka" },
+    "/partisipanKarier/{docId}": { "schema": "PartisipanKarier", "description": "Koleksi karier dan uji SKU/SKK" },
+    "/diklat/{docId}": { "schema": "PartisipanKarier", "description": "Koleksi riwayat diklat" },
+    "/inventaris/{docId}": { "schema": "PeminjamanInventaris", "description": "Koleksi aset inventaris" },
+    "/kategoriInventaris/{docId}": { "schema": "Organisasi", "description": "Koleksi kategori inventaris" },
+    "/peminjamanInventaris/{docId}": { "schema": "PeminjamanInventaris", "description": "Koleksi peminjaman inventaris" },
+    "/agenda/{docId}": { "schema": "Agenda", "description": "Koleksi agenda kegiatan" },
+    "/pesertaAgenda/{docId}": { "schema": "PesertaAgenda", "description": "Koleksi peserta dan check-in agenda" },
+    "/berita/{docId}": { "schema": "Agenda", "description": "Koleksi berita dan artikel" },
+    "/suratMenyurat/{docId}": { "schema": "Agenda", "description": "Koleksi surat masuk dan keluar" },
+    "/dokumenKegiatan/{docId}": { "schema": "Agenda", "description": "Koleksi proposal dan LPJ" },
+    "/notulensiRapat/{docId}": { "schema": "Agenda", "description": "Koleksi notulensi rapat" },
+    "/iuranAnggota/{docId}": { "schema": "Agenda", "description": "Koleksi iuran anggota" },
+    "/anggaranKegiatan/{docId}": { "schema": "Agenda", "description": "Koleksi anggaran kegiatan" },
+    "/transaksiKeuangan/{docId}": { "schema": "Agenda", "description": "Koleksi transaksi kas" },
+    "/rencanaKegiatan/{docId}": { "schema": "RencanaKegiatan", "description": "Koleksi rencana kegiatan organisasi" },
+    "/pengajuanAnggota/{docId}": { "schema": "Agenda", "description": "Koleksi izin dan aspirasi anggota" },
+    "/memberAccounts/{docId}": { "schema": "Anggota", "description": "Profil akun anggota dan organisasi" },
+    "/memberCredentials/{docId}": { "schema": "Anggota", "description": "Kredensial terenkripsi anggota dan organisasi" },
+    "/authUsers/{docId}": { "schema": "Pengurus", "description": "Akun pengelola dashboard" },
+    "/suratLampiranChunks/{docId}": { "schema": "Agenda", "description": "Potongan lampiran PDF surat" },
+    "/dokumenLampiranChunks/{docId}": { "schema": "Agenda", "description": "Potongan lampiran PDF proposal/LPJ" },
+    "/auditLogs/{docId}": { "schema": "AuditLogEntry", "description": "Catatan audit append-only" },
+    "/pengaturan/{docId}": { "schema": "Agenda", "description": "Pengaturan global aplikasi" }
+  }
+}

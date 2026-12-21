@@ -11,7 +11,7 @@ import {
   ScanLine,
   VideoOff,
 } from 'lucide-react';
-import { CheckInResult } from '../../types/sipramuka';
+import { Agenda, CheckInResult } from '../../types/sipramuka';
 import { KartuAnggotaVirtual } from '../KartuAnggotaVirtual';
 
 interface ScanLogEntry {
@@ -24,8 +24,13 @@ interface ScanLogEntry {
 
 interface CheckInQrPanelProps {
   namaGugusDepan: string;
+  agendaList?: Agenda[];
   initialResult?: CheckInResult | null;
-  onCheckInByCode: (kodeOrNta: string) => CheckInResult;
+  onCheckInByCode: (
+    kodeOrNta: string,
+    targetAgendaName?: string,
+    sessionName?: string
+  ) => CheckInResult;
   onUndoCheckIn: (pesertaId: number) => void;
   onOpenKtaPopup?: (rawCode: string, scannedAt?: string) => void;
   onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
@@ -43,12 +48,15 @@ declare global {
 
 export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
   namaGugusDepan,
+  agendaList = [],
   initialResult,
   onCheckInByCode,
   onUndoCheckIn,
   onOpenKtaPopup,
   onNotify,
 }) => {
+  const [selectedAgendaName, setSelectedAgendaName] = useState<string>('');
+  const [selectedSessionName, setSelectedSessionName] = useState<string>('');
   const [manualInput, setManualInput] = useState('');
   const [lastResult, setLastResult] = useState<CheckInResult | null>(initialResult ?? null);
   const [scanLogs, setScanLogs] = useState<ScanLogEntry[]>(() =>
@@ -110,9 +118,16 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
     }
   }, [initialResult]);
 
+  const activeAgendaObj = agendaList.find((a) => a.nama === selectedAgendaName) ?? null;
+  const activeSessions = activeAgendaObj?.sesiDaftar ?? [];
+
   const recordVerification = useCallback(
     (rawCode: string): CheckInResult => {
-      const res = onCheckInByCode(rawCode);
+      const res = onCheckInByCode(
+        rawCode,
+        selectedAgendaName || undefined,
+        selectedSessionName || undefined
+      );
       if (!res.testedCode && !res.success && !rawCode.trim()) {
         return res;
       }
@@ -149,7 +164,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
 
       return enriched;
     },
-    [onCheckInByCode, onOpenKtaPopup]
+    [onCheckInByCode, onOpenKtaPopup, selectedAgendaName, selectedSessionName]
   );
 
   const stopCamera = useCallback(() => {
@@ -461,6 +476,59 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Kolom Kiri: Scanner Webcam, Input Manual, & Tautan Check-in Google Lens */}
       <div className="lg:col-span-7 space-y-5">
+        {agendaList.length > 0 && (
+          <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="checkin-agenda-picker"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#B894A1] mb-1"
+              >
+                Target Agenda (Opsional)
+              </label>
+              <select
+                id="checkin-agenda-picker"
+                value={selectedAgendaName}
+                onChange={(e) => {
+                  setSelectedAgendaName(e.target.value);
+                  setSelectedSessionName('');
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-xs focus:outline-none focus:border-[#800020]"
+              >
+                <option value="">Otomatis sesuai kode tiket / NTA</option>
+                {agendaList.map((ag) => (
+                  <option key={ag.id} value={ag.nama}>
+                    {ag.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="checkin-session-picker"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#B894A1] mb-1"
+              >
+                Sesi Check-In Perkemahan
+              </label>
+              <select
+                id="checkin-session-picker"
+                value={selectedSessionName}
+                onChange={(e) => setSelectedSessionName(e.target.value)}
+                disabled={activeSessions.length === 0}
+                className="w-full px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] text-[#FAF2F5] text-xs focus:outline-none focus:border-[#800020] disabled:opacity-50"
+              >
+                <option value="">
+                  {activeSessions.length === 0 ? 'Reguler (1x Presensi)' : 'Pilih Sesi Aktif...'}
+                </option>
+                {activeSessions.map((sesi) => (
+                  <option key={sesi} value={sesi}>
+                    {sesi}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
         {/* Card 1: Scanner Kamera Laptop / Webcam */}
         <div className="bg-[#1F0B12] rounded-[20px] border border-[#3D1A26] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -733,7 +801,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
                 qrValue={lastResult.nta || lastResult.kodeTiket || '-'}
                 subLabel={
                   lastResult.acara
-                    ? `${lastResult.acara} · Tiket ${lastResult.kodeTiket || '-'}`
+                    ? `${lastResult.acara}${lastResult.sessionName ? ` · Sesi: ${lastResult.sessionName}` : ''} · Tiket ${lastResult.kodeTiket || '-'}`
                     : undefined
                 }
                 isValidBadge
@@ -782,7 +850,7 @@ export const CheckInQrPanel: React.FC<CheckInQrPanelProps> = ({
                       </div>
                       <div className="text-xs text-[#B894A1] font-mono tabular-nums truncate">
                         {entry.result.success
-                          ? `${entry.result.nta || entry.code} · ${entry.result.organisasi || '-'}`
+                          ? `${entry.result.nta || entry.code} · ${entry.result.organisasi || '-'}${entry.result.sessionName ? ` · ${entry.result.sessionName}` : ''}`
                           : 'Tidak ditemukan'}
                       </div>
                     </button>

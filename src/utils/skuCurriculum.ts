@@ -66,3 +66,26 @@ export function resolveDefaultSkuLevel(golongan?: string, tingkatan?: string): S
   if (tingkatan === 'Bantara') return 'Laksana';
   return 'Bantara';
 }
+
+export function resolveSkuLevelFromRecord(
+  program?: string,
+  tingkatGolongan?: string
+): SkuLevelKey | null {
+  const combined = `${program || ''} ${tingkatGolongan || ''}`.toLowerCase();
+  if (combined.includes('garuda')) return 'Garuda';
+  if (combined.includes('laksana')) return 'Laksana';
+  if (combined.includes('bantara')) return 'Bantara';
+  if (combined.includes('penggalang')) return 'Penggalang';
+  if (combined.includes('sku')) return 'Bantara';
+  return null;
+}
+
+export function resolveNextTingkatanForSkuLevel(
+  level: SkuLevelKey | null
+): 'Bantara' | 'Laksana' | 'Garuda' | null {
+  if (level === 'Bantara') return 'Bantara';
+  if (level === 'Laksana') return 'Laksana';
+  if (level === 'Garuda') return 'Garuda';
+  return null;
+}
+

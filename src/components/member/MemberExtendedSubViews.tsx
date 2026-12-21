@@ -327,25 +327,31 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
         <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
           {curriculumItems.map((point) => {
             const checked = effectiveCheckedIds.includes(point.id);
+            const verified = (matchingLevelRecord?.butirTerverifikasi || []).includes(point.id);
+            const review = matchingLevelRecord?.butirPenguji?.[point.id];
             return (
               <button
                 key={point.id}
                 type="button"
                 onClick={() => toggleSkuPoint(point.id)}
                 className={`w-full text-left rounded-[20px] p-3 flex items-start gap-3 transition-colors cursor-pointer ${
-                  checked
-                    ? 'bg-emerald-500/10 border border-emerald-500/25'
-                    : 'mref-surface-muted border border-transparent'
+                  verified || review?.status === 'Lulus'
+                    ? 'bg-emerald-500/15 border border-emerald-500/40'
+                    : review?.status === 'Perbaikan'
+                      ? 'bg-amber-500/10 border border-amber-500/35'
+                      : checked
+                        ? 'bg-emerald-500/10 border border-emerald-500/25'
+                        : 'mref-surface-muted border border-transparent'
                 }`}
               >
                 <span
                   className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border ${
-                    checked
+                    checked || verified
                       ? 'bg-emerald-600 border-emerald-600 text-white'
                       : 'border-slate-400/40 bg-transparent'
                   }`}
                 >
-                  {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                  {(checked || verified) && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
@@ -353,10 +359,21 @@ export const MemberKarierSubView: React.FC<MemberKarierSubViewProps> = ({
                     <span className="mref-cat-chip px-2 py-0.5 rounded-full text-[9.5px] font-bold">
                       {point.bidang}
                     </span>
+                    {(verified || review?.status === 'Lulus') && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-600 tabular-nums">
+                        ✓ Teruji{review?.penguji ? ` · ${review.penguji}` : ''}
+                        {review?.tanggal ? ` (${review.tanggal})` : ''}
+                      </span>
+                    )}
+                    {review?.status === 'Perbaikan' && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/20 text-amber-600">
+                        Perlu Perbaikan{review.catatan ? `: ${review.catatan}` : ''}
+                      </span>
+                    )}
                   </div>
                   <p
                     className={`text-xs leading-snug ${
-                      checked ? 'mref-ink font-semibold' : 'mref-ink-secondary'
+                      checked || verified ? 'mref-ink font-semibold' : 'mref-ink-secondary'
                     }`}
                   >
                     {point.judul}

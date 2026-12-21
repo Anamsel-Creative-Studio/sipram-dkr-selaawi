@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Award,
   Bell,
@@ -13,21 +14,26 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Clock,
   Copy,
   Download,
   Eye,
   EyeOff,
+  FileText,
   Fingerprint,
+  Globe,
   Home,
   ImagePlus,
   Inbox,
   KeyRound,
+  Lock,
   LogOut,
   MapPin,
   Megaphone,
   Moon,
   Newspaper,
+  Package,
   Pencil,
   PlusSquare,
   Printer,
@@ -61,7 +67,9 @@ import {
   Organisasi,
   PartisipanKarier,
   PeminjamanInventaris,
+  RencanaKegiatan,
   SipramukaData,
+  VisibilitasAgenda,
 } from '../../types/sipramuka';
 import {
   ACTIVITY_POINT_RULES,
@@ -69,6 +77,12 @@ import {
   buildMemberLeaderboard,
   resolveBeritaSumber,
 } from '../../utils/activityPoints';
+import {
+  AgendaViewerContext,
+  canViewAgenda,
+  getAgendaVisibilityMeta,
+  resolveAgendaVisibility,
+} from '../../utils/agendaVisibility';
 import {
   BiometricCapability,
   BiometricPreference,
@@ -82,6 +96,7 @@ import {
 } from '../../utils/biometricAuth';
 import { downloadCSV, todayISODate } from '../../utils/exportUtils';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
+import { checkInventoryConflict } from '../../utils/inventoryAvailability';
 import { saveMemberAccount } from '../../utils/memberAuthSync';
 import {
   getBrowserNotificationPermission,
@@ -107,10 +122,19 @@ import {
   PublicMemberProfileTarget,
 } from '../member/MemberPublicProfileModal';
 import { MemberQrScannerModal } from '../member/MemberQrScannerModal';
+import { OfficialReportModal } from '../OfficialReportModal';
+import { OrgRencanaKegiatanPanel } from '../org/OrgRencanaKegiatanPanel';
 import { RamyaLogo } from '../RamyaLogo';
 
 export type OrgTabId = 'beranda' | 'agenda' | 'tambah-berita' | 'anggota' | 'profil';
-type OrgProfileSubView = 'menu' | 'anggota' | 'berita' | 'aspirasi' | 'inventaris' | 'pengaturan';
+type OrgProfileSubView =
+  | 'menu'
+  | 'anggota'
+  | 'berita'
+  | 'aspirasi'
+  | 'inventaris'
+  | 'rencana-kegiatan'
+  | 'pengaturan';
 
 interface OrgNavEntry {
   id: OrgTabId;
@@ -211,8 +235,25 @@ export interface OrgAppViewProps {
   onUpdateAnggota?: (id: number, updates: Partial<Anggota>) => void;
   onUpdateOrganisasi?: (id: number, updates: Partial<Organisasi>) => void;
   onUpdatePartisipanKarier?: (id: number, updates: Partial<PartisipanKarier>) => void;
+  onAddPeminjamanInventaris?: (payload: Omit<PeminjamanInventaris, 'id'>) => void;
   onUpdatePeminjamanInventaris?: (id: number, updates: Partial<PeminjamanInventaris>) => void;
-  onCheckInByCode?: (kodeOrNta: string, targetAgendaName?: string) => CheckInResult;
+  onAddRencanaKegiatan?: (payload: Omit<RencanaKegiatan, 'id'>) => void;
+  onUpdateRencanaKegiatan?: (id: number, updates: Partial<RencanaKegiatan>) => void;
+  onDeleteRencanaKegiatan?: (id: number) => void;
+  onAddTamuAgenda?: (payload: {
+    nama: string;
+    nta?: string;
+    acara: string;
+    kategoriPeserta: 'Pembina' | 'Tamu';
+    jabatanTamu?: string;
+    instansiTamu?: string;
+    sessionName?: string;
+  }) => unknown;
+  onCheckInByCode?: (
+    kodeOrNta: string,
+    targetAgendaName?: string,
+    sessionName?: string
+  ) => CheckInResult;
   onUndoCheckIn?: (pesertaId: number) => void;
   memberAuthToken?: string | null;
   onUpdateMemberAuthAccount?: (payload: {
@@ -246,7 +287,12 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
   onUpdateAnggota,
   onUpdateOrganisasi,
   onUpdatePartisipanKarier,
+  onAddPeminjamanInventaris,
   onUpdatePeminjamanInventaris,
+  onAddRencanaKegiatan,
+  onUpdateRencanaKegiatan,
+  onDeleteRencanaKegiatan,
+  onAddTamuAgenda,
   onCheckInByCode,
   onUndoCheckIn,
   memberAuthToken = null,
@@ -316,7 +362,16 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
   const [highlightedAgendaId, setHighlightedAgendaId] = useState<number | null>(null);
   const [selectedAgendaDetail, setSelectedAgendaDetail] = useState<Agenda | null>(null);
   const [scanTargetAgenda, setScanTargetAgenda] = useState<Agenda | null>(null);
+  const [scanSessionName, setScanSessionName] = useState<string>('');
   const [lastScanResult, setLastScanResult] = useState<CheckInResult | null>(null);
+  const [tamuAgendaModalOpen, setTamuAgendaModalOpen] = useState(false);
+  const [tamuKategori, setTamuKategori] = useState<'Pembina' | 'Tamu'>('Pembina');
+  const [tamuNama, setTamuNama] = useState('');
+  const [tamuNta, setTamuNta] = useState('');
+  const [tamuJabatan, setTamuJabatan] = useState('');
+  const [tamuInstansi, setTamuInstansi] = useState('');
+  const [tamuSesi, setTamuSesi] = useState('');
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // Tambah Berita composer state
   const [editingBeritaId, setEditingBeritaId] = useState<number | null>(null);
@@ -352,6 +407,13 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
   const [agCatatan, setAgCatatan] = useState('');
   const [agTutupKuota, setAgTutupKuota] = useState(false);
   const [agNotulensi, setAgNotulensi] = useState('');
+  const [agSesiText, setAgSesiText] = useState('');
+  const [agVisibilitas, setAgVisibilitas] = useState<VisibilitasAgenda>('organisasi');
+  const [agInvBookings, setAgInvBookings] = useState<
+    Array<{ inventarisId: number; qty: number }>
+  >([]);
+  const [agInvPickerId, setAgInvPickerId] = useState('');
+  const [agInvPickerQty, setAgInvPickerQty] = useState('1');
   const [confirmDeleteAgendaModal, setConfirmDeleteAgendaModal] = useState<Agenda | null>(null);
 
   // Member Verification & Tingkatan modal states
@@ -569,11 +631,26 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
     [newsItems]
   );
 
-  // Agendas
-  const sortedAgendas = useMemo(() => {
+  // Agendas (filtered by visibility: public, member-only, or specifically targeted to this org)
+  const orgAgendaViewer = useMemo<AgendaViewerContext>(
+    () => ({
+      role: 'organization',
+      orgNames: [activeOrgName],
+      isMember: true,
+    }),
+    [activeOrgName]
+  );
+
+  const visibleAgendas = useMemo(() => {
     const list = Array.isArray(data.agenda) ? data.agenda.filter(Boolean) : [];
-    return [...list].sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
-  }, [data.agenda]);
+    return list.filter((ev) => canViewAgenda(ev, orgAgendaViewer));
+  }, [data.agenda, orgAgendaViewer]);
+
+  const sortedAgendas = useMemo(() => {
+    return [...visibleAgendas].sort((a, b) =>
+      String(b.tanggal || '').localeCompare(String(a.tanggal || ''))
+    );
+  }, [visibleAgendas]);
 
   const upcomingAgendas = useMemo(
     () => sortedAgendas.filter((a) => a.status !== 'Selesai').slice(0, 5),
@@ -846,6 +923,11 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
     setAgCatatan('');
     setAgTutupKuota(false);
     setAgNotulensi('');
+    setAgSesiText('');
+    setAgVisibilitas('organisasi');
+    setAgInvBookings([]);
+    setAgInvPickerId('');
+    setAgInvPickerQty('1');
     setIsAddAgendaOpen(true);
   };
 
@@ -860,7 +942,51 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
     setAgCatatan(ev.catatan || '');
     setAgTutupKuota(Boolean(ev.pendaftaranDitutup));
     setAgNotulensi(ev.notulensiSingkat || '');
+    setAgSesiText((ev.sesiDaftar || []).join(', '));
+    setAgVisibilitas(resolveAgendaVisibility(ev));
+    setAgInvBookings([]);
+    setAgInvPickerId('');
+    setAgInvPickerQty('1');
     setIsAddAgendaOpen(true);
+  };
+
+  const agPickerConflictCheck = useMemo(() => {
+    const id = Number(agInvPickerId);
+    const item = (data.inventaris || []).find((inv) => inv.id === id);
+    if (!item || !agTanggal) return null;
+    const reqQty = Math.max(1, Math.floor(Number(agInvPickerQty) || 1));
+    return checkInventoryConflict(item, reqQty, data.peminjamanInventaris || [], agTanggal, agTanggal);
+  }, [agInvPickerId, agInvPickerQty, data.inventaris, data.peminjamanInventaris, agTanggal]);
+
+  const handleAddAgendaInvBooking = () => {
+    const id = Number(agInvPickerId);
+    const item = (data.inventaris || []).find((inv) => inv.id === id);
+    if (!item) {
+      onNotify('Pilih barang inventaris terlebih dahulu.', 'error');
+      return;
+    }
+    const qty = Math.max(1, Math.floor(Number(agInvPickerQty) || 1));
+    const existingQty = agInvBookings.find((b) => b.inventarisId === id)?.qty ?? 0;
+    const nextQty = existingQty + qty;
+    const check = checkInventoryConflict(
+      item,
+      nextQty,
+      data.peminjamanInventaris || [],
+      agTanggal || todayISODate(),
+      agTanggal || todayISODate()
+    );
+    if (check.hasConflict) {
+      onNotify(check.message || 'Stok inventaris tidak mencukupi pada tanggal agenda ini.', 'error');
+      return;
+    }
+    setAgInvBookings((prev) => {
+      if (prev.some((b) => b.inventarisId === id)) {
+        return prev.map((b) => (b.inventarisId === id ? { ...b, qty: nextQty } : b));
+      }
+      return [...prev, { inventarisId: id, qty }];
+    });
+    setAgInvPickerId('');
+    setAgInvPickerQty('1');
   };
 
   const handleSubmitQuickAgenda = (e: React.FormEvent) => {
@@ -869,30 +995,76 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       onNotify('Nama agenda dan lokasi wajib diisi.', 'error');
       return;
     }
+    const parsedSesiDaftar = agSesiText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const tanggalAgenda = agTanggal || todayISODate();
+    for (const booking of agInvBookings) {
+      const inv = (data.inventaris || []).find((i) => i.id === booking.inventarisId);
+      if (!inv) continue;
+      const check = checkInventoryConflict(
+        inv,
+        booking.qty,
+        data.peminjamanInventaris || [],
+        tanggalAgenda,
+        tanggalAgenda
+      );
+      if (check.hasConflict) {
+        onNotify(check.message || `Stok ${inv.nama} bentrok pada tanggal agenda ini.`, 'error');
+        return;
+      }
+    }
+
     if (editingAgendaId !== null) {
       if (onUpdateAgenda) {
         onUpdateAgenda(editingAgendaId, {
           nama: agNama.trim(),
-          tanggal: agTanggal || todayISODate(),
+          tanggal: tanggalAgenda,
           waktu: agWaktu.trim() || '08:00 WIB',
           lokasi: agLokasi.trim(),
           kuota: Math.max(1, Number(agKuota) || 50),
           status: agStatus,
+          visibilitas: agVisibilitas,
+          organisasiTarget: agVisibilitas === 'organisasi' ? [activeOrgName] : [],
           catatan: agCatatan.trim() || undefined,
           pendaftaranDitutup: agTutupKuota,
           notulensiSingkat: agNotulensi.trim() || undefined,
+          sesiDaftar: parsedSesiDaftar,
         });
+        if (agInvBookings.length > 0 && onAddPeminjamanInventaris) {
+          agInvBookings.forEach((b, idx) => {
+            const inv = (data.inventaris || []).find((i) => i.id === b.inventarisId);
+            if (!inv) return;
+            onAddPeminjamanInventaris({
+              kodePeminjaman: `PJM-${Date.now().toString().slice(-4)}${idx + 1}`,
+              inventarisId: inv.id,
+              kodeBarang: inv.kode,
+              namaBarang: inv.nama,
+              jumlahDipinjam: b.qty,
+              namaPeminjam: activeOrgProfile?.nama || activeOrgName,
+              organisasiPeminjam: activeOrgName,
+              keperluan: `Agenda: ${agNama.trim()}`,
+              tanggalPinjam: tanggalAgenda,
+              tanggalRencanaKembali: tanggalAgenda,
+              agendaId: editingAgendaId,
+              agendaNama: agNama.trim(),
+              status: 'Dipinjam',
+            });
+          });
+        }
         onNotify('Perubahan agenda berhasil disimpan.', 'success');
       } else {
         onNotify('Fitur edit agenda belum terhubung di pratinjau ini.', 'info');
       }
       setIsAddAgendaOpen(false);
       setEditingAgendaId(null);
+      setAgInvBookings([]);
       return;
     }
     const payload: Omit<Agenda, 'id'> = {
       nama: agNama.trim(),
-      tanggal: agTanggal || todayISODate(),
+      tanggal: tanggalAgenda,
       waktu: agWaktu.trim() || '08:00 WIB',
       lokasi: agLokasi.trim(),
       kuota: Math.max(1, Number(agKuota) || 50),
@@ -900,14 +1072,38 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       status: agStatus,
       tingkatKegiatan: 'Ambalan',
       ambalanPenyelenggara: activeOrgName,
+      visibilitas: agVisibilitas,
+      organisasiTarget: agVisibilitas === 'organisasi' ? [activeOrgName] : [],
       catatan: agCatatan.trim() || undefined,
       pendaftaranDitutup: agTutupKuota,
       notulensiSingkat: agNotulensi.trim() || undefined,
+      sesiDaftar: parsedSesiDaftar,
     };
     if (onAddAgenda) {
       onAddAgenda(payload);
     } else {
       onNotify('Fitur tambah agenda belum terhubung di pratinjau ini.', 'info');
+    }
+    if (agInvBookings.length > 0 && onAddPeminjamanInventaris) {
+      agInvBookings.forEach((b, idx) => {
+        const inv = (data.inventaris || []).find((i) => i.id === b.inventarisId);
+        if (!inv) return;
+        onAddPeminjamanInventaris({
+          kodePeminjaman: `PJM-${Date.now().toString().slice(-4)}${idx + 1}`,
+          inventarisId: inv.id,
+          kodeBarang: inv.kode,
+          namaBarang: inv.nama,
+          jumlahDipinjam: b.qty,
+          namaPeminjam: activeOrgProfile?.nama || activeOrgName,
+          organisasiPeminjam: activeOrgName,
+          keperluan: `Agenda: ${agNama.trim()}`,
+          tanggalPinjam: tanggalAgenda,
+          tanggalRencanaKembali: tanggalAgenda,
+          agendaNama: agNama.trim(),
+          status: 'Dipinjam',
+        });
+      });
+      onNotify(`${agInvBookings.length} perlengkapan sanggar direservasi untuk agenda.`, 'success');
     }
     setIsAddAgendaOpen(false);
     setEditingAgendaId(null);
@@ -918,6 +1114,9 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
     setAgTanggal(todayISODate());
     setAgTutupKuota(false);
     setAgNotulensi('');
+    setAgSesiText('');
+    setAgVisibilitas('organisasi');
+    setAgInvBookings([]);
   };
 
   const openManageMemberModal = (m: Anggota) => {
@@ -1024,6 +1223,13 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
           onClick: () => handleSelectOrgTab('tambah-berita'),
         };
       }
+      if (profileSubView === 'rencana-kegiatan') {
+        return {
+          label: 'Menu Profil',
+          icon: ArrowLeft,
+          onClick: () => setProfileSubView('menu'),
+        };
+      }
       return {
         label: 'Pengaturan',
         icon: Settings,
@@ -1100,6 +1306,21 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       title: 'Layanan & Operasional',
       items: [
         {
+          id: 'rencana-kegiatan',
+          title: 'Rencana Kegiatan',
+          desc: 'Program tahunan organisasi, partisipasi agenda & bukti pelaksanaan',
+          icon: ClipboardList,
+          trailingText: String(
+            (data.rencanaKegiatan || []).filter(
+              (r) =>
+                r &&
+                String(r.organisasiNama || '').trim().toLowerCase() ===
+                  activeOrgName.trim().toLowerCase()
+            ).length
+          ),
+          onClick: () => setProfileSubView('rencana-kegiatan'),
+        },
+        {
           id: 'aspirasi',
           title: 'Kotak Masuk Izin, Aspirasi & Uji SKU',
           desc: 'Tanggapi izin kegiatan, surat, aspirasi & uji kecakapan anggota',
@@ -1134,6 +1355,13 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
           icon: Newspaper,
           trailingText: String(orgBeritaList.length),
           onClick: () => setProfileSubView('berita'),
+        },
+        {
+          id: 'laporan-resmi',
+          title: 'Cetak Laporan Resmi (PDF)',
+          desc: 'Unduh laporan periodik satuan, LPJ kegiatan & keuangan',
+          icon: FileText,
+          onClick: () => setReportModalOpen(true),
         },
       ],
     },
@@ -1209,12 +1437,17 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       return;
     }
     setLastScanResult(null);
+    setScanSessionName(ev.sesiDaftar?.[0] || '');
     setScanTargetAgenda(ev);
   };
 
   const handleDetectedAgendaAttendance = (rawCode: string) => {
     if (!scanTargetAgenda || !onCheckInByCode) return;
-    const result = onCheckInByCode(rawCode, scanTargetAgenda.nama);
+    const result = onCheckInByCode(
+      rawCode,
+      scanTargetAgenda.nama,
+      scanSessionName || undefined
+    );
     setLastScanResult(result);
     setSelectedAgendaDetail(scanTargetAgenda);
     setScanTargetAgenda(null);
@@ -1236,21 +1469,42 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
         {peserta.map((p) => {
           const isIzin = !p.checkin && p.statusKehadiran === 'Izin';
+          const sesiEntries = Object.entries(p.sesiCheckin || {});
           return (
             <div
               key={p.id}
               className="mref-surface-muted rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <div className="text-xs font-extrabold mref-ink truncate">{p.nama}</div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-extrabold mref-ink truncate">{p.nama}</span>
+                  {p.kategoriPeserta && p.kategoriPeserta !== 'Anggota' && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 text-[9.5px] font-bold shrink-0">
+                      {p.kategoriPeserta}
+                    </span>
+                  )}
+                </div>
                 <div className="text-[11px] mref-muted truncate">
-                  {p.nta || '-'} · {p.sangga || activeOrgName}
+                  {p.nta || '-'} · {p.instansiTamu || p.sangga || activeOrgName}
+                  {p.jabatanTamu ? ` · ${p.jabatanTamu}` : ''}
                   {p.checkin && p.waktuCheckin && p.waktuCheckin !== '-'
                     ? ` · ${p.waktuCheckin}`
                     : isIzin && p.keteranganIzin
                       ? ` · ${p.keteranganIzin}`
                       : ''}
                 </div>
+                {sesiEntries.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {sesiEntries.map(([sesi, jam]) => (
+                      <span
+                        key={sesi}
+                        className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[9.5px] font-bold tabular-nums"
+                      >
+                        {sesi}: {jam}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span
@@ -1648,6 +1902,7 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               const attendanceCounts = canScanAttendance
                                 ? getAgendaAttendanceCounts(ev.nama)
                                 : null;
+                              const visMeta = getAgendaVisibilityMeta(ev);
 
                               return (
                                 <article
@@ -1676,6 +1931,27 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                             <Star className="w-2.5 h-2.5 mref-star-gold shrink-0" />
                                             <span>
                                               +{joinPts}/{checkinPts} Poin
+                                            </span>
+                                          </span>
+                                          <span
+                                            title={visMeta.label}
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                                              visMeta.visibility === 'semua'
+                                                ? 'bg-emerald-500/12 text-emerald-700'
+                                                : visMeta.visibility === 'anggota'
+                                                  ? 'bg-sky-500/12 text-sky-700'
+                                                  : 'bg-rose-500/15 text-rose-700'
+                                            }`}
+                                          >
+                                            {visMeta.visibility === 'semua' ? (
+                                              <Globe className="w-2.5 h-2.5 shrink-0" />
+                                            ) : visMeta.visibility === 'anggota' ? (
+                                              <Users className="w-2.5 h-2.5 shrink-0" />
+                                            ) : (
+                                              <Lock className="w-2.5 h-2.5 shrink-0" />
+                                            )}
+                                            <span className="truncate max-w-[160px]">
+                                              {visMeta.shortLabel}
                                             </span>
                                           </span>
                                           <span
@@ -2615,8 +2891,29 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                                 orgMembers={orgMembers}
                                 karierList={data.partisipanKarier || []}
                                 isPreviewMode={isPreviewMode}
+                                pengujiName={activeOrgProfile?.nama || activeOrgName}
                                 onBack={() => setProfileSubView('menu')}
                                 onUpdatePartisipanKarier={onUpdatePartisipanKarier}
+                                onUpdateAnggota={onUpdateAnggota}
+                                onNotify={onNotify}
+                              />
+                            )}
+
+                            {/* Subview: Rencana Kegiatan Organisasi & Partisipasi */}
+                            {profileSubView === 'rencana-kegiatan' && (
+                              <OrgRencanaKegiatanPanel
+                                activeOrgName={activeOrgName}
+                                rencanaList={data.rencanaKegiatan || []}
+                                agendaList={visibleAgendas}
+                                inventarisList={data.inventaris || []}
+                                peminjamanList={data.peminjamanInventaris || []}
+                                peminjamName={activeOrgProfile?.nama || activeOrgName}
+                                isPreviewMode={isPreviewMode}
+                                onBack={() => setProfileSubView('menu')}
+                                onAddRencana={onAddRencanaKegiatan}
+                                onUpdateRencana={onUpdateRencanaKegiatan}
+                                onDeleteRencana={onDeleteRencanaKegiatan}
+                                onAddPeminjamanInventaris={onAddPeminjamanInventaris}
                                 onNotify={onNotify}
                               />
                             )}
@@ -4111,6 +4408,9 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                               </div>
                               <div className="text-[11px] mref-muted truncate tabular-nums">
                                 {lastScanResult.nta || '-'} · Hadir {lastScanResult.waktu}
+                                {lastScanResult.sessionName
+                                  ? ` · Sesi: ${lastScanResult.sessionName}`
+                                  : ''}
                               </div>
                             </div>
                           </div>
@@ -4133,6 +4433,24 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                           <QrCode className="w-4 h-4" />
                           <span>Scan QR Absensi</span>
                         </button>
+                        {onAddTamuAgenda && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTamuKategori('Pembina');
+                              setTamuNama('');
+                              setTamuNta('');
+                              setTamuJabatan('');
+                              setTamuInstansi('');
+                              setTamuSesi(selectedAgendaDetail.sesiDaftar?.[0] || '');
+                              setTamuAgendaModalOpen(true);
+                            }}
+                            className="mref-pill inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold cursor-pointer"
+                          >
+                            <UserPlus className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Buku Tamu</span>
+                          </button>
+                        )}
                         {onUpdateAgenda && (
                           <button
                             type="button"
@@ -4196,6 +4514,25 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
           title={scanTargetAgenda ? `Scan Absensi · ${scanTargetAgenda.nama}` : 'Scan Absensi'}
           subtitle="Pindai QR KTA atau kode tiket anggota untuk mencatat kehadiran"
         />
+
+        {scanTargetAgenda && (scanTargetAgenda.sesiDaftar || []).length > 0 && (
+          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] w-[92vw] max-w-sm rounded-2xl bg-[#1A080E] border border-rose-400/40 px-4 py-3 shadow-2xl">
+            <label className="block text-[10.5px] font-bold uppercase tracking-wider text-rose-200 mb-1">
+              Sesi Check-In Aktif
+            </label>
+            <select
+              value={scanSessionName}
+              onChange={(e) => setScanSessionName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-[#4E2231] bg-[#14060A] text-white text-xs font-semibold"
+            >
+              {(scanTargetAgenda.sesiDaftar || []).map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Member Public Profile Modal (Direct Reuse from Member App) */}
         <MemberPublicProfileModal
@@ -4331,6 +4668,24 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 </select>
               </div>
             </div>
+            <div>
+              <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                Visibilitas / Hak Akses Lihat
+              </label>
+              <select
+                value={agVisibilitas}
+                onChange={(e) => setAgVisibilitas(e.target.value as VisibilitasAgenda)}
+                className="mref-input w-full px-3.5 py-2.5 rounded-[20px] text-xs font-semibold"
+              >
+                <option value="organisasi">
+                  Internal Organisasi (Hanya anggota {activeOrgName} &amp; Admin)
+                </option>
+                <option value="anggota">
+                  Khusus Anggota Terdaftar (Semua anggota Pramuka &amp; Admin)
+                </option>
+                <option value="semua">Publik / Semua Orang (Termasuk Website &amp; non-anggota)</option>
+              </select>
+            </div>
             <label className="ios-inset-card rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold mref-ink cursor-pointer">
               <span>Tutup Pendaftaran Mandiri Anggota</span>
               <input
@@ -4340,6 +4695,18 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 className="rounded accent-[#9b0923] w-4 h-4"
               />
             </label>
+            <div>
+              <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                Sesi Presensi Multi-Sesi (Opsional, pisahkan koma)
+              </label>
+              <input
+                type="text"
+                value={agSesiText}
+                onChange={(e) => setAgSesiText(e.target.value)}
+                placeholder="Registrasi Awal, Upacara Pembukaan, Api Unggun"
+                className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm"
+              />
+            </div>
             <div>
               <label className="block text-xs font-bold mref-ink-secondary mb-1">
                 Catatan / Keterangan
@@ -4364,6 +4731,85 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
                 className="mref-input w-full px-4 py-2.5 rounded-[20px] text-sm resize-none"
               />
             </div>
+
+            {onAddPeminjamanInventaris && (data.inventaris || []).length > 0 && (
+              <div className="ios-inset-card rounded-[20px] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold mref-ink">
+                    <Package className="w-3.5 h-3.5 mref-accent" />
+                    <span>Pinjam Inventaris Sanggar untuk Agenda</span>
+                  </div>
+                  <span className="text-[10.5px] mref-muted tabular-nums">
+                    {agInvBookings.length} dipilih
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    aria-label="Pilih perlengkapan sanggar untuk agenda"
+                    value={agInvPickerId}
+                    onChange={(e) => setAgInvPickerId(e.target.value)}
+                    className="mref-input flex-1 rounded-xl px-3 py-2 text-xs font-semibold"
+                  >
+                    <option value="">-- Pilih aset sanggar --</option>
+                    {(data.inventaris || []).map((inv) => (
+                      <option key={inv.id} value={inv.id}>
+                        {inv.nama} ({inv.kode}) · Stok {inv.jumlah}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={agInvPickerQty}
+                      onChange={(e) => setAgInvPickerQty(e.target.value)}
+                      className="mref-input w-16 rounded-xl px-2 py-2 text-xs font-bold text-center tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddAgendaInvBooking}
+                      className="mref-pill px-3 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      + Tambah
+                    </button>
+                  </div>
+                </div>
+                {agPickerConflictCheck?.hasConflict && (
+                  <div className="flex items-start gap-2 rounded-xl bg-amber-500/15 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{agPickerConflictCheck.message}</span>
+                  </div>
+                )}
+                {agInvBookings.length > 0 && (
+                  <div className="space-y-1">
+                    {agInvBookings.map((b) => {
+                      const inv = (data.inventaris || []).find((i) => i.id === b.inventarisId);
+                      return (
+                        <div
+                          key={b.inventarisId}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700 dark:text-emerald-300"
+                        >
+                          <span className="font-semibold truncate">
+                            {inv?.nama || `Aset #${b.inventarisId}`} × {b.qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAgInvBookings((prev) =>
+                                prev.filter((item) => item.inventarisId !== b.inventarisId)
+                              )
+                            }
+                            className="text-[11px] font-bold px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </MemberIosModal>
 
@@ -4621,6 +5067,148 @@ export const OrgAppView: React.FC<OrgAppViewProps> = ({
             </div>
           </div>
         </MemberIosModal>
+
+        {/* Modal Buku Tamu Pembina / Tamu Undangan */}
+        {onAddTamuAgenda && selectedAgendaDetail && (
+          <MemberIosModal
+            isOpen={tamuAgendaModalOpen}
+            onClose={() => setTamuAgendaModalOpen(false)}
+            eyebrow={selectedAgendaDetail.nama}
+            title="Buku Tamu Pembina / Tamu"
+            icon={<UserPlus className="w-5 h-5" />}
+            asForm
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!tamuNama.trim()) {
+                onNotify('Nama tamu/pembina wajib diisi.', 'error');
+                return;
+              }
+              onAddTamuAgenda({
+                nama: tamuNama.trim(),
+                nta: tamuNta.trim() || undefined,
+                acara: selectedAgendaDetail.nama,
+                kategoriPeserta: tamuKategori,
+                jabatanTamu: tamuJabatan.trim() || undefined,
+                instansiTamu: tamuInstansi.trim() || undefined,
+                sessionName: tamuSesi.trim() || undefined,
+              });
+              setTamuAgendaModalOpen(false);
+            }}
+            footer={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTamuAgendaModalOpen(false)}
+                  className="mref-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="mref-crimson-btn px-5 py-2 rounded-full text-xs font-bold cursor-pointer"
+                >
+                  Catat Hadir
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={tamuKategori}
+                    onChange={(e) => setTamuKategori(e.target.value as 'Pembina' | 'Tamu')}
+                    className="mref-input w-full px-3 py-2 rounded-[20px] text-xs font-bold"
+                  >
+                    <option value="Pembina">Pembina / Pelatih</option>
+                    <option value="Tamu">Tamu Undangan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                    NTA (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={tamuNta}
+                    onChange={(e) => setTamuNta(e.target.value)}
+                    placeholder="Opsional"
+                    className="mref-input w-full px-3 py-2 rounded-[20px] text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                  Nama Pembina / Tamu *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={tamuNama}
+                  onChange={(e) => setTamuNama(e.target.value)}
+                  placeholder="Nama lengkap"
+                  className="mref-input w-full px-3.5 py-2 rounded-[20px] text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                    Jabatan
+                  </label>
+                  <input
+                    type="text"
+                    value={tamuJabatan}
+                    onChange={(e) => setTamuJabatan(e.target.value)}
+                    placeholder="Pembina / Kwarran"
+                    className="mref-input w-full px-3 py-2 rounded-[20px] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                    Asal Pangkalan / Instansi
+                  </label>
+                  <input
+                    type="text"
+                    value={tamuInstansi}
+                    onChange={(e) => setTamuInstansi(e.target.value)}
+                    placeholder="Pangkalan asal"
+                    className="mref-input w-full px-3 py-2 rounded-[20px] text-xs"
+                  />
+                </div>
+              </div>
+              {(selectedAgendaDetail.sesiDaftar || []).length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold mref-ink-secondary mb-1">
+                    Sesi Kehadiran
+                  </label>
+                  <select
+                    value={tamuSesi}
+                    onChange={(e) => setTamuSesi(e.target.value)}
+                    className="mref-input w-full px-3 py-2 rounded-[20px] text-xs font-bold"
+                  >
+                    {(selectedAgendaDetail.sesiDaftar || []).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          </MemberIosModal>
+        )}
+
+        <OfficialReportModal
+          isOpen={reportModalOpen}
+          initialTemplate="periodik"
+          orgFilter={activeOrgName}
+          data={data}
+          onClose={() => setReportModalOpen(false)}
+          onNotify={onNotify}
+        />
       </div>
     </MotionConfig>
   );

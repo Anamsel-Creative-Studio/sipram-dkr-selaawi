@@ -9,8 +9,10 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  Globe,
   Lock,
   Moon,
+  QrCode,
   Shield,
   Sun,
   User,
@@ -65,6 +67,8 @@ interface LoginViewProps {
   }) => void;
   onOpenPublicForm?: () => void;
   onOpenOrgPublicForm?: () => void;
+  onOpenVerifyDoc?: () => void;
+  onOpenPublicWebsite?: () => void;
 }
 
 const ROLE_OPTIONS: Array<{
@@ -117,6 +121,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onOrgAuthenticated,
   onOpenPublicForm,
   onOpenOrgPublicForm,
+  onOpenVerifyDoc,
+  onOpenPublicWebsite,
 }) => {
   const [selectedRole, setSelectedRole] = useState<LoginRole>(initialRole);
   const [biometricPref, setBiometricPref] = useState<BiometricPreference | null>(() =>
@@ -719,6 +725,43 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </motion.div>
             )}
           </AnimatePresence>
+
+          {(onOpenVerifyDoc || onOpenPublicWebsite) && (
+            <div
+              className={`border-t pt-3.5 grid grid-cols-1 ${
+                onOpenVerifyDoc && onOpenPublicWebsite ? 'sm:grid-cols-2' : ''
+              } gap-2 ${isLight ? 'border-slate-200' : 'border-[#331520]'}`}
+            >
+              {onOpenPublicWebsite && (
+                <button
+                  type="button"
+                  onClick={onOpenPublicWebsite}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    isLight
+                      ? 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                      : 'border-[#3D1A26] bg-[#16070C] hover:bg-[#2C101A] text-[#DFC7CF] hover:text-white'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  <span>Website Publik</span>
+                </button>
+              )}
+              {onOpenVerifyDoc && (
+                <button
+                  type="button"
+                  onClick={onOpenVerifyDoc}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    isLight
+                      ? 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                      : 'border-[#3D1A26] bg-[#16070C] hover:bg-[#2C101A] text-[#DFC7CF] hover:text-white'
+                  }`}
+                >
+                  <QrCode className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Cek Keaslian Dokumen</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

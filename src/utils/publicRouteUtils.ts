@@ -234,3 +234,103 @@ export function buildPublicMemberFormUrl(customOrigin?: string): string {
 
   return `${origin}/?${PUBLIC_FORMULIR_PARAM}=${PUBLIC_FORMULIR_VALUE}`;
 }
+
+export type PublicWebsitePageParam = 'berita' | 'profil' | 'organisasi' | 'agenda' | 'publikasi';
+
+/**
+ * Checks whether the current URL targets the public standalone Website portal
+ * (?website, ?portal=website, ?app=website, or /website).
+ */
+export function isPublicWebsiteRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
+  try {
+    const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+    if (pathname === '/website' || pathname === '/berita-publik' || pathname === '/portal-publik') {
+      return true;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('website')) {
+      const val = (params.get('website') || '').trim().toLowerCase();
+      if (val !== 'false' && val !== '0' && val !== 'no') {
+        return true;
+      }
+    }
+    const portalParam = (params.get('portal') || params.get('app') || params.get('mode') || '')
+      .trim()
+      .toLowerCase();
+    if (portalParam === 'website' || portalParam === 'publik' || portalParam === 'web') {
+      return true;
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return false;
+}
+
+export function getPublicWebsiteInitialPage(): PublicWebsitePageParam {
+  if (typeof window === 'undefined') return 'berita';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const page = (params.get('page') || params.get('tab') || '').trim().toLowerCase();
+    if (
+      page === 'berita' ||
+      page === 'profil' ||
+      page === 'organisasi' ||
+      page === 'agenda' ||
+      page === 'publikasi'
+    ) {
+      return page;
+    }
+  } catch {
+    // Ignore
+  }
+  return 'berita';
+}
+
+export function buildPublicWebsiteUrl(
+  customOrigin?: string,
+  page?: PublicWebsitePageParam
+): string {
+  let origin = normalizeBaseOrigin(customOrigin);
+  if (!origin) {
+    const envOrigin = normalizeBaseOrigin(import.meta.env?.VITE_PUBLIC_APP_URL as string | undefined);
+    if (envOrigin) origin = envOrigin;
+  }
+  if (!origin && typeof window !== 'undefined' && window.location.origin) {
+    const currentOrigin = normalizeBaseOrigin(window.location.origin);
+    if (currentOrigin && !isDevOrPreviewOrigin(currentOrigin)) {
+      origin = currentOrigin;
+    }
+  }
+  if (!origin) {
+    origin = VERCEL_PRODUCTION_URL;
+  }
+  const suffix = page ? `&page=${encodeURIComponent(page)}` : '';
+  return `${origin}/?website=1${suffix}`;
+}
+
+export function getVerificationQueryCode(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get('verif') || params.get('verify') || '').trim();
+    return code || null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildVerificationQrUrl(code: string, customOrigin?: string): string {
+  const clean = (code || '').trim();
+  if (!clean || clean === '-') return '-';
+  let origin = normalizeBaseOrigin(customOrigin);
+  if (!origin && typeof window !== 'undefined' && window.location.origin) {
+    origin = normalizeBaseOrigin(window.location.origin);
+  }
+  if (!origin) {
+    origin = VERCEL_PRODUCTION_URL;
+  }
+  return `${origin}/?verif=${encodeURIComponent(clean)}`;
+}
+

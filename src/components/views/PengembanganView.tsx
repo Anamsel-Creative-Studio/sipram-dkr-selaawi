@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpenCheck,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   FileBadge2,
@@ -14,33 +17,43 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import {
+  Anggota,
   JenisDiklat,
   KategoriKarier,
   PartisipanKarier,
   RiwayatDiklat,
   SipramukaData,
+  SkuButirReview,
   StatusDiklat,
   SubmenuId,
   UserPermissions,
 } from '../../types/sipramuka';
 import { todayISODate } from '../../utils/exportUtils';
+import {
+  resolveNextTingkatanForSkuLevel,
+  resolveSkuLevelFromRecord,
+  SKU_CURRICULUM,
+} from '../../utils/skuCurriculum';
 import { Modal } from '../Modal';
 
 interface PengembanganViewProps {
   activeSubmenu: SubmenuId;
   data: SipramukaData;
   permissions?: UserPermissions;
+  pengujiName?: string;
   onAddDiklat: (payload: Omit<RiwayatDiklat, 'id'>) => void;
   onUpdateDiklat: (id: number, updates: Partial<RiwayatDiklat>) => void;
   onDeleteDiklat: (id: number) => void;
   onAddPartisipan: (payload: Omit<PartisipanKarier, 'id'>) => void;
   onUpdatePartisipan: (id: number, updates: Partial<PartisipanKarier>) => void;
   onDeletePartisipan: (id: number) => void;
+  onUpdateAnggota?: (id: number, updates: Partial<Anggota>) => void;
   onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -93,15 +106,19 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
   activeSubmenu,
   data,
   permissions = { canCreate: true, canEdit: true, canDelete: true },
+  pengujiName,
   onAddDiklat,
   onUpdateDiklat,
   onDeleteDiklat,
   onAddPartisipan,
   onUpdatePartisipan,
   onDeletePartisipan,
+  onUpdateAnggota,
   onNotify,
 }) => {
   const { canCreate, canEdit, canDelete } = permissions;
+  const [expandedKarierId, setExpandedKarierId] = useState<number | null>(null);
+  const [skuCatatanDraft, setSkuCatatanDraft] = useState<Record<string, string>>({});
   const currentTab: 'diklat' | 'karier-prestasi' =
     activeSubmenu === 'karier-prestasi' || activeSubmenu === 'kelola-partisipan'
       ? 'karier-prestasi'
@@ -725,6 +742,59 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                 const resolvedKategori: KategoriKarier = p.kategori ?? 'SKU / SKK';
                 const catatanText =
                   p.catatan?.trim() || p.tkkWajib || 'Belum ada catatan pembina.';
+                const skuLevel = resolveSkuLevelFromRecord(p.program, p.tingkatGolongan);
+                const curriculum = skuLevel ? SKU_CURRICULUM[skuLevel] : [];
+                const verifiedSet = new Set(p.butirTerverifikasi || []);
+                const reviewMap: Record<string, SkuButirReview> = { ...(p.butirPenguji || {}) };
+                const isExpanded = expandedKarierId === p.id;
+                const nextTier = resolveNextTingkatanForSkuLevel(skuLevel);
+                const matchedAnggota = data.anggota.find(
+                  (a) =>
+                    (p.nta &&
+                      p.nta !== '-' &&
+                      a.nta.trim().toLowerCase() === p.nta.trim().toLowerCase()) ||
+                    a.nama.trim().toLowerCase() === p.nama.trim().toLowerCase()
+                );
+                const examinerName =
+                  (pengujiName || data.pengaturanAgenda.namaAdmin || 'Pembina').trim();
+                const pct =
+                  p.progres ??
+                  (curriculum.length > 0
+                    ? Math.round((verifiedSet.size / curriculum.length) * 100)
+                    : p.status === 'Selesai'
+                      ? 100
+                      : 0);
+
+                const handleReviewButir = (pointId: string, status: 'Lulus' | 'Perbaikan') => {
+                  const nextVerified = new Set(verifiedSet);
+                  if (status === 'Lulus') nextVerified.add(pointId);
+                  else nextVerified.delete(pointId);
+                  const noteKey = `${p.id}:${pointId}`;
+                  const noteVal = (skuCatatanDraft[noteKey] || '').trim();
+                  const nextReviews: Record<string, SkuButirReview> = {
+                    ...reviewMap,
+                    [pointId]: {
+                      penguji: examinerName,
+                      tanggal: todayISODate(),
+                      status,
+                      ...(noteVal ? { catatan: noteVal } : {}),
+                    },
+                  };
+                  const totalPts = curriculum.length || 1;
+                  const nextPct = Math.min(100, Math.round((nextVerified.size / totalPts) * 100));
+                  onUpdatePartisipan(p.id, {
+                    butirTerverifikasi: Array.from(nextVerified),
+                    butirPenguji: nextReviews,
+                    progres: nextPct,
+                    status: nextPct >= 100 ? 'Lolos Verifikasi' : 'Uji SKU Tahap 2',
+                  });
+                  onNotify?.(
+                    status === 'Lulus'
+                      ? `Butir ${pointId.toUpperCase()} ${p.nama} diluluskan (${nextPct}%).`
+                      : `Butir ${pointId.toUpperCase()} ${p.nama} ditandai perlu perbaikan.`,
+                    'success'
+                  );
+                };
 
                 return (
                   <div
@@ -742,13 +812,13 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                           <p className="text-sm text-amber-400 font-medium mt-0.5">{p.program}</p>
                         </div>
                         <span
-                          className={`text-xs font-semibold shrink-0 ${
+                          className={`text-xs font-semibold shrink-0 tabular-nums ${
                             p.status === 'Lolos Verifikasi' || p.status === 'Selesai'
                               ? 'text-emerald-400'
                               : 'text-amber-400'
                           }`}
                         >
-                          {p.status}
+                          {pct}% · {p.status}
                         </span>
                       </div>
 
@@ -768,6 +838,107 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                         </div>
                       )}
 
+                      {curriculum.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] text-[#B894A1] tabular-nums">
+                            <span>
+                              Teruji Penguji: {verifiedSet.size}/{curriculum.length} butir SKU{' '}
+                              {skuLevel}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedKarierId(isExpanded ? null : p.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-semibold text-rose-200 cursor-pointer"
+                            >
+                              <span>{isExpanded ? 'Tutup Uji Butir' : 'Uji Butir SKU'}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="rounded-xl border border-[#3D1A26] bg-[#14060A] p-3 space-y-2 max-h-72 overflow-y-auto">
+                              {curriculum.map((pt) => {
+                                const isVerified = verifiedSet.has(pt.id);
+                                const rev = reviewMap[pt.id];
+                                const selfClaimed = (p.butirSelesai || []).includes(pt.id);
+                                const noteKey = `${p.id}:${pt.id}`;
+                                return (
+                                  <div
+                                    key={pt.id}
+                                    className={`rounded-lg p-2.5 space-y-1.5 border ${
+                                      isVerified
+                                        ? 'border-emerald-500/35 bg-emerald-500/10'
+                                        : rev?.status === 'Perbaikan'
+                                          ? 'border-amber-500/35 bg-amber-500/10'
+                                          : 'border-[#331520] bg-[#1B0910]'
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[11px] font-bold text-rose-300">
+                                          {pt.kode}
+                                        </span>
+                                        <span className="text-[10px] text-[#B894A1]">
+                                          {pt.bidang}
+                                        </span>
+                                        {selfClaimed && (
+                                          <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold">
+                                            Diajukan
+                                          </span>
+                                        )}
+                                        {isVerified && (
+                                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+                                            Lulus · {rev?.penguji || examinerName}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {canEdit && (
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleReviewButir(pt.id, 'Lulus')}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            <Check className="w-3 h-3" />
+                                            <span>Luluskan</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleReviewButir(pt.id, 'Perbaikan')}
+                                            className="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            Perbaikan
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-[#E5CDD5] leading-snug">{pt.judul}</p>
+                                    {canEdit && (
+                                      <input
+                                        type="text"
+                                        value={skuCatatanDraft[noteKey] ?? rev?.catatan ?? ''}
+                                        onChange={(e) =>
+                                          setSkuCatatanDraft((prev) => ({
+                                            ...prev,
+                                            [noteKey]: e.target.value,
+                                          }))
+                                        }
+                                        placeholder="Catatan penguji (opsional)..."
+                                        className="w-full px-2.5 py-1 rounded border border-[#4E2231] bg-[#14060A] text-xs text-white placeholder:text-[#9C7683]"
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <div className="rounded-lg bg-[#16070C] border border-[#331520] p-3">
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-300 mb-1">
                           <FileText className="w-3.5 h-3.5" />
@@ -778,35 +949,66 @@ export const PengembanganView: React.FC<PengembanganViewProps> = ({
                     </div>
 
                     {(canEdit || canDelete) && (
-                      <div className="pt-3 border-t border-[#331520] flex items-center justify-end gap-1.5">
-                        {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => openEditKarier(p)}
-                            title="Edit Catatan Karier"
-                            aria-label={`Edit ${p.nama}`}
-                            className="p-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-[#DFC7CF] hover:text-white transition-colors"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDeleteTarget({
-                                title: 'Hapus Catatan Karier',
-                                label: `${p.nama} (${p.program})`,
-                                onConfirm: () => onDeletePartisipan(p.id),
-                              })
-                            }
-                            title="Hapus Catatan Karier"
-                            aria-label={`Hapus ${p.nama}`}
-                            className="p-1.5 rounded-lg border border-rose-900/70 bg-[#16070C] hover:bg-rose-950/60 text-rose-400 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                      <div className="pt-3 border-t border-[#331520] flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          {canEdit &&
+                            pct >= 100 &&
+                            nextTier &&
+                            matchedAnggota &&
+                            onUpdateAnggota &&
+                            matchedAnggota.tingkatan !== nextTier && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdatePartisipan(p.id, {
+                                    status: 'Selesai',
+                                    progres: 100,
+                                    tanggalPencapaian: todayISODate(),
+                                  });
+                                  onUpdateAnggota(matchedAnggota.id, { tingkatan: nextTier });
+                                  onNotify?.(
+                                    `${matchedAnggota.nama} resmi dilantik menjadi ${nextTier}!`,
+                                    'success'
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>Lantik ke {nextTier}</span>
+                              </button>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEditKarier(p)}
+                              title="Edit Catatan Karier"
+                              aria-label={`Edit ${p.nama}`}
+                              className="p-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-[#DFC7CF] hover:text-white transition-colors"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({
+                                  title: 'Hapus Catatan Karier',
+                                  label: `${p.nama} (${p.program})`,
+                                  onConfirm: () => onDeletePartisipan(p.id),
+                                })
+                              }
+                              title="Hapus Catatan Karier"
+                              aria-label={`Hapus ${p.nama}`}
+                              className="p-1.5 rounded-lg border border-rose-900/70 bg-[#16070C] hover:bg-rose-950/60 text-rose-400 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

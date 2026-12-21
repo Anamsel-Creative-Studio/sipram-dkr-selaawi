@@ -1,5 +1,9 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { QRCodeCanvas } from 'qrcode.react';
 import { Agenda, PesertaAgenda } from '../types/sipramuka';
 import { RAMYA_LOGO_COLOR_SRC } from '../components/RamyaLogo';
+import { buildVerificationQrUrl } from './publicRouteUtils';
 
 export interface DownloadActivityCertificateOptions {
   agenda: Agenda;
@@ -27,6 +31,46 @@ function loadImage(src: string, useCrossOrigin = false): Promise<HTMLImageElemen
     img.onerror = () => reject(new Error('Gagal memuat gambar sertifikat'));
     img.src = src;
   });
+}
+
+async function renderQrToCanvas(value: string, size = 180): Promise<HTMLCanvasElement | null> {
+  if (typeof document === 'undefined' || !value || value === '-') return null;
+  const host = document.createElement('div');
+  host.style.position = 'fixed';
+  host.style.left = '-9999px';
+  host.style.top = '-9999px';
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    root.render(
+      React.createElement(QRCodeCanvas, {
+        value,
+        size,
+        level: 'M',
+        marginSize: 2,
+        bgColor: '#FFFFFF',
+        fgColor: '#180B10',
+      })
+    );
+    await new Promise((resolve) => window.setTimeout(resolve, 40));
+    const rendered = host.querySelector('canvas');
+    if (!rendered) return null;
+    const copy = document.createElement('canvas');
+    copy.width = rendered.width;
+    copy.height = rendered.height;
+    const copyCtx = copy.getContext('2d');
+    if (copyCtx) {
+      copyCtx.drawImage(rendered, 0, 0);
+    }
+    return copy;
+  } catch {
+    return null;
+  } finally {
+    root.unmount();
+    if (host.parentNode) {
+      host.parentNode.removeChild(host);
+    }
+  }
 }
 
 function drawRoundedRectPath(
@@ -131,7 +175,6 @@ export async function downloadActivityCertificatePng(
     const drawW = drawH * ratio;
     ctx.drawImage(logoImg, width / 2 - drawW / 2, 118, drawW, drawH);
   } catch {
-    // Fallback emblem badge
     ctx.fillStyle = '#800020';
     ctx.beginPath();
     ctx.arc(width / 2, 166, 42, 0, Math.PI * 2);
@@ -175,7 +218,7 @@ export async function downloadActivityCertificatePng(
   ctx.font = '800 44px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText(peserta.nama.toUpperCase(), width / 2, 534);
 
-  // NTA & Unit pill
+  // NTA & Unit
   ctx.fillStyle = '#332027';
   ctx.font = '600 19px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
   const unitText = peserta.sangga ? ` · ${peserta.sangga}` : '';
@@ -238,6 +281,25 @@ export async function downloadActivityCertificatePng(
     width / 2,
     height - 96
   );
+
+  // Embedded scannable QR verification stamp (bottom-right inside border)
+  const verifUrl = buildVerificationQrUrl(peserta.kodeTiket);
+  const qrCanvas = await renderQrToCanvas(verifUrl, 128);
+  if (qrCanvas) {
+    const qrX = width - 252;
+    const qrY = height - 242;
+    drawRoundedRectPath(ctx, qrX - 10, qrY - 10, 148, 166, 14);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = '#EAD8DF';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.drawImage(qrCanvas, qrX, qrY, 128, 128);
+    ctx.fillStyle = '#4B2834';
+    ctx.font = '700 10px "Inter Variable", "Inter UI", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('SCAN VERIFIKASI QR', qrX + 64, qrY + 144);
+  }
 
   const safeEvent = sanitizeFileSegment(agenda.nama) || 'kegiatan';
   const safeName = sanitizeFileSegment(peserta.nama) || 'anggota';

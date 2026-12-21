@@ -89,8 +89,14 @@ import {
   recordMemberActivity,
   resolveAgendaLevel,
 } from '../../utils/activityPoints';
+import {
+  AgendaViewerContext,
+  canViewAgenda,
+  getAgendaVisibilityMeta,
+} from '../../utils/agendaVisibility';
 import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { buildKtaQrUrl, parseQrCodePayload } from '../../utils/ktaQrUtils';
+import { buildVerificationQrUrl } from '../../utils/publicRouteUtils';
 import { mapFirebaseAuthError, saveMemberAccount } from '../../utils/memberAuthSync';
 import {
   getBrowserNotificationPermission,
@@ -106,6 +112,7 @@ import {
   saveSeenAnnouncement,
   triggerLocalPushNotification,
 } from '../../utils/memberNotifications';
+import type { InstallPlatform } from '../../hooks/usePWAInstall';
 import { loadMemberOfflineVault, saveMemberOfflineVault } from '../../utils/memberOfflineVault';
 import {
   BiometricCapability,
@@ -508,6 +515,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const [credAuthLoading, setCredAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(initialOpenDownloadModal);
+  const [downloadInitialPlatform, setDownloadInitialPlatform] = useState<InstallPlatform | null>(null);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
 
   useEffect(() => {
@@ -764,63 +772,6 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     );
     return () => unsub();
   }, [isPreviewMode, activeMemberUidForSub]);
-
-  // Auto H-1 / Hari-H local push notification dispatch when enabled
-  useEffect(() => {
-    if (
-      isPreviewMode ||
-      !memberProfile ||
-      !notifPrefs.pushEnabled ||
-      !notifPrefs.agendaH1 ||
-      browserNotifPerm !== 'granted'
-    ) {
-      return;
-    }
-    const registeredAgendaNames = new Set(
-      (data.pesertaAgenda || [])
-        .filter((p) => {
-          const sameNta =
-            memberProfile.nta &&
-            String(p?.nta || '').trim().toUpperCase() ===
-              String(memberProfile.nta).trim().toUpperCase();
-          const sameName =
-            memberProfile.nama &&
-            String(p?.nama || '').trim().toLowerCase() ===
-              String(memberProfile.nama).trim().toLowerCase();
-          return sameNta || sameName;
-        })
-        .map((p) => String(p?.acara || '').trim().toLowerCase())
-    );
-
-    for (const ev of data.agenda || []) {
-      if (!ev || ev.status === 'Selesai') continue;
-      const cd = getDaysUntilAgenda(ev.tanggal);
-      if (!cd || (cd.days !== 0 && cd.days !== 1)) continue;
-      const isInterested =
-        agendaReminderIds.includes(ev.id) ||
-        registeredAgendaNames.has(String(ev.nama || '').trim().toLowerCase());
-      if (!isInterested) continue;
-
-      const dedupeKey = `agenda-${ev.id}-${cd.days}`;
-      if (hasSentPushKeyToday(dedupeKey)) continue;
-      markPushKeySentToday(dedupeKey);
-      const whenLabel = cd.days === 0 ? 'Hari Ini' : 'Besok (H-1)';
-      void triggerLocalPushNotification(
-        `Pengingat Agenda ${whenLabel}`,
-        `${ev.nama} · ${ev.waktu || ''} di ${ev.lokasi}`,
-        `sipram-agenda-${ev.id}`
-      );
-    }
-  }, [
-    isPreviewMode,
-    memberProfile,
-    notifPrefs.pushEnabled,
-    notifPrefs.agendaH1,
-    browserNotifPerm,
-    data.agenda,
-    data.pesertaAgenda,
-    agendaReminderIds,
-  ]);
 
   // Daily visit activity points (+10/day + streak bonus)
   useEffect(() => {
@@ -1083,6 +1034,128 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const effectiveMatchedAnggota = matchedAnggotaByUser ?? resolvedPreviewSelection.anggotaRecord;
 
+  const memberAgendaViewer = useMemo<AgendaViewerContext>(() => {
+    if (memberProfile) {
+      if (memberProfile.accountRole === 'ambalan') {
+        return {
+          role: 'organization',
+          orgNames: [memberProfile.ambalan],
+          isMember: true,
+        };
+      }
+      const isVerifiedMember = matchedAnggotaByUser
+        ? matchedAnggotaByUser.verifikasiStatus !== 'Menunggu'
+        : Boolean(
+            (memberProfile.nta && memberProfile.nta !== '-' && memberProfile.nta.trim() !== '') ||
+              memberProfile.authProvider === 'credentials' ||
+              memberProfile.anggotaId
+          );
+      return {
+        role: 'member',
+        orgNames: [
+          matchedAnggotaByUser?.ambalan || memberProfile.ambalan,
+          matchedAnggotaByUser?.ambacana,
+        ],
+        isMember: isVerifiedMember,
+      };
+    }
+
+    if (isGuestPreview) {
+      const previewAnggota = resolvedPreviewSelection.anggotaRecord;
+      const previewAcc = resolvedPreviewSelection.account;
+      if (previewAnggota || previewAcc) {
+        if (previewAcc?.accountRole === 'ambalan') {
+          return {
+            role: 'organization',
+            orgNames: [previewAcc.ambalan],
+            isMember: true,
+          };
+        }
+        const isPreviewVerifiedMember = previewAnggota
+          ? previewAnggota.verifikasiStatus !== 'Menunggu'
+          : Boolean(
+              previewAcc &&
+                ((previewAcc.nta && previewAcc.nta !== '-' && previewAcc.nta.trim() !== '') ||
+                  previewAcc.authProvider === 'credentials' ||
+                  previewAcc.anggotaId)
+            );
+        return {
+          role: 'member',
+          orgNames: [previewAnggota?.ambalan || previewAcc?.ambalan, previewAnggota?.ambacana],
+          isMember: isPreviewVerifiedMember,
+        };
+      }
+    }
+
+    return {
+      role: 'public',
+      orgNames: [],
+      isMember: false,
+    };
+  }, [memberProfile, matchedAnggotaByUser, isGuestPreview, resolvedPreviewSelection]);
+
+  const visibleAgendas = useMemo(
+    () => (data.agenda || []).filter((ev) => Boolean(ev) && canViewAgenda(ev, memberAgendaViewer)),
+    [data.agenda, memberAgendaViewer]
+  );
+
+  // Auto H-1 / Hari-H local push notification dispatch when enabled (scoped to visible agendas)
+  useEffect(() => {
+    if (
+      isPreviewMode ||
+      !memberProfile ||
+      !notifPrefs.pushEnabled ||
+      !notifPrefs.agendaH1 ||
+      browserNotifPerm !== 'granted'
+    ) {
+      return;
+    }
+    const registeredAgendaNames = new Set(
+      (data.pesertaAgenda || [])
+        .filter((p) => {
+          const sameNta =
+            memberProfile.nta &&
+            String(p?.nta || '').trim().toUpperCase() ===
+              String(memberProfile.nta).trim().toUpperCase();
+          const sameName =
+            memberProfile.nama &&
+            String(p?.nama || '').trim().toLowerCase() ===
+              String(memberProfile.nama).trim().toLowerCase();
+          return sameNta || sameName;
+        })
+        .map((p) => String(p?.acara || '').trim().toLowerCase())
+    );
+
+    for (const ev of visibleAgendas) {
+      if (!ev || ev.status === 'Selesai') continue;
+      const cd = getDaysUntilAgenda(ev.tanggal);
+      if (!cd || (cd.days !== 0 && cd.days !== 1)) continue;
+      const isInterested =
+        agendaReminderIds.includes(ev.id) ||
+        registeredAgendaNames.has(String(ev.nama || '').trim().toLowerCase());
+      if (!isInterested) continue;
+
+      const dedupeKey = `agenda-${ev.id}-${cd.days}`;
+      if (hasSentPushKeyToday(dedupeKey)) continue;
+      markPushKeySentToday(dedupeKey);
+      const whenLabel = cd.days === 0 ? 'Hari Ini' : 'Besok (H-1)';
+      void triggerLocalPushNotification(
+        `Pengingat Agenda ${whenLabel}`,
+        `${ev.nama} · ${ev.waktu || ''} di ${ev.lokasi}`,
+        `sipram-agenda-${ev.id}`
+      );
+    }
+  }, [
+    isPreviewMode,
+    memberProfile,
+    notifPrefs.pushEnabled,
+    notifPrefs.agendaH1,
+    browserNotifPerm,
+    visibleAgendas,
+    data.pesertaAgenda,
+    agendaReminderIds,
+  ]);
+
   // Pre-fill onboarding / edit form when Google user or saved profile loads
   useEffect(() => {
     if (memberProfile) {
@@ -1153,7 +1226,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const filteredAgendas = useMemo(() => {
     const q = agendaSearch.trim().toLowerCase();
-    return (data.agenda || []).filter((ev) => {
+    return visibleAgendas.filter((ev) => {
       if (!ev) return false;
       const statusOk = agendaStatusFilter === 'Semua' || ev.status === agendaStatusFilter;
       const levelOk =
@@ -1175,14 +1248,14 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         String(ev.kode || '').toLowerCase().includes(q);
       return statusOk && levelOk && dateOk && textOk;
     });
-  }, [data.agenda, agendaSearch, agendaStatusFilter, agendaLevelFilter, agendaSelectedDate]);
+  }, [visibleAgendas, agendaSearch, agendaStatusFilter, agendaLevelFilter, agendaSelectedDate]);
 
   const openAgendaItems = useMemo(
     () =>
-      (Array.isArray(data.agenda) ? data.agenda.filter(Boolean) : [])
+      visibleAgendas
         .filter((ev) => ev.status !== 'Selesai')
         .sort((a, b) => Number(b.id ?? 0) - Number(a.id ?? 0)),
-    [data.agenda]
+    [visibleAgendas]
   );
 
   const unreadAgendaCount = useMemo(
@@ -1400,7 +1473,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     const myTickets: Array<{ agenda: Agenda; peserta: PesertaAgenda }> = [];
     for (const p of vaultAgendaHistory) {
       const pAcara = String(p.acara || '').trim().toLowerCase();
-      const ev = (data.agenda || []).find(
+      const ev = visibleAgendas.find(
         (a) => String(a.nama || '').trim().toLowerCase() === pAcara
       );
       if (ev) myTickets.push({ agenda: ev, peserta: p });
@@ -1439,7 +1512,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     data.pengaturanAgenda.namaGugusDepan,
     data.pengaturanAgenda.templateKartu,
     data.pesertaAgenda,
-    data.agenda,
+    visibleAgendas,
   ]);
 
   // Sync ?berita=<id> URL param when reading a dedicated news page outside embedded admin preview
@@ -1883,6 +1956,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       return;
     }
     if (!effectiveProfile) return;
+    if (!canViewAgenda(ev, memberAgendaViewer)) {
+      onNotify('Agenda ini bersifat internal dan tidak tersedia untuk akun Anda.', 'error');
+      return;
+    }
     const existing = findMemberTicketForAgenda(ev);
     if (existing) {
       setSelectedTicketModal({ agenda: ev, peserta: existing });
@@ -2155,6 +2232,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
   const handleCloseDownloadModal = () => {
     setIsDownloadModalOpen(false);
+    setDownloadInitialPlatform(null);
     onClearInitialDownloadModal?.();
   };
 
@@ -2164,6 +2242,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         isOpen={isDownloadModalOpen}
         onClose={handleCloseDownloadModal}
         pwaInstall={pwaInstall}
+        initialPlatform={downloadInitialPlatform}
         installerUrls={{
           android: data.pengaturanAgenda.downloadUrlAndroidApk,
           windows: data.pengaturanAgenda.downloadUrlWindows,
@@ -2866,6 +2945,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       (ev) => String(ev?.kode || '').trim().toUpperCase() === upper || String(ev?.id) === upper
     );
     if (matchedAgenda) {
+      if (!canViewAgenda(matchedAgenda, memberAgendaViewer)) {
+        onNotify('Agenda ini bersifat internal dan tidak dapat diakses oleh akun Anda.', 'error');
+        return;
+      }
       handleSelectMemberTab('agenda');
       setHighlightedAgendaId(matchedAgenda.id);
       onNotify(`Membuka agenda: ${matchedAgenda.nama}`, 'info');
@@ -2952,7 +3035,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
     activeActivityEntry.checkInCount
   );
 
-  const upcomingAgendas = (data.agenda || []).filter((a) => a && a.status !== 'Selesai').slice(0, 4);
+  const upcomingAgendas = visibleAgendas.filter((a) => a && a.status !== 'Selesai').slice(0, 4);
   const agendaStatusTabs: Array<'Semua' | Agenda['status']> = [
     'Semua',
     'Pendaftaran Dibuka',
@@ -3637,7 +3720,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                         tickets: matchedAgendaHistory
                           .map((p) => {
                             const pAcara = String(p?.acara || '').trim().toLowerCase();
-                            const ev = (data.agenda || []).find(
+                            const ev = visibleAgendas.find(
                               (a) => String(a?.nama || '').trim().toLowerCase() === pAcara
                             );
                             return ev ? { agenda: ev, peserta: p } : null;
@@ -3786,7 +3869,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
         >
           <MemberAspirasiSubView
             profile={activeProfile}
-            agendas={data.agenda || []}
+            agendas={visibleAgendas}
             isGuestPreview={isGuestPreview}
             onNotify={onNotify}
           />
@@ -5152,7 +5235,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
       {/* Main Content Area */}
       <main
         ref={mainScrollRef}
-        className="mref-canvas relative z-10 flex-1 min-w-0 h-full overflow-y-auto overscroll-y-contain"
+        className="mref-canvas relative z-10 flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden overscroll-y-contain [container-type:inline-size]"
       >
         <div
           className={`w-full max-w-[1220px] mx-auto px-4 sm:px-6 ${
@@ -5250,6 +5333,11 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                 setProfileSubView('aspirasi');
                 setActiveTab('profil');
               }}
+              onOpenDownloadApp={(platform) => {
+                setDownloadInitialPlatform(platform);
+                setIsDownloadModalOpen(true);
+              }}
+              contactEmail={data.pengaturanAgenda.emailAdmin}
               onNotify={onNotify}
               headerRight={headerActionButtons}
               previewViewport={previewViewport}
@@ -5265,7 +5353,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                     Agenda
                   </h1>
                   <p className="text-xs mref-muted mt-0.5 hidden sm:block tabular-nums">
-                    {filteredAgendas.length} dari {(data.agenda || []).length} kegiatan Pramuka · Ikuti kegiatan untuk poin Tk. Kwartir &amp; Tk. Ambalan
+                    {filteredAgendas.length} dari {visibleAgendas.length} kegiatan Pramuka · Ikuti kegiatan untuk poin Tk. Kwartir &amp; Tk. Ambalan
                   </p>
                 </div>
                 {headerActionButtons}
@@ -5326,10 +5414,10 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
 
               {showAgendaCalendar && (
                 <MemberAgendaCalendarPanel
-                  agendas={data.agenda || []}
+                  agendas={visibleAgendas}
                   registeredAgendaIds={
                     new Set(
-                      (data.agenda || [])
+                      visibleAgendas
                         .filter((ev) => Boolean(findMemberTicketForAgenda(ev)))
                         .map((ev) => ev.id)
                     )
@@ -5390,6 +5478,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       level === 'Ambalan'
                         ? ACTIVITY_POINT_RULES.AGENDA_AMBALAN_CHECKIN
                         : ACTIVITY_POINT_RULES.AGENDA_KWARTIR_CHECKIN;
+                    const visMeta = getAgendaVisibilityMeta(ev);
                     return (
                       <article
                         key={ev.id}
@@ -5417,6 +5506,23 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                                   <Star className="w-2.5 h-2.5 mref-star-gold shrink-0" />
                                   <span>+{joinPts}/{checkinPts} Poin</span>
                                 </span>
+                                {visMeta.visibility !== 'semua' && (
+                                  <span
+                                    title={visMeta.label}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                                      visMeta.visibility === 'anggota'
+                                        ? 'bg-sky-500/12 text-sky-700'
+                                        : 'bg-rose-500/15 text-rose-700'
+                                    }`}
+                                  >
+                                    {visMeta.visibility === 'anggota' ? (
+                                      <Users className="w-2.5 h-2.5 shrink-0" />
+                                    ) : (
+                                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                                    )}
+                                    <span className="truncate max-w-[150px]">{visMeta.shortLabel}</span>
+                                  </span>
+                                )}
                                 <span
                                   className={
                                     ev.status === 'Pendaftaran Dibuka'
@@ -6246,7 +6352,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-[#8E8E93]">Total Agenda</span>
-              <span className="font-semibold text-white tabular-nums">{(data.agenda || []).length}</span>
+              <span className="font-semibold text-white tabular-nums">{visibleAgendas.length}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-[#8E8E93]">Semboyan</span>
@@ -6332,7 +6438,49 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
                       : 'Belum Cek-In'}
                 </span>
               </div>
+
+              {(selectedTicketModal.agenda.sesiDaftar || []).length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <div className="text-[11px] font-semibold text-[#8E8E93]">
+                    Progres Presensi Multi-Sesi
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(selectedTicketModal.agenda.sesiDaftar || []).map((sesi) => {
+                      const jam = selectedTicketModal.peserta.sesiCheckin?.[sesi];
+                      return (
+                        <span
+                          key={sesi}
+                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
+                            jam
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-[#AEAEB2]'
+                          }`}
+                        >
+                          {jam ? `✓ ${sesi} (${jam})` : `○ ${sesi}`}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const url = buildVerificationQrUrl(selectedTicketModal.peserta.kodeTiket);
+                try {
+                  await navigator.clipboard.writeText(url);
+                  onNotify('Tautan verifikasi keaslian tiket/sertifikat disalin.', 'success');
+                } catch {
+                  onNotify(url, 'info');
+                }
+              }}
+              className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5 text-rose-300" />
+              <span>Salin Link Verifikasi Keaslian QR</span>
+            </button>
 
             {selectedTicketModal.peserta.checkin && (
               <button

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'sipram-pwa-v2';
+const CACHE_VERSION = 'sipram-pwa-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -82,6 +82,33 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'SIPRAM Pramuka',
+    body: 'Ada pembaruan kegiatan atau pengumuman terbaru.',
+    url: '/?app=anggota',
+    tag: 'sipram-push',
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    }
+  } catch {
+    const text = event.data ? event.data.text() : '';
+    if (text) payload.body = text;
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: payload.tag || 'sipram-push',
+      data: { url: payload.url || '/?app=anggota' },
+    })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

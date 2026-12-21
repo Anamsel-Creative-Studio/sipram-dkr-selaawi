@@ -47,6 +47,7 @@ function shouldBypassLoginInAiStudio(): boolean {
   if (
     isPublicRegistrationRoute() ||
     isPublicOrgRegistrationRoute() ||
+    isPublicWebsiteRoute() ||
     isMemberAppQueryRoute() ||
     isOrgAppQueryRoute()
   ) {
@@ -72,6 +73,7 @@ function createAiStudioPreviewSession(): AuthSession {
 function getInitialShouldLoadCollections(): boolean {
   if (typeof window === 'undefined') return false;
   if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
+  if (isPublicWebsiteRoute() || Boolean(getVerificationQueryCode())) return true;
   if (shouldBypassLoginInAiStudio()) return true;
   if (isMemberAppQueryRoute() || isOrgAppQueryRoute()) return true;
   const params = new URLSearchParams(window.location.search);
@@ -159,6 +161,16 @@ const PublicOrgFormView = lazy(() =>
     default: m.PublicOrgFormView,
   }))
 );
+const KelolaWebsiteSection = lazy(() =>
+  import('./components/kelola/KelolaWebsiteSection').then((m) => ({
+    default: m.KelolaWebsiteSection,
+  }))
+);
+const PublicVerifyDocModal = lazy(() =>
+  import('./components/PublicVerifyDocModal').then((m) => ({
+    default: m.PublicVerifyDocModal,
+  }))
+);
 import {
   AccountType,
   CheckInResult,
@@ -178,10 +190,14 @@ import {
 } from './utils/accessControl';
 import { findKtaProfileByCode, parseQrCodePayload } from './utils/ktaQrUtils';
 import {
+  getPublicWebsiteInitialPage,
+  getVerificationQueryCode,
   isMemberAppQueryRoute,
   isOrgAppQueryRoute,
   isPublicOrgRegistrationRoute,
   isPublicRegistrationRoute,
+  isPublicWebsiteRoute,
+  PublicWebsitePageParam,
 } from './utils/publicRouteUtils';
 
 export default function App() {
@@ -232,10 +248,14 @@ export default function App() {
     addAgenda,
     updateAgenda,
     deleteAgenda,
+    addRencanaKegiatan,
+    updateRencanaKegiatan,
+    deleteRencanaKegiatan,
     addBerita,
     updateBerita,
     deleteBerita,
     addPesertaAgenda,
+    addTamuAgenda,
     markPesertaAgendaIzin,
     deletePesertaAgenda,
     addSurat,
@@ -258,6 +278,7 @@ export default function App() {
     deleteTransaksiKeuangan,
     checkInByTicketCode,
     undoCheckIn,
+    setAuditActor,
     updatePengaturan,
     importFullBackup,
     resetToSeedData,
@@ -288,6 +309,16 @@ export default function App() {
   const [isPublicFormRoute, setIsPublicFormRoute] = useState<boolean>(() => isPublicRegistrationRoute());
   const [isPublicOrgFormRoute, setIsPublicOrgFormRoute] = useState<boolean>(() =>
     isPublicOrgRegistrationRoute()
+  );
+  const [isPublicWebsite, setIsPublicWebsite] = useState<boolean>(() => isPublicWebsiteRoute());
+  const [publicWebsiteInitialPage, setPublicWebsiteInitialPage] = useState<PublicWebsitePageParam>(
+    () => getPublicWebsiteInitialPage()
+  );
+  const [verifyDocState, setVerifyDocState] = useState<{ open: boolean; code: string | null }>(
+    () => {
+      const code = getVerificationQueryCode();
+      return { open: Boolean(code), code };
+    }
   );
   const [isPreviewingPublicForm, setIsPreviewingPublicForm] = useState(false);
   const [isPreviewingMemberApp, setIsPreviewingMemberApp] = useState(false);
@@ -330,7 +361,9 @@ export default function App() {
   const [forceOrgPortal, setForceOrgPortal] = useState<boolean>(() => isOrgAppQueryRoute());
   const [isOrgAppMode, setIsOrgAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
+    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute() || isPublicWebsiteRoute()) {
+      return false;
+    }
     if (isOrgAppQueryRoute()) return true;
     try {
       return localStorage.getItem('sipramuka_portal_mode') === 'org';
@@ -340,8 +373,10 @@ export default function App() {
   });
   const [isMemberAppMode, setIsMemberAppMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    // CRITICAL: Jika rute formulir publik diakses, jangan masuk ke mode aplikasi anggota atau portal login
-    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute()) return false;
+    // CRITICAL: Jika rute formulir atau website publik diakses, jangan masuk ke mode aplikasi anggota atau portal login
+    if (isPublicRegistrationRoute() || isPublicOrgRegistrationRoute() || isPublicWebsiteRoute()) {
+      return false;
+    }
     if (isOrgAppQueryRoute()) return false;
     if (isMemberAppQueryRoute()) {
       return true;
@@ -367,6 +402,8 @@ export default function App() {
       firebaseUser ||
       isMemberAppMode ||
       isOrgAppMode ||
+      isPublicWebsite ||
+      verifyDocState.open ||
       isPreviewingMemberApp ||
       isPreviewingOrgApp ||
       pendingKtaLinkCode ||
@@ -381,6 +418,8 @@ export default function App() {
     firebaseUser,
     isMemberAppMode,
     isOrgAppMode,
+    isPublicWebsite,
+    verifyDocState.open,
     isPreviewingMemberApp,
     isPreviewingOrgApp,
     pendingKtaLinkCode,
@@ -388,14 +427,23 @@ export default function App() {
     ktaPopupState,
   ]);
 
-  // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau tautan ?app=anggota / ?app=organisasi langsung membuka halaman yang tepat
+  // Reaktif terhadap perubahan URL (popstate/hashchange) agar scan QR atau tautan ?app=anggota / ?app=organisasi / ?website=1 / ?verif= langsung membuka halaman yang tepat
   useEffect(() => {
     const handleUrlChange = () => {
       const isPublic = isPublicRegistrationRoute();
       const isPublicOrg = isPublicOrgRegistrationRoute();
+      const isWebsite = isPublicWebsiteRoute();
+      const verifCode = getVerificationQueryCode();
       setIsPublicFormRoute(isPublic);
       setIsPublicOrgFormRoute(isPublicOrg);
-      if (isPublic || isPublicOrg) {
+      setIsPublicWebsite(isWebsite);
+      if (isWebsite) {
+        setPublicWebsiteInitialPage(getPublicWebsiteInitialPage());
+      }
+      if (verifCode) {
+        setVerifyDocState({ open: true, code: verifCode });
+      }
+      if (isPublic || isPublicOrg || isWebsite) {
         setIsMemberAppMode(false);
         setForceMemberPortal(false);
         setIsOrgAppMode(false);
@@ -959,6 +1007,18 @@ export default function App() {
   }, [memberAuthToken, addToast]);
 
   const effectiveMemberProfile = memberProfile ?? credentialMemberProfile;
+
+  useEffect(() => {
+    if (authSession) {
+      setAuditActor(authSession.username || 'Administrator', authSession.role || 'Admin Utama');
+    } else if (isOrgAppMode && effectiveMemberProfile) {
+      setAuditActor(effectiveMemberProfile.ambalan || effectiveMemberProfile.nama, 'Organisasi');
+    } else if (isMemberAppMode && effectiveMemberProfile) {
+      setAuditActor(effectiveMemberProfile.nama, 'Anggota');
+    } else {
+      setAuditActor('Publik / Sistem', 'Publik');
+    }
+  }, [authSession, isOrgAppMode, isMemberAppMode, effectiveMemberProfile, setAuditActor]);
 
   // Sync latest role & permissions from server when navigating or focusing window
   useEffect(() => {
@@ -1540,6 +1600,27 @@ export default function App() {
     },
     [activePermissions.canDelete, deleteAgenda, denyPermission]
   );
+  const guardedAddRencanaKegiatan = useCallback(
+    (payload: Parameters<typeof addRencanaKegiatan>[0]) => {
+      if (!activePermissions.canCreate) return denyPermission('menambah rencana kegiatan');
+      addRencanaKegiatan(payload);
+    },
+    [activePermissions.canCreate, addRencanaKegiatan, denyPermission]
+  );
+  const guardedUpdateRencanaKegiatan = useCallback(
+    (id: number, updates: Parameters<typeof updateRencanaKegiatan>[1]) => {
+      if (!activePermissions.canEdit) return denyPermission('mengubah rencana kegiatan');
+      updateRencanaKegiatan(id, updates);
+    },
+    [activePermissions.canEdit, updateRencanaKegiatan, denyPermission]
+  );
+  const guardedDeleteRencanaKegiatan = useCallback(
+    (id: number) => {
+      if (!activePermissions.canDelete) return denyPermission('menghapus rencana kegiatan');
+      deleteRencanaKegiatan(id);
+    },
+    [activePermissions.canDelete, deleteRencanaKegiatan, denyPermission]
+  );
   const guardedAddBerita = useCallback(
     (payload: Parameters<typeof addBerita>[0]) => {
       if (!activePermissions.canCreate) return denyPermission('menambah berita anggota');
@@ -1567,6 +1648,16 @@ export default function App() {
       addPesertaAgenda(payload);
     },
     [activePermissions.canCreate, addPesertaAgenda, denyPermission]
+  );
+  const guardedAddTamuAgenda = useCallback(
+    (payload: Parameters<typeof addTamuAgenda>[0]) => {
+      if (!activePermissions.canCreate) {
+        denyPermission('mencatat buku tamu atau pembina agenda');
+        throw new Error('Tidak memiliki izin menambah tamu agenda.');
+      }
+      return addTamuAgenda(payload);
+    },
+    [activePermissions.canCreate, addTamuAgenda, denyPermission]
   );
   const guardedDeletePeserta = useCallback(
     (id: number) => {
@@ -1774,6 +1865,93 @@ export default function App() {
     );
   }
 
+  if (isPublicWebsite) {
+    if (isInitialLoading) {
+      return renderSplashFallback(false);
+    }
+    const closeVerifyModalFromWebsite = () => {
+      setVerifyDocState({ open: false, code: null });
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('verif') || params.has('verify')) {
+          params.delete('verif');
+          params.delete('verify');
+          const qs = params.toString();
+          window.history.replaceState(
+            {},
+            '',
+            qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+          );
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    };
+    return (
+      <Suspense fallback={renderSplashFallback(false)}>
+        <KelolaWebsiteSection
+          data={data}
+          themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+          publicMode={true}
+          initialPage={publicWebsiteInitialPage}
+          onOpenBeritaManager={() => undefined}
+          onOpenMemberApp={(tab) => {
+            setIsPublicWebsite(false);
+            setPreferredLoginRole('anggota');
+            try {
+              localStorage.setItem('sipramuka_portal_mode', 'member');
+              window.history.pushState({}, '', `${window.location.pathname}?app=anggota`);
+            } catch {
+              // Ignore storage/history restrictions
+            }
+            setForceMemberPortal(true);
+            setIsMemberAppMode(true);
+            if (tab) setPreviewInitialTab(tab);
+          }}
+          onOpenRegisterAnggota={() => {
+            setIsPublicWebsite(false);
+            setIsPublicOrgFormRoute(false);
+            setIsPublicFormRoute(true);
+            try {
+              window.history.pushState({}, '', `${window.location.pathname}?formulir=dkr-selaawi`);
+            } catch {
+              // Ignore history restrictions
+            }
+          }}
+          onOpenLogin={() => {
+            setIsPublicWebsite(false);
+            try {
+              window.history.replaceState({}, '', '/');
+            } catch {
+              // Ignore history restrictions
+            }
+          }}
+          onOpenVerifyDoc={() => setVerifyDocState({ open: true, code: '' })}
+          onNotify={addToast}
+        />
+        {verifyDocState.open && (
+          <Suspense fallback={null}>
+            <PublicVerifyDocModal
+              isOpen={verifyDocState.open}
+              initialCode={verifyDocState.code}
+              data={data}
+              isLightMode={data.pengaturanAgenda.themeMode === 'light'}
+              onClose={closeVerifyModalFromWebsite}
+            />
+          </Suspense>
+        )}
+        <Suspense fallback={null}>
+          <PWAInstallBanner
+            pwaInstall={pwaInstall}
+            themeMode={data.pengaturanAgenda.themeMode === 'light' ? 'light' : 'dark'}
+            onNotify={addToast}
+          />
+        </Suspense>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </Suspense>
+    );
+  }
+
   const shouldShowOrgApp =
     isPreviewingOrgApp ||
     ((!authSession || forceOrgPortal) && isOrgAppMode && Boolean(effectiveMemberProfile));
@@ -1823,6 +2001,17 @@ export default function App() {
             setIsMemberAppMode(false);
             setIsOrgAppMode(false);
           }}
+          onOpenPublicWebsite={() => {
+            try {
+              window.history.pushState({}, '', `${window.location.pathname}?website=1`);
+            } catch {
+              // Ignore history restrictions
+            }
+            setIsPublicWebsite(true);
+            setIsMemberAppMode(false);
+            setIsOrgAppMode(false);
+          }}
+          onOpenVerifyDoc={() => setVerifyDocState({ open: true, code: '' })}
           onMemberAuthenticated={(session) => {
             setPreferredLoginRole(null);
             handleMemberAuthenticated(session);
@@ -1858,6 +2047,34 @@ export default function App() {
             addToast(`Selamat datang, ${session.username}!`, 'success');
           }}
         />
+        {verifyDocState.open && (
+          <Suspense fallback={null}>
+            <PublicVerifyDocModal
+              isOpen={verifyDocState.open}
+              initialCode={verifyDocState.code}
+              data={data}
+              isLightMode={data.pengaturanAgenda.themeMode === 'light'}
+              onClose={() => {
+                setVerifyDocState({ open: false, code: null });
+                try {
+                  const params = new URLSearchParams(window.location.search);
+                  if (params.has('verif') || params.has('verify')) {
+                    params.delete('verif');
+                    params.delete('verify');
+                    const qs = params.toString();
+                    window.history.replaceState(
+                      {},
+                      '',
+                      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+                    );
+                  }
+                } catch {
+                  // Ignore history restrictions
+                }
+              }}
+            />
+          </Suspense>
+        )}
         {Boolean(ktaPopupState) && (
           <Suspense fallback={null}>
             <KtaInfoPopupModal
@@ -1914,7 +2131,12 @@ export default function App() {
             }
           }}
           onUpdatePartisipanKarier={updatePartisipanKarier}
+          onAddPeminjamanInventaris={addPeminjamanInventaris}
           onUpdatePeminjamanInventaris={updatePeminjamanInventaris}
+          onAddRencanaKegiatan={addRencanaKegiatan}
+          onUpdateRencanaKegiatan={updateRencanaKegiatan}
+          onDeleteRencanaKegiatan={deleteRencanaKegiatan}
+          onAddTamuAgenda={addTamuAgenda}
           onCheckInByCode={checkInByTicketCode}
           onUndoCheckIn={undoCheckIn}
           onLogout={async () => {
@@ -2154,6 +2376,8 @@ export default function App() {
                 onOpenAnnouncementSettings={() =>
                   handleNavigate('kelola-aplikasi', 'pengaturan-aplikasi')
                 }
+                onNotify={addToast}
+                onUpdatePengaturan={guardedUpdatePengaturan}
               />
             )}
 
@@ -2179,6 +2403,7 @@ export default function App() {
                     onAddBerita={guardedAddBerita}
                     onUpdateBerita={guardedUpdateBerita}
                     onDeleteBerita={guardedDeleteBerita}
+                    onNotify={addToast}
                   />
                 )}
 
@@ -2240,12 +2465,14 @@ export default function App() {
                   activeSubmenu={activeSubmenu}
                   data={data}
                   permissions={activePermissions}
+                  pengujiName={authSession.username || data.pengaturanAgenda.namaAdmin}
                   onAddDiklat={guardedAddDiklat}
                   onUpdateDiklat={guardedUpdateDiklat}
                   onDeleteDiklat={guardedDeleteDiklat}
                   onAddPartisipan={guardedAddPartisipan}
                   onUpdatePartisipan={guardedUpdatePartisipan}
                   onDeletePartisipan={guardedDeletePartisipan}
+                  onUpdateAnggota={guardedUpdateAnggota}
                   onNotify={addToast}
                 />
               )}
@@ -2310,7 +2537,9 @@ export default function App() {
                 onAddAgenda={guardedAddAgenda}
                 onUpdateAgenda={guardedUpdateAgenda}
                 onDeleteAgenda={guardedDeleteAgenda}
+                onUpdateRencanaKegiatan={guardedUpdateRencanaKegiatan}
                 onAddPeserta={guardedAddPeserta}
+                onAddTamuAgenda={guardedAddTamuAgenda}
                 onDeletePeserta={guardedDeletePeserta}
                 onCheckInByCode={checkInByTicketCode}
                 onUndoCheckIn={undoCheckIn}
@@ -2374,6 +2603,9 @@ export default function App() {
                 onAddPartisipanKarier={guardedAddPartisipan}
                 onUpdatePartisipanKarier={guardedUpdatePartisipan}
                 onUpdatePeminjamanInventaris={guardedUpdatePeminjamanInventaris}
+                onAddRencanaKegiatan={guardedAddRencanaKegiatan}
+                onUpdateRencanaKegiatan={guardedUpdateRencanaKegiatan}
+                onDeleteRencanaKegiatan={guardedDeleteRencanaKegiatan}
                 onAddPesertaAgenda={addPesertaAgenda}
                 onMarkPesertaIzin={markPesertaAgendaIzin}
                 onUpdatePengaturan={guardedUpdatePengaturan}
@@ -2423,6 +2655,35 @@ export default function App() {
             allowedMenus={authSession.allowedMenus}
             onClose={() => setIsHelpOpen(false)}
             onNavigate={handleNavigate}
+          />
+        </Suspense>
+      )}
+
+      {verifyDocState.open && (
+        <Suspense fallback={null}>
+          <PublicVerifyDocModal
+            isOpen={verifyDocState.open}
+            initialCode={verifyDocState.code}
+            data={data}
+            isLightMode={data.pengaturanAgenda.themeMode === 'light'}
+            onClose={() => {
+              setVerifyDocState({ open: false, code: null });
+              try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.has('verif') || params.has('verify')) {
+                  params.delete('verif');
+                  params.delete('verify');
+                  const qs = params.toString();
+                  window.history.replaceState(
+                    {},
+                    '',
+                    qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+                  );
+                }
+              } catch {
+                // Ignore history restrictions
+              }
+            }}
           />
         </Suspense>
       )}

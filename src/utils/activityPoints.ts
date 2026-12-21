@@ -33,6 +33,8 @@ export const ACTIVITY_POINT_RULES = {
   KARIER_COMPLETED_BONUS: 15,
   DIKLAT_BASE: 20,
   DIKLAT_LULUS_BONUS: 10,
+  RENCANA_ORGANISASI_VERIFIED: 30,
+  RENCANA_PARTISIPASI_VERIFIED: 40,
 } as const;
 
 export function resolveAgendaLevel(agenda?: Pick<Agenda, 'tingkatKegiatan'> | null): 'Ambalan' | 'Kwartir' {
@@ -219,6 +221,8 @@ export interface AmbalanLeaderboardEntry {
   memberPoints: number;
   ambalanAccountCount: number;
   hasAmbalanAccount: boolean;
+  rencanaVerifiedCount?: number;
+  rencanaPoints?: number;
 }
 
 function normalizeText(value?: unknown): string {
@@ -442,6 +446,8 @@ export function buildAmbalanLeaderboard(
       memberCount: number;
       memberPoints: number;
       ambalanAccountCount: number;
+      rencanaVerifiedCount: number;
+      rencanaPoints: number;
     }
   >();
 
@@ -460,6 +466,8 @@ export function buildAmbalanLeaderboard(
         memberCount: 0,
         memberPoints: 0,
         ambalanAccountCount: 0,
+        rencanaVerifiedCount: 0,
+        rencanaPoints: 0,
       };
       map.set(key, bucket);
     } else if (!bucket.pangkalan && cleanPangkalan) {
@@ -513,10 +521,30 @@ export function buildAmbalanLeaderboard(
     }
   }
 
+  // Count ONLY verified Rencana Kegiatan that include real proof link/photo & verification timestamp (anti-farming)
+  const rencanaList = Array.isArray(data?.rencanaKegiatan) ? data.rencanaKegiatan.filter(Boolean) : [];
+  for (const rk of rencanaList) {
+    if (
+      rk.status === 'Terverifikasi' &&
+      Boolean(rk.verifiedAt) &&
+      Boolean(rk.buktiTautan || rk.buktiFotoUrl) &&
+      typeof rk.organisasiNama === 'string' &&
+      rk.organisasiNama.trim()
+    ) {
+      const bucket = ensureBucket(rk.organisasiNama);
+      const pts = Math.max(0, Number(rk.poinDiberikan ?? 0));
+      bucket.rencanaVerifiedCount += 1;
+      bucket.rencanaPoints += pts;
+    }
+  }
+
   const rows = Array.from(map.values())
     .map((b) => {
       const beritaPoints = b.beritaCount * ACTIVITY_POINT_RULES.PUBLISH_BERITA_AMBALAN;
-      const totalPoints = Math.max(0, beritaPoints + b.bonusUnitPoints + b.memberPoints);
+      const totalPoints = Math.max(
+        0,
+        beritaPoints + b.bonusUnitPoints + b.memberPoints + b.rencanaPoints
+      );
       return {
         nama: b.nama,
         pangkalan: b.pangkalan,
@@ -528,6 +556,8 @@ export function buildAmbalanLeaderboard(
         memberPoints: b.memberPoints,
         ambalanAccountCount: b.ambalanAccountCount,
         hasAmbalanAccount: b.ambalanAccountCount > 0,
+        rencanaVerifiedCount: b.rencanaVerifiedCount,
+        rencanaPoints: b.rencanaPoints,
       };
     })
     .filter(

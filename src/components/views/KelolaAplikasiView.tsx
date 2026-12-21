@@ -41,6 +41,7 @@ import {
   PeminjamanInventaris,
   PengaturanAgenda,
   PesertaAgenda,
+  RencanaKegiatan,
   SipramukaData,
   SubmenuId,
   UserPermissions,
@@ -55,6 +56,7 @@ import { compressImageDataUrlForFirestore } from '../../utils/firestoreSync';
 import { deleteMemberAccount, saveMemberAccount } from '../../utils/memberAuthSync';
 import { KelolaPengaturanSection } from '../kelola/KelolaPengaturanSection';
 import { KelolaUserSection } from '../kelola/KelolaUserSection';
+import { KelolaWebsiteSection } from '../kelola/KelolaWebsiteSection';
 import { Modal } from '../Modal';
 import { MemberAppView, MemberTabId } from './MemberAppView';
 import { OrgAppView } from './OrgAppView';
@@ -95,6 +97,9 @@ interface KelolaAplikasiViewProps {
   onAddPartisipanKarier?: (payload: Omit<PartisipanKarier, 'id'>) => void;
   onUpdatePartisipanKarier?: (id: number, updates: Partial<PartisipanKarier>) => void;
   onUpdatePeminjamanInventaris?: (id: number, updates: Partial<PeminjamanInventaris>) => void;
+  onAddRencanaKegiatan?: (payload: Omit<RencanaKegiatan, 'id'>) => void;
+  onUpdateRencanaKegiatan?: (id: number, updates: Partial<RencanaKegiatan>) => void;
+  onDeleteRencanaKegiatan?: (id: number) => void;
   onAddPesertaAgenda?: (
     payload: Omit<PesertaAgenda, 'id' | 'kodeTiket' | 'checkin' | 'waktuCheckin'> & {
       kodeTiket?: string;
@@ -168,6 +173,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   onAddPartisipanKarier,
   onUpdatePartisipanKarier,
   onUpdatePeminjamanInventaris,
+  onAddRencanaKegiatan,
+  onUpdateRencanaKegiatan,
+  onDeleteRencanaKegiatan,
   onAddPesertaAgenda,
   onMarkPesertaIzin,
   onUpdatePengaturan,
@@ -181,15 +189,18 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
   const activeTab:
     | 'aplikasi-anggota'
     | 'aplikasi-organisasi'
+    | 'website-aplikasi'
     | 'kelola-user'
     | 'pengaturan-aplikasi' =
     activeSubmenu === 'aplikasi-organisasi'
       ? 'aplikasi-organisasi'
-      : activeSubmenu === 'kelola-user'
-        ? 'kelola-user'
-        : activeSubmenu === 'pengaturan-aplikasi'
-          ? 'pengaturan-aplikasi'
-          : 'aplikasi-anggota';
+      : activeSubmenu === 'website-aplikasi'
+        ? 'website-aplikasi'
+        : activeSubmenu === 'kelola-user'
+          ? 'kelola-user'
+          : activeSubmenu === 'pengaturan-aplikasi'
+            ? 'pengaturan-aplikasi'
+            : 'aplikasi-anggota';
 
   const embeddedInitialTab = mapSubmenuToMemberTab(activeSubmenu);
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>(
@@ -1307,6 +1318,9 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
             onUpdateAnggota={onUpdateAnggota}
             onUpdatePartisipanKarier={onUpdatePartisipanKarier}
             onUpdatePeminjamanInventaris={onUpdatePeminjamanInventaris}
+            onAddRencanaKegiatan={onAddRencanaKegiatan}
+            onUpdateRencanaKegiatan={onUpdateRencanaKegiatan}
+            onDeleteRencanaKegiatan={onDeleteRencanaKegiatan}
             onCheckInByCode={onCheckInByCode}
             onUndoCheckIn={onUndoCheckIn}
             onExitToLogin={() => onSelectSubmenu('pengaturan-aplikasi')}
@@ -1316,7 +1330,20 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({
       )}
 
       {/* =========================================================
-          SUBMENU 3: KELOLA USER
+          SUBMENU 3: WEBSITE RESMI
+         ========================================================= */}
+      {activeTab === 'website-aplikasi' && (
+        <KelolaWebsiteSection
+          data={data}
+          themeMode={themeMode}
+          onOpenBeritaManager={() => setIsBeritaManagerOpen(true)}
+          onOpenMemberApp={(tab) => onOpenMemberApp({ tab: tab || 'beranda' })}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* =========================================================
+          SUBMENU 4: KELOLA USER
          ========================================================= */}
       {activeTab === 'kelola-user' && (
         <KelolaUserSection

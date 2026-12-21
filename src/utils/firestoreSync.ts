@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   query,
@@ -11,12 +12,84 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  auth,
   DATA_COLLECTION_KEYS,
   DataCollectionKey,
   db,
   FIRESTORE_COLLECTIONS,
 } from '../lib/firebase';
 import { DokumenKegiatan, PengaturanAgenda, SipramukaData, SuratMenyurat } from '../types/sipramuka';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId: string | undefined;
+    email: string | null | undefined;
+    emailVerified: boolean | undefined;
+    isAnonymous: boolean | undefined;
+    tenantId: string | null | undefined;
+    providerInfo: Array<{
+      providerId: string;
+      displayName: string | null;
+      email: string | null;
+      photoUrl: string | null;
+    }>;
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): FirestoreErrorInfo {
+  const user = auth?.currentUser;
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: user?.uid,
+      email: user?.email,
+      emailVerified: user?.emailVerified,
+      isAnonymous: user?.isAnonymous,
+      tenantId: user?.tenantId,
+      providerInfo:
+        user?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          displayName: provider.displayName,
+          email: provider.email,
+          photoUrl: provider.photoURL,
+        })) ?? [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error:', JSON.stringify(errInfo));
+  return errInfo;
+}
+
+export async function testFirestoreConnection(): Promise<boolean> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn('FirestoreSync: Firebase client appears offline.');
+      return false;
+    }
+    handleFirestoreError(error, OperationType.GET, 'test/connection');
+    return false;
+  }
+}
 
 const MAX_FIRESTORE_STRING_BYTES = 850_000;
 const SURAT_CHUNKS_COLLECTION = 'suratLampiranChunks';
@@ -441,6 +514,8 @@ export async function fetchAllFromFirestoreOnce(
       iuranAnggota: [],
       anggaranKegiatan: [],
       transaksiKeuangan: [],
+      rencanaKegiatan: [],
+      auditLogs: [],
       pengaturanAgenda: fallbackSettings,
       lastSyncedAt: new Date().toISOString(),
     };

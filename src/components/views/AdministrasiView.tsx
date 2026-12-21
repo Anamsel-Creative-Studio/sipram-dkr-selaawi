@@ -25,6 +25,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   DokumenKegiatan,
   JenisDokumenKegiatan,
@@ -43,7 +44,9 @@ import {
   loadDokumenLampiranChunksFromFirestore,
   loadSuratLampiranChunksFromFirestore,
 } from '../../utils/firestoreSync';
+import { buildVerificationQrUrl } from '../../utils/publicRouteUtils';
 import { Modal } from '../Modal';
+import { OfficialReportModal } from '../OfficialReportModal';
 
 interface AdministrasiViewProps {
   activeSubmenu: SubmenuId;
@@ -160,6 +163,8 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
     label: string;
     onConfirm: () => void;
   } | null>(null);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [qrSuratTarget, setQrSuratTarget] = useState<SuratMenyurat | null>(null);
 
   // ==================== 1. SURAT MASUK & KELUAR STATE ====================
   const [suratSearch, setSuratSearch] = useState('');
@@ -624,16 +629,27 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
               </div>
             </div>
 
-            {canCreate && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={openCreateSurat}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                onClick={() => setReportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-[#E5CDD5] transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
-                <span>Catat Surat Baru</span>
+                <FileText className="w-3.5 h-3.5 text-amber-300" />
+                <span>Laporan Resmi</span>
               </button>
-            )}
+
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={openCreateSurat}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Catat Surat Baru</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {filteredSurat.length === 0 ? (
@@ -708,22 +724,32 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
                           {item.pengirimTujuan}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          {item.lampiranDataUrl ||
-                          (item.lampiranChunkCount && item.lampiranChunkCount > 0) ? (
+                          <div className="flex items-center gap-1.5">
+                            {item.lampiranDataUrl ||
+                            (item.lampiranChunkCount && item.lampiranChunkCount > 0) ? (
+                              <button
+                                type="button"
+                                disabled={loadingSuratPdfId === item.id}
+                                onClick={() => void handlePreviewSuratPdf(item)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-rose-200 transition-colors whitespace-nowrap disabled:opacity-60"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>
+                                  {loadingSuratPdfId === item.id ? 'Memuat...' : 'Lihat PDF'}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="text-xs text-[#9C7683]">Belum diunggah</span>
+                            )}
                             <button
                               type="button"
-                              disabled={loadingSuratPdfId === item.id}
-                              onClick={() => void handlePreviewSuratPdf(item)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-rose-200 transition-colors whitespace-nowrap disabled:opacity-60"
+                              onClick={() => setQrSuratTarget(item)}
+                              title="QR Verifikasi Keaslian Surat"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-semibold text-emerald-300 transition-colors cursor-pointer"
                             >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>
-                                {loadingSuratPdfId === item.id ? 'Memuat...' : 'Lihat PDF'}
-                              </span>
+                              <span>QR</span>
                             </button>
-                          ) : (
-                            <span className="text-xs text-[#9C7683]">Belum diunggah</span>
-                          )}
+                          </div>
                         </td>
                         {(canEdit || canDelete) && (
                           <td className="py-3.5 px-4 whitespace-nowrap text-right">
@@ -2091,6 +2117,69 @@ export const AdministrasiView: React.FC<AdministrasiViewProps> = ({
           </div>
         )}
       </Modal>
+
+      <Modal
+        isOpen={Boolean(qrSuratTarget)}
+        title="QR Verifikasi Keaslian Surat"
+        subtitle={qrSuratTarget ? `${qrSuratTarget.nomorSurat} · ${qrSuratTarget.perihal}` : undefined}
+        onClose={() => setQrSuratTarget(null)}
+        maxWidthClass="max-w-sm"
+      >
+        {qrSuratTarget && (
+          <div className="space-y-4 text-center text-sm">
+            <div className="inline-block p-4 rounded-2xl bg-white border border-slate-200 shadow">
+              <QRCodeSVG
+                value={buildVerificationQrUrl(qrSuratTarget.nomorSurat)}
+                size={180}
+                level="M"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="font-mono text-xs font-bold text-white">{qrSuratTarget.nomorSurat}</div>
+              <p className="text-xs text-[#B894A1]">
+                Pindai QR ini atau salin tautan verifikasi untuk membuktikan keaslian arsip surat di portal SIPRAM.
+              </p>
+              {qrSuratTarget.sifat === 'Rahasia' && (
+                <p className="text-[11px] text-amber-300">
+                  Surat bersifat Rahasia: halaman verifikasi publik hanya menampilkan status sah &amp; tanggal tanpa isi perihal.
+                </p>
+              )}
+            </div>
+            <div className="flex justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#4E2231] bg-[#16070C] hover:bg-[#2C101A] text-xs font-medium text-white cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak Label QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(buildVerificationQrUrl(qrSuratTarget.nomorSurat));
+                    onNotify?.('Tautan verifikasi QR surat disalin.', 'success');
+                  } catch {
+                    onNotify?.('Gagal menyalin tautan verifikasi.', 'error');
+                  }
+                }}
+                className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-[#800020] to-[#4C0519] text-white text-xs font-semibold cursor-pointer"
+              >
+                Salin Tautan
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <OfficialReportModal
+        isOpen={reportModalOpen}
+        initialTemplate="lpj"
+        data={data}
+        onClose={() => setReportModalOpen(false)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  FileText,
   MapPin,
   Newspaper,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Agenda, BeritaItem, MenuId, SipramukaData, SubmenuId } from '../../types/sipramuka';
 import { BeritaManagerModal } from '../BeritaManagerModal';
+import { OfficialReportModal } from '../OfficialReportModal';
 
 interface DashboardViewProps {
   activeSubmenu: SubmenuId;
@@ -23,6 +25,7 @@ interface DashboardViewProps {
   onAddBerita?: (payload: Omit<BeritaItem, 'id'>) => void;
   onUpdateBerita?: (id: number, updates: Partial<BeritaItem>) => void;
   onDeleteBerita?: (id: number) => void;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 function getGreeting(): string {
@@ -433,8 +436,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onAddBerita,
   onUpdateBerita,
   onDeleteBerita,
+  onNotify,
 }) => {
   const [isBeritaModalOpen, setIsBeritaModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const pengurusAktif = data.pengurus.filter((p) => p.status === 'Aktif');
   const anggotaAktif = data.anggota.filter((a) => a.status === 'Aktif');
   const ambalanList = data.organisasi.filter((o) => o.jenis.includes('Ambalan'));
@@ -839,6 +844,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>Kelola Berita Anggota</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/12 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Laporan Resmi</span>
+            </button>
           </div>
         </div>
 
@@ -1398,6 +1411,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onDeleteBerita={onDeleteBerita}
         />
       )}
+
+      <OfficialReportModal
+        isOpen={reportModalOpen}
+        initialTemplate="periodik"
+        data={data}
+        onClose={() => setReportModalOpen(false)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

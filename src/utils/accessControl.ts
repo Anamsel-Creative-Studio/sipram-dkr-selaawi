@@ -50,7 +50,7 @@ export const MANAGED_MENU_OPTIONS: Array<{
   {
     id: 'kelola-aplikasi',
     label: 'Menu Kelola Aplikasi',
-    submenusSummary: 'Aplikasi Anggota, Kelola User, Pengaturan',
+    submenusSummary: 'Aplikasi Anggota, Aplikasi Organisasi, Website, Kelola User, Pengaturan',
   },
 ];
 

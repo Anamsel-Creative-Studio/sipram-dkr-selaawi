@@ -90,6 +90,7 @@ export const MENU_STRUCTURE: MenuSection[] = [
     submenus: [
       { id: 'aplikasi-anggota', label: 'Aplikasi Anggota' },
       { id: 'aplikasi-organisasi', label: 'Aplikasi Organisasi' },
+      { id: 'website-aplikasi', label: 'Website' },
       { id: 'kelola-user', label: 'Kelola User' },
       { id: 'pengaturan-aplikasi', label: 'Pengaturan' },
     ],
@@ -976,6 +977,7 @@ export const INITIAL_SEED_DATA: SipramukaData = {
       buktiRef: 'INV-ATK-1203',
     },
   ],
+  rencanaKegiatan: [],
   pengaturanAgenda: {
     autoGenerateQR: true,
     wajibVerifikasiNTA: true,
