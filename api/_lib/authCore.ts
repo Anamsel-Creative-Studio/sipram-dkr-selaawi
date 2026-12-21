@@ -223,6 +223,9 @@ interface StoredMemberCredentialRecord {
   nama: string;
   salt: string;
   hash: string;
+  status?: 'Aktif' | 'Nonaktif';
+  activatedAt?: string;
+  mustChangePassword?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -246,6 +249,9 @@ interface MemberAccountDoc {
   updatedAt: string;
   authProvider: 'google' | 'credentials';
   accountRole?: 'anggota' | 'ambalan';
+  status?: 'Aktif' | 'Nonaktif';
+  activatedAt?: string;
+  mustChangePassword?: boolean;
 }
 
 export interface AuthRequestLike {
@@ -1176,10 +1182,28 @@ function resolveSafeAppOrigin(req: AuthRequestLike, candidateOrigin?: unknown): 
   return requestOrigin || 'https://sipram.app';
 }
 
+export function resolveMemberLoginUrl(req: AuthRequestLike, candidateOrigin?: unknown): string {
+  const envLoginUrl = readServerEnv(process.env.APP_LOGIN_URL);
+  if (envLoginUrl) {
+    try {
+      const parsed = new URL(envLoginUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.toString();
+      }
+    } catch {
+      // Ignore malformed APP_LOGIN_URL and fall back to derived app origin
+    }
+  }
+  const safeOrigin = resolveSafeAppOrigin(req, candidateOrigin);
+  return `${safeOrigin}/?app=anggota`;
+}
+
 async function findMemberCredentialByIdentifier(
   identifier: string
 ): Promise<StoredMemberCredentialRecord | null> {
-  const lower = identifier.trim().toLowerCase();
+  const trimmed = identifier.trim();
+  const lower = trimmed.toLowerCase();
+  const upper = trimmed.toUpperCase();
   if (!lower) return null;
 
   const colRef = collection(firestore, MEMBER_CREDENTIALS_COLLECTION);
@@ -1188,9 +1212,26 @@ async function findMemberCredentialByIdentifier(
     return byUsername.docs[0].data() as StoredMemberCredentialRecord;
   }
 
-  const byEmail = await getDocs(query(colRef, where('emailLower', '==', lower), limit(1)));
+  const byEmailLower = await getDocs(query(colRef, where('emailLower', '==', lower), limit(1)));
+  if (!byEmailLower.empty) {
+    return byEmailLower.docs[0].data() as StoredMemberCredentialRecord;
+  }
+
+  const byEmail = await getDocs(query(colRef, where('email', '==', lower), limit(1)));
   if (!byEmail.empty) {
     return byEmail.docs[0].data() as StoredMemberCredentialRecord;
+  }
+
+  const byNtaExact = await getDocs(query(colRef, where('nta', '==', trimmed), limit(1)));
+  if (!byNtaExact.empty) {
+    return byNtaExact.docs[0].data() as StoredMemberCredentialRecord;
+  }
+
+  if (upper !== trimmed) {
+    const byNtaUpper = await getDocs(query(colRef, where('nta', '==', upper), limit(1)));
+    if (!byNtaUpper.empty) {
+      return byNtaUpper.docs[0].data() as StoredMemberCredentialRecord;
+    }
   }
 
   return null;
@@ -1669,263 +1710,7 @@ export async function handleAuthAction(
     }
 
     if (action === 'public-member-register' && method === 'POST') {
-      if (!checkRateLimit(`public-reg:${clientIp}`, 15, 10 * 60 * 1000)) {
-        res.status(429).json({
-          error: 'Terlalu banyak percobaan pendaftaran dari jaringan ini. Coba lagi beberapa saat lagi.',
-        });
-        return;
-      }
-
-      const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
-        new Promise<T>((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error(`Timeout: ${label}`)), ms);
-          promise
-            .then((val) => {
-              clearTimeout(timer);
-              resolve(val);
-            })
-            .catch((err) => {
-              clearTimeout(timer);
-              reject(err);
-            });
-        });
-
-      let formulirAktif = true;
-      const settingsData = await readPengaturanSettingsForEmail();
-      if (settingsData.formulirAnggotaAktif === false) {
-        formulirAktif = false;
-      }
-
-      if (!formulirAktif) {
-        res.status(403).json({
-          error: 'Formulir pendaftaran anggota sedang ditutup oleh pengurus.',
-        });
-        return;
-      }
-
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const cleanNama = typeof body.nama === 'string' ? body.nama.trim().slice(0, 120) : '';
-      const cleanEmailRaw = typeof body.email === 'string' ? body.email.trim() : '';
-      const emailLower = cleanEmailRaw.toLowerCase();
-      const cleanPhone = typeof body.noTelepon === 'string' ? body.noTelepon.trim().slice(0, 40) : '';
-      const cleanAmbalan = typeof body.ambalan === 'string' ? body.ambalan.trim().slice(0, 120) : '';
-      const cleanPangkalan = typeof body.pangkalan === 'string' ? body.pangkalan.trim().slice(0, 120) : '';
-      const cleanAmbacana = typeof body.ambacana === 'string' ? body.ambacana.trim().slice(0, 120) : '';
-      const rawNta = typeof body.nta === 'string' ? body.nta.trim().slice(0, 50) : '';
-      const gender = body.gender === 'Pi' ? 'Pi' : 'Pa';
-      const validGolongan = ['Siaga', 'Penggalang', 'Penegak', 'Pandega'] as const;
-      const golongan = validGolongan.includes(body.golongan as (typeof validGolongan)[number])
-        ? (body.golongan as (typeof validGolongan)[number])
-        : 'Penegak';
-      const validTingkatan = ['Calon', 'Bantara', 'Laksana', 'Garuda', '-'] as const;
-      const tingkatan = validTingkatan.includes(body.tingkatan as (typeof validTingkatan)[number])
-        ? (body.tingkatan as (typeof validTingkatan)[number])
-        : golongan === 'Pandega'
-          ? '-'
-          : 'Calon';
-      const kotaKelahiran =
-        typeof body.kotaKelahiran === 'string' ? body.kotaKelahiran.trim().slice(0, 80) : undefined;
-      const tanggalLahir =
-        typeof body.tanggalLahir === 'string' ? body.tanggalLahir.trim().slice(0, 30) : undefined;
-      const provinsi = typeof body.provinsi === 'string' ? body.provinsi.trim().slice(0, 80) : undefined;
-      const kabupaten =
-        typeof body.kabupaten === 'string' ? body.kabupaten.trim().slice(0, 80) : undefined;
-      const kecamatan =
-        typeof body.kecamatan === 'string' ? body.kecamatan.trim().slice(0, 80) : undefined;
-      const kelurahan =
-        typeof body.kelurahan === 'string' ? body.kelurahan.trim().slice(0, 80) : undefined;
-      const alamatLengkap =
-        typeof body.alamatLengkap === 'string' ? body.alamatLengkap.trim().slice(0, 300) : undefined;
-      const rujukanNta =
-        typeof body.rujukanNta === 'string' ? body.rujukanNta.trim().slice(0, 50) : undefined;
-      const foto =
-        typeof body.foto === 'string' &&
-        body.foto.startsWith('data:image/') &&
-        body.foto.length <= 850_000
-          ? body.foto
-          : undefined;
-
-      if (cleanNama.length < 2) {
-        res.status(400).json({ error: 'Nama lengkap wajib diisi minimal 2 karakter.' });
-        return;
-      }
-      if (!cleanAmbalan) {
-        res.status(400).json({ error: 'Organisasi / Ambalan wajib diisi.' });
-        return;
-      }
-      if (cleanPhone.length < 5) {
-        res.status(400).json({ error: 'No. Telepon / WhatsApp aktif wajib diisi.' });
-        return;
-      }
-      if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
-        res.status(400).json({
-          error: 'Alamat email aktif wajib diisi dengan format yang valid untuk pengiriman akun dan aplikasi.',
-        });
-        return;
-      }
-
-      let existingMemberCred: StoredMemberCredentialRecord | null = null;
-      try {
-        existingMemberCred = await withTimeout(
-          findMemberCredentialByEmail(emailLower),
-          3500,
-          'find_member_email'
-        );
-      } catch (err: any) {
-        console.warn('Backend: findMemberCredentialByEmail skipped/timeout', {
-          code: err?.code,
-          message: err?.message,
-        });
-      }
-      if (existingMemberCred) {
-        res.status(409).json({
-          error:
-            'Alamat email ini sudah terdaftar sebagai anggota. Silakan masuk ke Aplikasi Anggota menggunakan username dan kata sandi Anda.',
-        });
-        return;
-      }
-
-      const nowIso = new Date().toISOString();
-      const yearShort = String(new Date().getFullYear()).slice(-2);
-      const cleanNta = rawNta || `CALON-DKR-${yearShort}-${crypto.randomInt(1000, 10000)}`;
-      const anggotaId = Date.now();
-      const uid = `mbr_${crypto.randomUUID()}`;
-      let username: string;
-      try {
-        username = await withTimeout(
-          generateUniqueMemberUsername(cleanNama, emailLower),
-          3500,
-          'generate_username'
-        );
-      } catch {
-        const base = emailLower.split('@')[0]?.replace(/[^a-z0-9._-]/g, '').slice(0, 14) || 'anggota';
-        username = `${base}.${crypto.randomInt(100, 9999)}`;
-      }
-      const plainPassword = generateSecureMemberPassword();
-      const salt = crypto.randomBytes(16).toString('hex');
-      const hash = hashPasswordScrypt(plainPassword, salt);
-
-      const newAnggotaDoc = sanitizeFirestoreDocServer({
-        id: anggotaId,
-        nta: cleanNta,
-        nama: cleanNama,
-        gender,
-        golongan,
-        tingkatan,
-        ambalan: cleanAmbalan,
-        pangkalan: cleanPangkalan,
-        ambacana: cleanAmbacana,
-        status: 'Aktif' as const,
-        kotaKelahiran: kotaKelahiran || undefined,
-        tanggalLahir: tanggalLahir || undefined,
-        provinsi: provinsi || undefined,
-        kabupaten: kabupaten || undefined,
-        kecamatan: kecamatan || undefined,
-        kelurahan: kelurahan || undefined,
-        alamatLengkap: alamatLengkap || undefined,
-        noTelepon: cleanPhone,
-        email: emailLower,
-        rujukanNta: rujukanNta || undefined,
-        foto: foto || undefined,
-      });
-
-      const newMemberAccountDoc: MemberAccountDoc = sanitizeFirestoreDocServer({
-        uid,
-        username,
-        email: emailLower,
-        nama: cleanNama,
-        photoURL: foto || undefined,
-        nta: cleanNta,
-        anggotaId,
-        gender,
-        golongan,
-        tingkatan,
-        ambalan: cleanAmbalan,
-        pangkalan: cleanPangkalan || undefined,
-        noTelepon: cleanPhone,
-        alamatLengkap: alamatLengkap || undefined,
-        registeredAt: nowIso,
-        updatedAt: nowIso,
-        authProvider: 'credentials',
-      });
-
-      const newMemberCredDoc: StoredMemberCredentialRecord = {
-        uid,
-        anggotaId,
-        nta: cleanNta,
-        username,
-        usernameLower: username.toLowerCase(),
-        email: emailLower,
-        emailLower,
-        nama: cleanNama,
-        salt,
-        hash,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-
-      try {
-        await withTimeout(
-          Promise.all([
-            setDoc(doc(firestore, ANGGOTA_COLLECTION, String(anggotaId)), newAnggotaDoc, { merge: true }),
-            setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newMemberAccountDoc),
-            setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newMemberCredDoc),
-          ]),
-          10000,
-          'save_member_docs'
-        );
-      } catch (saveErr: any) {
-        const code = String(saveErr?.code || '').trim();
-        const message = String(saveErr?.message || '').trim();
-        console.warn('Backend: Failed/timed out saving member docs', {
-          projectId: firebaseServerConfig.projectId,
-          code,
-          message,
-        });
-        const detail =
-          code === 'permission-denied'
-            ? 'Akses tulis Firestore ditolak (permission-denied). Periksa Firestore Rules untuk koleksi anggota, memberAccounts, dan memberCredentials.'
-            : message.includes('timeout')
-              ? `Koneksi ke database (${firebaseServerConfig.projectId}) melewati batas waktu. Silakan coba kirim ulang.`
-              : `Database pendaftaran (${firebaseServerConfig.projectId}) belum merespons${code ? ` (${code})` : ''}. Coba lagi nanti.`;
-        res.status(503).json({
-          error: detail,
-        });
-        return;
-      }
-
-      const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
-      const loginUrl = `${safeOrigin}/?app=anggota`;
-      const downloadUrl = `${safeOrigin}/?app=anggota&unduh=aplikasi`;
-
-      const mailDelivery = await deliverMemberWelcomeEmail({
-        toEmail: emailLower,
-        nama: cleanNama,
-        nta: cleanNta,
-        golongan,
-        tingkatan,
-        ambalan: cleanAmbalan,
-        pangkalan: cleanPangkalan || undefined,
-        username,
-        password: plainPassword,
-        loginUrl,
-        downloadUrl,
-        settingsData,
-      });
-
-      res.status(201).json({
-        ok: true,
-        anggota: newAnggotaDoc,
-        credentials: {
-          username,
-          password: plainPassword,
-          loginUrl,
-        },
-        downloadUrl,
-        emailSent: mailDelivery.emailSent,
-        ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
-        ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),
-      });
+      await handlePublicMemberRegister(req, res, clientIp);
       return;
     }
 
@@ -2933,7 +2718,21 @@ export async function handleAuthAction(
         return;
       }
 
+      if (cred.status === 'Nonaktif') {
+        res.status(403).json({
+          error: 'Akun anggota Anda sedang dinonaktifkan. Silakan hubungi pengurus.',
+        });
+        return;
+      }
+
       const memberProfile = await resolveMemberAccountDoc(cred);
+      if (memberProfile.status === 'Nonaktif') {
+        res.status(403).json({
+          error: 'Akun anggota Anda sedang dinonaktifkan. Silakan hubungi pengurus.',
+        });
+        return;
+      }
+
       const token = signMemberSessionToken({
         uid: cred.uid,
         username: cred.username,
@@ -3035,6 +2834,7 @@ export async function handleAuthAction(
         usernameLower: targetUsernameLower,
         salt,
         hash,
+        ...(newPassword ? { mustChangePassword: false } : {}),
         updatedAt: nowIso,
       };
 
@@ -3042,6 +2842,7 @@ export async function handleAuthAction(
       const updatedAccount: MemberAccountDoc = sanitizeFirestoreDocServer({
         ...existingAccount,
         username: targetUsername,
+        ...(newPassword ? { mustChangePassword: false } : {}),
         updatedAt: nowIso,
       });
 
@@ -4114,3 +3915,413 @@ export async function handleAuthAction(
     res.status(500).json({ error: msg });
   }
 }
+
+function withPromiseTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timeout: ${label}`)), ms);
+    promise
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
+async function handlePublicMemberRegister(
+  req: AuthRequestLike,
+  res: AuthResponseLike,
+  clientIp: string
+): Promise<void> {
+  if (!checkRateLimit(`public-reg:${clientIp}`, 15, 10 * 60 * 1000)) {
+    res.status(429).json({
+      error: 'Terlalu banyak percobaan pendaftaran dari jaringan ini. Coba lagi beberapa saat lagi.',
+    });
+    return;
+  }
+
+  let formulirAktif = true;
+  const settingsData = await readPengaturanSettingsForEmail();
+  if (settingsData.formulirAnggotaAktif === false) {
+    formulirAktif = false;
+  }
+
+  if (!formulirAktif) {
+    res.status(403).json({
+      error: 'Formulir pendaftaran anggota sedang ditutup oleh pengurus.',
+    });
+    return;
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const cleanNama = typeof body.nama === 'string' ? body.nama.trim().slice(0, 120) : '';
+  const cleanEmailRaw = typeof body.email === 'string' ? body.email.trim() : '';
+  const emailLower = cleanEmailRaw.toLowerCase();
+  const cleanPhone = typeof body.noTelepon === 'string' ? body.noTelepon.trim().slice(0, 40) : '';
+  const cleanAmbalan = typeof body.ambalan === 'string' ? body.ambalan.trim().slice(0, 120) : '';
+  const cleanPangkalan = typeof body.pangkalan === 'string' ? body.pangkalan.trim().slice(0, 120) : '';
+  const cleanAmbacana = typeof body.ambacana === 'string' ? body.ambacana.trim().slice(0, 120) : '';
+  const rawNta = typeof body.nta === 'string' ? body.nta.trim().slice(0, 50) : '';
+  const gender = body.gender === 'Pi' ? 'Pi' : 'Pa';
+  const validGolongan = ['Siaga', 'Penggalang', 'Penegak', 'Pandega'] as const;
+  const golongan = validGolongan.includes(body.golongan as (typeof validGolongan)[number])
+    ? (body.golongan as (typeof validGolongan)[number])
+    : 'Penegak';
+  const validTingkatan = ['Calon', 'Bantara', 'Laksana', 'Garuda', '-'] as const;
+  const tingkatan = validTingkatan.includes(body.tingkatan as (typeof validTingkatan)[number])
+    ? (body.tingkatan as (typeof validTingkatan)[number])
+    : golongan === 'Pandega'
+      ? '-'
+      : 'Calon';
+  const kotaKelahiran =
+    typeof body.kotaKelahiran === 'string' ? body.kotaKelahiran.trim().slice(0, 80) : undefined;
+  const tanggalLahir =
+    typeof body.tanggalLahir === 'string' ? body.tanggalLahir.trim().slice(0, 30) : undefined;
+  const provinsi = typeof body.provinsi === 'string' ? body.provinsi.trim().slice(0, 80) : undefined;
+  const kabupaten =
+    typeof body.kabupaten === 'string' ? body.kabupaten.trim().slice(0, 80) : undefined;
+  const kecamatan =
+    typeof body.kecamatan === 'string' ? body.kecamatan.trim().slice(0, 80) : undefined;
+  const kelurahan =
+    typeof body.kelurahan === 'string' ? body.kelurahan.trim().slice(0, 80) : undefined;
+  const alamatLengkap =
+    typeof body.alamatLengkap === 'string' ? body.alamatLengkap.trim().slice(0, 300) : undefined;
+  const rujukanNta =
+    typeof body.rujukanNta === 'string' ? body.rujukanNta.trim().slice(0, 50) : undefined;
+  const foto =
+    typeof body.foto === 'string' &&
+    body.foto.startsWith('data:image/') &&
+    body.foto.length <= 850_000
+      ? body.foto
+      : undefined;
+
+  if (cleanNama.length < 2) {
+    res.status(400).json({ error: 'Nama lengkap wajib diisi minimal 2 karakter.' });
+    return;
+  }
+  if (!cleanAmbalan) {
+    res.status(400).json({ error: 'Organisasi / Ambalan wajib diisi.' });
+    return;
+  }
+  if (cleanPhone.length < 5) {
+    res.status(400).json({ error: 'No. Telepon / WhatsApp aktif wajib diisi.' });
+    return;
+  }
+  if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
+    res.status(400).json({
+      error: 'Alamat email aktif wajib diisi dengan format yang valid untuk pengiriman akun dan aplikasi.',
+    });
+    return;
+  }
+
+  let existingMemberCred: StoredMemberCredentialRecord | null = null;
+  try {
+    existingMemberCred = await withPromiseTimeout(
+      findMemberCredentialByEmail(emailLower),
+      3500,
+      'find_member_email'
+    );
+  } catch (err: unknown) {
+    const e = err as { code?: string; message?: string };
+    console.warn('Backend: findMemberCredentialByEmail skipped/timeout', {
+      code: e?.code,
+      message: e?.message,
+    });
+  }
+  if (existingMemberCred) {
+    res.status(409).json({
+      error:
+        'Alamat email ini sudah terdaftar sebagai anggota. Silakan masuk ke Aplikasi Anggota menggunakan email/username dan kata sandi Anda.',
+    });
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const yearShort = String(new Date().getFullYear()).slice(-2);
+  const cleanNta = rawNta || `CALON-DKR-${yearShort}-${crypto.randomInt(1000, 10000)}`;
+  const anggotaId = Date.now();
+  const uid = `mbr_${crypto.randomUUID()}`;
+  let username: string;
+  try {
+    username = await withPromiseTimeout(
+      generateUniqueMemberUsername(cleanNama, emailLower),
+      3500,
+      'generate_username'
+    );
+  } catch {
+    const base = emailLower.split('@')[0]?.replace(/[^a-z0-9._-]/g, '').slice(0, 14) || 'anggota';
+    username = `${base}.${crypto.randomInt(100, 9999)}`;
+  }
+
+  const plainPassword = generateSecureMemberPassword();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = hashPasswordScrypt(plainPassword, salt);
+
+  const newAnggotaDoc = sanitizeFirestoreDocServer({
+    id: anggotaId,
+    nta: cleanNta,
+    nama: cleanNama,
+    gender,
+    golongan,
+    tingkatan,
+    ambalan: cleanAmbalan,
+    pangkalan: cleanPangkalan,
+    ambacana: cleanAmbacana,
+    status: 'Aktif' as const,
+    kotaKelahiran: kotaKelahiran || undefined,
+    tanggalLahir: tanggalLahir || undefined,
+    provinsi: provinsi || undefined,
+    kabupaten: kabupaten || undefined,
+    kecamatan: kecamatan || undefined,
+    kelurahan: kelurahan || undefined,
+    alamatLengkap: alamatLengkap || undefined,
+    noTelepon: cleanPhone,
+    email: emailLower,
+    rujukanNta: rujukanNta || undefined,
+    foto: foto || undefined,
+  });
+
+  const newMemberAccountDoc: MemberAccountDoc = sanitizeFirestoreDocServer({
+    uid,
+    username,
+    email: emailLower,
+    nama: cleanNama,
+    photoURL: foto || undefined,
+    nta: cleanNta,
+    anggotaId,
+    gender,
+    golongan,
+    tingkatan,
+    ambalan: cleanAmbalan,
+    pangkalan: cleanPangkalan || undefined,
+    noTelepon: cleanPhone,
+    alamatLengkap: alamatLengkap || undefined,
+    registeredAt: nowIso,
+    updatedAt: nowIso,
+    activatedAt: nowIso,
+    status: 'Aktif',
+    mustChangePassword: true,
+    authProvider: 'credentials',
+    accountRole: 'anggota',
+  });
+
+  const newMemberCredDoc: StoredMemberCredentialRecord = {
+    uid,
+    anggotaId,
+    nta: cleanNta,
+    username,
+    usernameLower: username.toLowerCase(),
+    email: emailLower,
+    emailLower,
+    nama: cleanNama,
+    salt,
+    hash,
+    status: 'Aktif',
+    activatedAt: nowIso,
+    mustChangePassword: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  try {
+    await withPromiseTimeout(
+      Promise.all([
+        setDoc(doc(firestore, ANGGOTA_COLLECTION, String(anggotaId)), newAnggotaDoc, { merge: true }),
+        setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, uid), newMemberAccountDoc),
+        setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, uid), newMemberCredDoc),
+      ]),
+      10000,
+      'save_member_docs'
+    );
+  } catch (saveErr: unknown) {
+    const e = saveErr as { code?: string; message?: string };
+    const code = String(e?.code || '').trim();
+    const message = String(e?.message || '').trim();
+    console.warn('Backend: Failed/timed out saving member docs', {
+      projectId: firebaseServerConfig.projectId,
+      code,
+      message,
+    });
+    const detail =
+      code === 'permission-denied'
+        ? 'Akses tulis Firestore ditolak (permission-denied). Periksa Firestore Rules untuk koleksi anggota, memberAccounts, dan memberCredentials.'
+        : message.toLowerCase().includes('timeout')
+          ? `Koneksi ke database (${firebaseServerConfig.projectId}) melewati batas waktu. Silakan coba kirim ulang.`
+          : `Database pendaftaran (${firebaseServerConfig.projectId}) belum merespons${code ? ` (${code})` : ''}. Coba lagi nanti.`;
+    res.status(503).json({
+      error: detail,
+    });
+    return;
+  }
+
+  const loginUrl = resolveMemberLoginUrl(req, body.appOrigin);
+  const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
+  const downloadUrl = `${safeOrigin}/?app=anggota&unduh=aplikasi`;
+
+  const mailDelivery = await deliverMemberWelcomeEmail({
+    toEmail: emailLower,
+    nama: cleanNama,
+    nta: cleanNta,
+    golongan,
+    tingkatan,
+    ambalan: cleanAmbalan,
+    pangkalan: cleanPangkalan || undefined,
+    username,
+    password: plainPassword,
+    loginUrl,
+    downloadUrl,
+    settingsData,
+  });
+
+  res.status(201).json({
+    ok: true,
+    accountStatus: 'Aktif',
+    anggota: newAnggotaDoc,
+    credentials: {
+      username,
+      password: plainPassword,
+      loginUrl,
+    },
+    loginUrl,
+    downloadUrl,
+    emailSent: mailDelivery.emailSent,
+    ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
+    ...(mailDelivery.emailError ? { emailError: mailDelivery.emailError } : {}),
+  });
+}
+
+export async function handleMemberAccessRequest(
+  req: AuthRequestLike,
+  res: AuthResponseLike
+): Promise<void> {
+  try {
+    const method = (req.method || 'GET').toUpperCase();
+    if (method !== 'POST') {
+      res.status(405).json({ error: 'Method tidak diizinkan. Gunakan POST.' });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : 'register';
+
+    if (action === 'request-reset' || action === 'reset-password') {
+      if (!checkRateLimit(`member-reset-ip:${clientIp}`, 10, 10 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak permintaan kirim ulang akses. Tunggu beberapa saat lalu coba kembali.',
+        });
+        return;
+      }
+
+      const rawEmail = typeof body.email === 'string' ? body.email.trim() : '';
+      const emailLower = rawEmail.toLowerCase();
+      if (!isValidEmail(emailLower) || emailLower.endsWith('.local')) {
+        res.status(400).json({ error: 'Masukkan alamat email anggota yang valid.' });
+        return;
+      }
+
+      if (!checkRateLimit(`member-reset-email:${emailLower}`, 3, 15 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Permintaan untuk email ini baru saja diproses. Periksa kotak masuk atau folder Spam Anda.',
+        });
+        return;
+      }
+
+      if (!isEmailDeliveryConfigured()) {
+        res.status(503).json({
+          error:
+            'Layanan email Resend belum dikonfigurasi di server. Tambahkan RESEND_API_KEY di Environment Variables.',
+        });
+        return;
+      }
+
+      const genericMessage =
+        'Jika email tersebut terdaftar sebagai anggota aktif, password sementara baru dan tautan masuk telah dikirim ke email Anda.';
+
+      const existingCred = await findMemberCredentialByEmail(emailLower);
+      if (!existingCred || existingCred.status === 'Nonaktif') {
+        res.status(200).json({ ok: true, message: genericMessage });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const plainPassword = generateSecureMemberPassword();
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = hashPasswordScrypt(plainPassword, salt);
+
+      const updatedCred: StoredMemberCredentialRecord = {
+        ...existingCred,
+        email: emailLower,
+        emailLower,
+        salt,
+        hash,
+        status: 'Aktif',
+        activatedAt: existingCred.activatedAt || nowIso,
+        mustChangePassword: true,
+        updatedAt: nowIso,
+      };
+
+      const existingAccount = await resolveMemberAccountDoc(existingCred);
+      const updatedAccount: MemberAccountDoc = sanitizeFirestoreDocServer({
+        ...existingAccount,
+        email: emailLower,
+        status: 'Aktif',
+        activatedAt: existingAccount.activatedAt || nowIso,
+        mustChangePassword: true,
+        updatedAt: nowIso,
+      });
+
+      await Promise.all([
+        setDoc(doc(firestore, MEMBER_CREDENTIALS_COLLECTION, existingCred.uid), updatedCred),
+        setDoc(doc(firestore, MEMBER_ACCOUNTS_COLLECTION, existingCred.uid), updatedAccount, {
+          merge: true,
+        }),
+      ]);
+
+      const settingsData = await readPengaturanSettingsForEmail();
+      const loginUrl = resolveMemberLoginUrl(req, body.appOrigin);
+      const safeOrigin = resolveSafeAppOrigin(req, body.appOrigin);
+      const downloadUrl = `${safeOrigin}/?app=anggota&unduh=aplikasi`;
+
+      const mailDelivery = await deliverMemberWelcomeEmail({
+        toEmail: emailLower,
+        nama: existingCred.nama || existingAccount.nama,
+        nta: existingCred.nta,
+        golongan: existingAccount.golongan,
+        tingkatan: existingAccount.tingkatan,
+        ambalan: existingAccount.ambalan,
+        pangkalan: existingAccount.pangkalan,
+        username: existingCred.username,
+        password: plainPassword,
+        loginUrl,
+        downloadUrl,
+        settingsData,
+      });
+
+      if (!mailDelivery.emailSent) {
+        res.status(502).json({
+          ok: false,
+          error: mailDelivery.emailError || 'Gagal mengirim email melalui layanan Resend.',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        ok: true,
+        message: genericMessage,
+        emailSent: true,
+        ...(mailDelivery.emailProvider ? { emailProvider: mailDelivery.emailProvider } : {}),
+      });
+      return;
+    }
+
+    await handlePublicMemberRegister(req, res, clientIp);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Terjadi kesalahan pada server.';
+    res.status(500).json({ error: msg });
+  }
+}
+

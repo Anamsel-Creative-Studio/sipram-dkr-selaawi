@@ -603,10 +603,13 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
       payload: Omit<Anggota, 'id'>
     ): Promise<{
       ok: boolean;
+      accountStatus?: 'Aktif' | 'Nonaktif';
       anggota?: Anggota;
       credentials?: { username: string; password: string; loginUrl: string };
+      loginUrl?: string;
       downloadUrl?: string;
       emailSent?: boolean;
+      emailProvider?: 'resend' | 'smtp' | 'gas';
       emailError?: string;
       error?: string;
     }> => {
@@ -618,13 +621,16 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
             ? await compressImageDataUrlForFirestore(payload.foto)
             : payload.foto;
 
+        const cleanEmail = (payload.email || '').trim().toLowerCase();
         const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-        const res = await fetch('/api/auth/public-member-register', {
+        const res = await fetch('/api/member-access', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
+            action: 'register',
             ...payload,
+            email: cleanEmail,
             foto: preparedFoto,
             appOrigin,
           }),
@@ -632,10 +638,13 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
 
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
+          accountStatus?: 'Aktif' | 'Nonaktif';
           anggota?: Anggota;
           credentials?: { username: string; password: string; loginUrl: string };
+          loginUrl?: string;
           downloadUrl?: string;
           emailSent?: boolean;
+          emailProvider?: 'resend' | 'smtp' | 'gas';
           emailError?: string;
           error?: string;
         };
@@ -658,23 +667,26 @@ export function useSipramukaStore(options: UseSipramukaStoreOptions = {}) {
 
         addToast(
           json.emailSent
-            ? `Selamat! Pendaftaran ${createdAnggota.nama} berhasil & email telah dikirim.`
-            : `Pendaftaran ${createdAnggota.nama} berhasil dan akun aplikasi siap digunakan.`,
+            ? `Selamat! Pendaftaran ${createdAnggota.nama} berhasil & akses akun telah dikirim ke email.`
+            : `Pendaftaran ${createdAnggota.nama} berhasil dan akun aktif siap digunakan.`,
           'success'
         );
 
         return {
           ok: true,
+          accountStatus: json.accountStatus || 'Aktif',
           anggota: createdAnggota,
           credentials: json.credentials,
+          loginUrl: json.loginUrl || json.credentials?.loginUrl,
           downloadUrl: json.downloadUrl,
           emailSent: json.emailSent,
+          emailProvider: json.emailProvider,
           emailError: json.emailError,
         };
       } catch (err) {
         const isAbort = err instanceof Error && err.name === 'AbortError';
         const msg = isAbort
-          ? 'Sinkronisasi server membutuhkan waktu terlalu lama. Data tetap ditampilkan sementara.'
+          ? 'Permintaan ke server membutuhkan waktu terlalu lama. Silakan coba kirim ulang.'
           : err instanceof Error
             ? err.message
             : 'Gagal terhubung ke server pendaftaran.';

@@ -618,6 +618,9 @@ export interface MemberAccountProfile {
   updatedAt: string;
   authProvider: 'google' | 'credentials';
   accountRole?: 'anggota' | 'ambalan';
+  status?: 'Aktif' | 'Nonaktif';
+  activatedAt?: string;
+  mustChangePassword?: boolean;
   beritaPublishedCount?: number;
   publishedBeritaIds?: number[];
   activityPoints?: number;

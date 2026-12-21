@@ -606,14 +606,16 @@ export default function App() {
         async (snap) => {
           if (!active) return;
           if (snap.exists()) {
-            const profile = snap.data() as MemberAccountProfile & {
+            const profile = snap.data() as Omit<MemberAccountProfile, 'status'> & {
               status?: string;
               disabled?: boolean;
               deleted?: boolean;
             };
+            const statusLower = String(profile.status || '').toLowerCase();
             if (
-              profile.status === 'deleted' ||
-              profile.status === 'disabled' ||
+              statusLower === 'deleted' ||
+              statusLower === 'disabled' ||
+              statusLower === 'nonaktif' ||
               profile.disabled ||
               profile.deleted
             ) {
@@ -629,7 +631,7 @@ export default function App() {
               addToast('Akun Anda telah dinonaktifkan atau dihapus oleh Admin Utama.', 'error');
               return;
             }
-            setMemberProfile(profile);
+            setMemberProfile(snap.data() as MemberAccountProfile);
           } else {
             console.warn('AuthGuard: profile document not found - technical reason: missing_doc (normal for non-member admin)');
             setMemberProfile(null);
@@ -1690,7 +1692,7 @@ export default function App() {
               setIsPreviewingPublicForm(false);
             }
             setIsPublicFormRoute(false);
-            setMemberLoginIdentifier((prefillIdentifier || '').trim());
+            setMemberLoginIdentifier((prefillIdentifier || '').trim().toLowerCase());
             try {
               localStorage.setItem('sipramuka_portal_mode', 'member');
               window.history.replaceState({}, '', `${window.location.pathname}?app=anggota`);

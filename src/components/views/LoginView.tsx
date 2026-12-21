@@ -130,6 +130,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState(() =>
@@ -144,9 +145,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   useEffect(() => {
     if (initialIdentifier) {
-      setIdentifier(initialIdentifier);
+      setIdentifier(initialIdentifier.trim().toLowerCase());
       setInfoMsg(
-        'Username Anda sudah diisi otomatis. Masukkan kata sandi akun Anda untuk masuk.'
+        'Username/email Anda sudah diisi otomatis. Masukkan kata sandi akun Anda untuk masuk.'
       );
     }
   }, [initialIdentifier]);
@@ -193,6 +194,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     const cleanIdentifier = identifier.trim();
     const cleanLower = cleanIdentifier.toLowerCase();
+    const normalizedIdentifier = cleanLower;
     const isDefaultAdminLogin =
       (cleanLower === 'admin' ||
         cleanLower === 'admin.dkrselaawi@gmail.com' ||
@@ -221,7 +223,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       }
     }
 
-    if (!cleanIdentifier || !loginPassword) {
+    if (!normalizedIdentifier || !loginPassword) {
       setErrorMsg(
         selectedRole === 'admin'
           ? 'Email dan kata sandi wajib diisi.'
@@ -236,7 +238,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         const res = await fetch('/api/admin-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanIdentifier, password: loginPassword }),
+          body: JSON.stringify({ email: normalizedIdentifier, password: loginPassword }),
         });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -257,7 +259,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         try {
           localStorage.setItem('sipramuka_portal_mode', 'admin');
           localStorage.setItem('sipramuka_admin_logged_in', 'true');
-          localStorage.setItem('sipramuka_admin_user', json.username || cleanIdentifier);
+          localStorage.setItem('sipramuka_admin_user', json.username || normalizedIdentifier);
         } catch {
           // Ignore storage errors
         }
@@ -265,8 +267,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
         const sessionUser: AuthSession = {
           id: 'admin-backend-uid',
           token: json.token || 'local-admin-token',
-          username: json.username || cleanIdentifier,
-          email: json.email || cleanIdentifier,
+          username: json.username || normalizedIdentifier,
+          email: json.email || normalizedIdentifier,
           role: 'Admin Utama',
           accountType: 'admin_utama',
           permissions: { canCreate: true, canEdit: true, canDelete: true },
@@ -278,12 +280,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
         return;
       }
 
-      // Login Organisasi / Anggota via /api/auth/member-login
+      // Login Organisasi / Anggota via /api/auth/member-login (email selalu di-trim & huruf kecil)
       const res = await fetch('/api/auth/member-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          identifier: cleanIdentifier,
+          identifier: normalizedIdentifier,
           password: loginPassword,
         }),
       });
@@ -368,6 +370,47 @@ export const LoginView: React.FC<LoginViewProps> = ({
       setErrorMsg(`${msg} (Project ID: ${activeProjId})`);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRequestMemberAccessReset = async () => {
+    setErrorMsg('');
+    setInfoMsg('');
+    const cleanEmail = identifier.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setErrorMsg('Masukkan alamat email terdaftar Anda pada kolom di atas, lalu klik kirim ulang.');
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      const res = await fetch('/api/member-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request-reset',
+          email: cleanEmail,
+          appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || 'Gagal mengirim ulang akses akun ke email Anda.');
+        return;
+      }
+      setIdentifier(cleanEmail);
+      setInfoMsg(
+        json.message ||
+          'Jika email terdaftar sebagai anggota aktif, password sementara baru telah dikirim ke email Anda.'
+      );
+    } catch {
+      setErrorMsg('Gagal terhubung ke server untuk mengirim ulang akses akun.');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -628,12 +671,29 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               <button
                 type="submit"
-                disabled={submitting || biometricLoading}
+                disabled={submitting || biometricLoading || resetLoading}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#800020] to-[#4C0519] hover:from-[#9B1234] hover:to-[#630922] disabled:opacity-60 text-white text-sm font-bold transition-all shadow-sm cursor-pointer"
               >
                 <span>{submitting ? 'Memverifikasi...' : activeRoleMeta.submitLabel}</span>
                 {!submitting && <ArrowRight className="w-4 h-4" />}
               </button>
+
+              {selectedRole === 'anggota' && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    disabled={resetLoading || submitting}
+                    onClick={() => void handleRequestMemberAccessReset()}
+                    className={`text-xs font-medium underline-offset-2 hover:underline transition-colors cursor-pointer disabled:opacity-60 ${
+                      isLight ? 'text-slate-600 hover:text-[#800020]' : 'text-[#DFC7CF] hover:text-white'
+                    }`}
+                  >
+                    {resetLoading
+                      ? 'Mengirim password sementara ke email...'
+                      : 'Lupa password? Kirim ulang akses ke email'}
+                  </button>
+                </div>
+              )}
 
               {canBiometricLogin && (
                 <button

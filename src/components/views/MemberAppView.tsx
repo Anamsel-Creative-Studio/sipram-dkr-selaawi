@@ -1532,7 +1532,7 @@ export const MemberAppView: React.FC<MemberAppViewProps> = ({
   const handleMemberCredentialSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    const cleanId = credIdentifier.trim();
+    const cleanId = credIdentifier.trim().toLowerCase();
     if (!cleanId || !credPassword) {
       setAuthError('Username/email dan kata sandi wajib diisi.');
       return;

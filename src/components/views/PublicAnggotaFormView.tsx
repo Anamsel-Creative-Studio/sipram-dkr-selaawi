@@ -37,10 +37,13 @@ import { SipramyaAppDownloadModal } from '../SipramyaAppDownloadModal';
 
 export interface PublicAnggotaSubmissionResult {
   ok: boolean;
+  accountStatus?: 'Aktif' | 'Nonaktif';
   anggota?: Anggota;
   credentials?: { username: string; password: string; loginUrl: string };
+  loginUrl?: string;
   downloadUrl?: string;
   emailSent?: boolean;
+  emailProvider?: 'resend' | 'smtp' | 'gas';
   emailError?: string;
   error?: string;
 }
@@ -388,6 +391,8 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
         }).format(new Date())
       );
       setSubmittedResult(res);
+      setSyncStatus('saved');
+      setSyncError('');
       setShowSuccessPopup(true);
       setIsSubmitting(false);
       try {
@@ -635,7 +640,20 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
 
                   <div className="flex items-center justify-between gap-2">
                     <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
-                      Password Default
+                      Status Akun
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        isLight ? 'text-emerald-700' : 'text-emerald-300'
+                      }`}
+                    >
+                      {submittedResult?.accountStatus || 'Aktif'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={isLight ? 'text-slate-500' : 'text-[#B894A1]'}>
+                      Password Sementara
                     </span>
                     <button
                       type="button"
@@ -698,7 +716,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-500" />
                   <span>
-                    Username dan password default sudah terkirim otomatis ke{' '}
+                    Username, password sementara, dan tautan masuk sudah terkirim otomatis ke{' '}
                     <strong className="break-all">{submittedMember.email}</strong>. Periksa kotak
                     masuk atau folder Spam.
                   </span>
@@ -718,7 +736,7 @@ export const PublicAnggotaFormView: React.FC<PublicAnggotaFormViewProps> = ({
                     <strong>Email otomatis tertunda:</strong>{' '}
                     {submittedResult.emailError ||
                       'Layanan email server belum aktif.'}{' '}
-                    Simpan username &amp; password default di atas sekarang agar tetap bisa login.
+                    Simpan username &amp; password sementara di atas sekarang agar tetap bisa login.
                   </span>
                 </div>
               )}

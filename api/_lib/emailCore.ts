@@ -168,11 +168,11 @@ export function buildMemberWelcomeEmail(options: {
     `- Ambalan / Satuan : ${options.ambalan}`,
     ...(options.pangkalan ? [`- Pangkalan : ${options.pangkalan}`] : []),
     '',
-    'INFORMASI AKUN APLIKASI ANGGOTA (DEFAULT):',
-    'Gunakan username dan password default berikut untuk masuk ke Aplikasi Anggota SIPRAM:',
-    `- Username         : ${options.username}`,
-    `- Password Default : ${options.password}`,
-    'Catatan Keamanan: Demi menjaga keamanan akun Anda, mohon segera mengganti password default tersebut setelah login pertama melalui menu Profil -> Pengaturan.',
+    'INFORMASI AKUN APLIKASI ANGGOTA (AKTIF):',
+    'Akun anggota Anda sudah aktif. Gunakan username/email dan password sementara berikut untuk masuk ke Aplikasi Anggota SIPRAM:',
+    `- Username           : ${options.username}`,
+    `- Password Sementara : ${options.password}`,
+    'Catatan Keamanan: Demi menjaga keamanan akun Anda, mohon segera mengganti password sementara tersebut setelah login pertama melalui menu Profil -> Pengaturan.',
     '',
     `Masuk ke Aplikasi Anggota : ${options.loginUrl}`,
     `Unduh Aplikasi SIPRAM     : ${options.downloadUrl}`,
@@ -233,23 +233,23 @@ export function buildMemberWelcomeEmail(options: {
 
       <div style="background: #240A13; border: 1px solid #9F1239; border-radius: 14px; padding: 18px; margin-bottom: 20px;">
         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #FDA4AF; margin-bottom: 6px;">
-          Akun Aplikasi Anggota (Default)
+          Akun Aplikasi Anggota (Aktif)
         </div>
         <p style="font-size: 12px; color: #DFC7CF; margin: 0 0 12px; line-height: 1.55;">
-          Berikut adalah username dan password default untuk masuk ke Aplikasi Anggota SIPRAM agar Anda dapat mengakses informasi kegiatan, pendaftaran agenda, dan Kartu Tanda Anggota (KTA) Digital Anda:
+          Akun anggota Anda sudah <strong>aktif</strong>. Gunakan username/email dan password sementara berikut untuk masuk ke Aplikasi Anggota SIPRAM agar Anda dapat mengakses informasi kegiatan, pendaftaran agenda, dan Kartu Tanda Anggota (KTA) Digital Anda:
         </p>
         <table style="width: 100%; border-collapse: collapse; font-size: 13px; background: #14050A; border: 1px solid #4E2231; border-radius: 10px;">
           <tr>
-            <td style="padding: 10px 14px; color: #B894A1; width: 140px; border-bottom: 1px solid #2C101A;">Username</td>
+            <td style="padding: 10px 14px; color: #B894A1; width: 150px; border-bottom: 1px solid #2C101A;">Username</td>
             <td style="padding: 10px 14px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #FFFFFF; border-bottom: 1px solid #2C101A;">${safeUsername}</td>
           </tr>
           <tr>
-            <td style="padding: 10px 14px; color: #B894A1;">Password Default</td>
+            <td style="padding: 10px 14px; color: #B894A1;">Password Sementara</td>
             <td style="padding: 10px 14px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #FDA4AF;">${safePassword}</td>
           </tr>
         </table>
         <p style="font-size: 11px; color: #B894A1; margin: 10px 0 0; line-height: 1.5;">
-          Demi keamanan akun, mohon segera mengganti password default Anda setelah login pertama melalui menu <strong>Profil → Pengaturan</strong>.
+          Demi keamanan akun, mohon segera mengganti password sementara Anda setelah login pertama melalui menu <strong>Profil → Pengaturan</strong>.
         </p>
       </div>
 
